@@ -1,6 +1,11 @@
 import { z } from "zod";
+import { comparisonSchema } from "@/lib/entities/comparison";
+import type { Comparison } from "@/lib/entities/comparison";
 
 /** AI draft output shapes. Kept server-free so tests can import them. */
+
+export { comparisonSchema };
+export type { Comparison };
 
 export const stage1DraftSchema = z.object({
   hook: z.string().default(""),
@@ -68,11 +73,64 @@ export const observationDraftSchema = z.object({
       interpretation: z.string().default(""),
     })
     .default({ title: "", interpretation: "" }),
-  /** Titles of entries this Observation relates to. Matched on the server only. */
-  relatedTitles: z.array(z.string()).max(8).default([]),
+  /**
+   * Titles of entries this Observation relates to, each with the model's
+   * claim of what the two share. Matched and checked on the server; the
+   * claim is never stored. Only entries that truly share tags, terms, a
+   * source or a Connection are linked (ADR 0008).
+   */
+  relatedTitles: z
+    .array(
+      z.object({
+        title: z.string().trim().max(160),
+        /** Model claim. Must name the real shared ground or the link drops. */
+        shared: z.string().trim().max(300).default(""),
+      }),
+    )
+    .max(8)
+    .default([]),
 });
 
 export type ObservationDraft = z.infer<typeof observationDraftSchema> & {
   /** Set when only one part could be made. The other part is empty. */
   partial?: string;
 };
+
+/**
+ * Comparison draft: the user's answer against the record (ADR 0010).
+ * Every point names a quote from the user's own words. The server checks
+ * each quote against the answer text and drops points that do not match.
+ */
+export const comparisonDraftSchema = z.object({
+  closeness: z.number().min(0).max(100),
+  efficiency: z.number().min(0).max(100),
+  right: z
+    .array(
+      z.object({
+        point: z.string().trim().max(1000).default(""),
+        quote: z.string().trim().max(600).default(""),
+      }),
+    )
+    .max(20)
+    .default([]),
+  missed: z
+    .array(
+      z.object({
+        point: z.string().trim().max(1000).default(""),
+        quote: z.string().trim().max(600).default(""),
+      }),
+    )
+    .max(20)
+    .default([]),
+  unsupported: z
+    .array(
+      z.object({
+        point: z.string().trim().max(1000).default(""),
+        quote: z.string().trim().max(600).default(""),
+      }),
+    )
+    .max(20)
+    .default([]),
+});
+
+export type ComparisonDraft = z.infer<typeof comparisonDraftSchema>;

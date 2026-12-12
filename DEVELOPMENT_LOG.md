@@ -1,5 +1,54 @@
 # Development log
 
+## 2026-12-12 — Attachments on entries; your answer compared with the record
+
+- **Attachments.** Each entry accepts documents (PDF, text, Markdown,
+  spreadsheets), images and audio, including voice notes recorded in the
+  browser or picked as files, on the entry page and while creating one.
+  Account mode stores bytes in a private Supabase Storage bucket with
+  row-level policies per user; guest mode stores them in the browser
+  (IndexedDB) so they survive a reload. Limits are 25 MB per file and
+  20 per entry, with plain error messages. The list shows image
+  thumbnails that open full size, an audio player with duration, and
+  document name, type, size and download, with upload progress and delete.
+  Text read from a file can support a link through the shared-ground check
+  and is sent to the AI step as the user's own material.
+- **Comparison beneath Stage 2.** Hidden until Stage 2 is revealed. The
+  user writes their own answer or chooses their Stage 2 answer, and the
+  app scores closeness and efficiency (0–100), what was right, what was
+  missed, and what the record does not support. Every point quotes the
+  user's own words; points without a matching quote are dropped. Two
+  monochrome SVG diagrams (overlap and efficiency gap) need no colour to
+  read and work at 390 px. Same reliability rule as Stage 2: validate the
+  whole shape, regenerate once when empty, never save or show a partial
+  comparison, clear retry on failure. See ADR 0009 / 0010.
+
+**Checked:** lint, typecheck, format check, 65 tests (including the new
+attachment and comparison tests) and production build pass.
+
+## 2026-12-12 — Real shared ground for links, complete Stage 2, growing text boxes
+
+- **Links need real shared ground.** A link now exists only when two
+  entries share a tag, a term from their own text, a source or member they
+  both reference, or a reason the user writes by hand. Every link carries
+  a short explanation computed from the entries themselves, shown on the
+  graph string, on the entry page and in the node inspector. AI title
+  suggestions now carry the claimed shared item and are dropped when that
+  claim is not backed by the real ground. Only entries the user owns can
+  be linked. A cleanup migration and a guest-load cleanup remove old
+  guessed links, links to missing entries and empty Stage 2.
+- **Stage 2 must be complete.** The whole shape is validated, an empty
+  Stage 2 is regenerated once, and a true failure shows a clear message
+  with a Try again control. Incomplete Stage 2 is never saved or shown,
+  in account or guest mode. Stage 2 still stays hidden until reveal.
+- **Text boxes grow.** Every editor text box uses `AutoTextarea`: auto
+  height, a comfortable minimum, a readable line length, and scrolling
+  only after a sensible maximum. Nothing is clipped at desktop or 390 px.
+
+**Checked:** lint, typecheck, format check, 45 tests and production build
+pass. Screenshots in guest mode at desktop and 390 px show the explained
+graph string, the entry page, the Stage 2 editor and the retry state.
+
 ## 2026-12-12 — AI-made strings, tags and links; calmer interface promotion; fuller Setup
 
 - **AI makes the extras too.** One whole-Observation generation now also

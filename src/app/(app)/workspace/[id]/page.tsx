@@ -5,7 +5,13 @@ import { ArrowLeft } from "lucide-react";
 import { GuestDetail } from "@/components/guest/guest-screens";
 import { DetailScreen } from "@/components/workspace/detail-screen";
 import { getSessionUser } from "@/lib/auth/session";
-import { getEntity, listEntities } from "@/lib/entities/queries";
+import {
+  getEntity,
+  getComparison,
+  listAttachments,
+  listEntities,
+  revealStage2,
+} from "@/lib/entities/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: "Entry" };
@@ -51,6 +57,25 @@ export default async function EntityPage({
   ]);
   if (!entity.ok) notFound();
   if (!all.ok) notFound();
+  // After reveal, the record is available for the comparison section.
+  // Before reveal, nothing here returns the Stage 2 body.
+  let revealedStage2 = null;
+  let savedComparison = null;
+  if (entity.data.revealedAt) {
+    const revealed = await revealStage2(user.id, id);
+    if (revealed.ok) revealedStage2 = revealed.data.stage2;
+    const comparison = await getComparison(user.id, id);
+    if (comparison.ok) savedComparison = comparison.data;
+  }
+  const attachmentsResult = await listAttachments(user.id, id);
+  const attachments = attachmentsResult.ok ? attachmentsResult.data : [];
+  const entityWithAttachments = {
+    ...entity.data,
+    content: {
+      ...(entity.data.content as Record<string, unknown>),
+      attachments,
+    },
+  } as typeof entity.data;
 
   return (
     <div className="flex flex-col gap-5">
@@ -60,7 +85,15 @@ export default async function EntityPage({
       >
         <ArrowLeft className="size-3.5" /> Back to workspace
       </Link>
-      <DetailScreen entity={entity.data} all={all.data} />
+      <DetailScreen
+        entity={entityWithAttachments}
+        all={all.data}
+        guestStage2={
+          revealedStage2
+            ? { ...revealedStage2, comparison: savedComparison ?? undefined }
+            : null
+        }
+      />
     </div>
   );
 }

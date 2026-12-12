@@ -71,14 +71,18 @@ describe("AI draft schemas (M04, ADR 0006)", () => {
         title: "Blue mornings",
         interpretation: "I notice light more.",
       },
-      relatedTitles: ["Moonlight"],
+      relatedTitles: [
+        { title: "Moonlight", shared: 'Both entries mention "light".' },
+      ],
     });
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.tags).toEqual(["light", "sky", "scattering"]);
       expect(parsed.data.summary).toContain("blue");
       expect(parsed.data.selfString.title).toBe("Blue mornings");
-      expect(parsed.data.relatedTitles).toEqual(["Moonlight"]);
+      expect(parsed.data.relatedTitles).toEqual([
+        { title: "Moonlight", shared: 'Both entries mention "light".' },
+      ]);
     }
   });
 

@@ -74,10 +74,23 @@ describe("link rules (ADR 0005)", () => {
     expect(
       validateLinks(
         "connection",
-        [{ targetId: id(1), targetType: "observation" }],
+        [
+          {
+            targetId: id(1),
+            targetType: "observation",
+            note: "Both entries share the tag sky.",
+          },
+        ],
         own,
       ),
     ).toBeNull();
+    expect(
+      validateLinks(
+        "connection",
+        [{ targetId: id(1), targetType: "observation", note: "" }],
+        own,
+      ),
+    ).toBeTruthy();
     expect(
       validateLinks(
         "connection",
@@ -89,27 +102,58 @@ describe("link rules (ADR 0005)", () => {
 
   it("matches AI related titles to owned entries and drops unknown ones", () => {
     const entities = [
-      { id: id(1), title: "Moonlight", entityType: "observation" as const },
+      {
+        id: id(1),
+        title: "Moonlight",
+        entityType: "observation" as const,
+        note: "Moonlight is sunlight reflected by the moon.",
+        content: {
+          tags: ["light"],
+        },
+      },
       {
         id: id(2),
         title: "Private thought",
         entityType: "self_observation" as const,
+        note: "A quiet note about mornings.",
+        content: { tags: [] },
       },
       {
         id: id(3),
         title: "Source observation",
         entityType: "observation" as const,
+        note: "Sunlight scatters in the sky.",
+        content: {
+          tags: ["light", "sky"],
+        },
       },
     ];
     const links = matchRelatedTitles(
       entities,
-      ["moonlight", "Does not exist", "Private thought", "Source observation"],
+      [
+        { title: "moonlight", shared: 'Both entries use the tag "light".' },
+        { title: "Does not exist", shared: 'Both entries mention "light".' },
+        {
+          title: "Private thought",
+          shared: 'Both entries use the tag "light".',
+        },
+        { title: "Source observation", shared: "" },
+      ],
       id(3),
       "observation",
     );
     expect(links).toHaveLength(1);
     expect(links[0].targetId).toBe(id(1));
     expect(links[0].targetType).toBe("observation");
+    expect(links[0].note).toContain("light");
+    // Wrong claim: drops even though a real ground exists.
+    const wrong = matchRelatedTitles(
+      entities,
+      [{ title: "Moonlight", shared: 'Both entries mention "ocean".' }],
+      id(3),
+      "observation",
+    );
+    expect(wrong).toHaveLength(0);
   });
 
   it("cleans AI tags to lowercase single words and removes duplicates", () => {
@@ -145,7 +189,11 @@ describe("graph (M06)", () => {
         content: {
           ...b,
           links: [
-            { targetId: id(1), targetType: "observation" as const, note: "" },
+            {
+              targetId: id(1),
+              targetType: "observation" as const,
+              note: "Both entries mention light.",
+            },
           ],
         },
       },
@@ -178,7 +226,11 @@ describe("graph (M06)", () => {
         content: {
           ...emptyContent("self_observation"),
           links: [
-            { targetId: id(99), targetType: "observation" as const, note: "" },
+            {
+              targetId: id(99),
+              targetType: "observation" as const,
+              note: "Both entries mention light.",
+            },
           ],
         },
       },

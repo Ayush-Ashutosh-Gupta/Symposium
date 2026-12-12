@@ -22,6 +22,7 @@ import {
   updatePlayground,
 } from "@/lib/guest/store";
 import { FocusHourglass } from "@/components/liquid-glass/focus-hourglass";
+import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import { LiquidTabs } from "@/components/liquid-glass/liquid-tabs";
 import {
   NotificationStack,
@@ -63,7 +64,7 @@ export function PlaygroundScreen() {
     tags?: string[];
     summary?: string;
     selfString?: { title: string; interpretation: string };
-    relatedTitles?: string[];
+    relatedTitles?: { title: string; shared?: string }[];
   } | null>(null);
   const [obsTitle, setObsTitle] = useState("");
   const [pendingLink, setPendingLink] = useState<string | null>(null);
@@ -611,14 +612,14 @@ export function PlaygroundScreen() {
               sent to your account. Personal playground text still needs AI
               consent in Profile.
             </p>
-            <textarea
+            <AutoTextarea
               value={aiText}
               onChange={(e) => setAiText(e.target.value)}
               rows={4}
               maxLength={8000}
               placeholder="Write a short paragraph here, or leave empty to expand your playground notes…"
               aria-label="Text to expand with AI"
-              className={cn(inputClass, "h-auto resize-y py-3 leading-relaxed")}
+              className={cn(inputClass, "h-auto py-3 leading-relaxed")}
             />
             <button
               type="button"
@@ -726,7 +727,11 @@ export function PlaygroundScreen() {
                   {obsDraft.relatedTitles?.length ? (
                     <p>
                       <span className="text-muted-foreground">Links to: </span>
-                      {obsDraft.relatedTitles.join(", ")}
+                      {obsDraft.relatedTitles
+                        .map(
+                          (r) => r.title + (r.shared ? ` (${r.shared})` : ""),
+                        )
+                        .join(", ")}
                     </p>
                   ) : null}
                   {obsDraft.stage2?.explanation ? (

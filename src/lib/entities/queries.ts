@@ -1,6 +1,17 @@
 import "server-only";
 
 import type { EntityType, Json } from "@/lib/supabase/database.types";
+import {
+  attachmentError,
+  cleanAttachments,
+  type Attachment,
+} from "@/lib/entities/attachments";
+import {
+  cleanComparison,
+  comparisonCompletenessError,
+  parseComparison,
+  type Comparison,
+} from "@/lib/entities/comparison";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { CreateEntityInput } from "@/lib/entities/validation";
 import {
@@ -19,8 +30,11 @@ import {
   matchRelatedTitles,
   parseContent,
   parseStage2,
+  linkSubjectOf,
+  stage2CompletenessError,
   validateLinks,
   type EntityContent,
+  type RelatedSuggestion,
 } from "@/lib/entities/domain";
 
 export type Workspace = { id: string; name: string };
@@ -54,7 +68,7 @@ export async function saveObservationExtras(
     tags?: string[];
     summary?: string;
     selfString?: { title: string; interpretation: string };
-    relatedTitles?: string[];
+    relatedTitles?: (string | RelatedSuggestion)[];
   },
 ): Promise<QueryResult<EntityRecord>> {
   const existing = await getEntity(userId, id);
@@ -75,11 +89,19 @@ export async function saveObservationExtras(
   if (relatedTitles.length > 0) {
     const all = await listEntities(userId);
     if (!all.ok) return all;
+    const sourceSubject = linkSubjectOf({
+      id,
+      entityType: "observation",
+      title: existing.data.title,
+      note: extras.summary?.trim() || existing.data.note,
+      content: { ...content, tags: cleanTags(extras.tags ?? []) },
+    });
     const matched = matchRelatedTitles(
       all.data,
       relatedTitles,
       id,
       "observation",
+      sourceSubject,
     );
     const have = new Set(links.map((link) => link.targetId));
     links = [...links, ...matched.filter((link) => !have.has(link.targetId))];
@@ -120,7 +142,13 @@ export async function saveObservationExtras(
       await updateEntityContent(userId, created.data.id, {
         interpretation: body,
         tags: cleanTags(extras.tags ?? []),
-        links: [{ targetId: id, targetType: "observation" as const, note: "" }],
+        links: [
+          {
+            targetId: id,
+            targetType: "observation" as const,
+            note: `Created from “${existing.data.title}”. You can edit or remove this link.`,
+          },
+        ],
       });
     }
   }
@@ -185,7 +213,9 @@ function toRecord(row: {
     updatedAt: row.updated_at,
     content: parseContent(row.entity_type, row.content),
     revealedAt: row.revealed_at,
-    hasStage2: row.stage2_content != null,
+    hasStage2:
+      row.stage2_content != null &&
+      stage2CompletenessError(parseStage2(row.stage2_content)) === null,
   };
 }
 
@@ -349,6 +379,11 @@ export async function saveStage2(
   const parsed = stage2Schema.safeParse(stage2);
   if (!parsed.success)
     return fail(parsed.error.issues[0]?.message ?? "Stage 2 is not valid.");
+  const completeness = stage2CompletenessError(parsed.data);
+  if (completeness)
+    return fail(
+      `${completeness} Nothing was saved. Write the deep explanation, or generate it again.`,
+    );
 
   const supabase = await getSupabaseServerClient();
   if (!supabase) return fail("Supabase is not configured.");
@@ -410,12 +445,215 @@ export async function hideStage2(
   return { ok: true, data: true };
 }
 
+export const ATTACHMENTS_BUCKET = "attachments";
+
+/** Path of one file in the private bucket: user, entry, file. */
+export function attachmentPath(
+  userId: string,
+  entityId: string,
+  attachmentId: string,
+  name: string,
+): string {
+  const safe = name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 120) || "file";
+  return `${userId}/${entityId}/${attachmentId}-${safe}`;
+}
+
+/** Signed links for one entry's files, so the browser can show them. */
+async function signedAttachmentUrls(
+  userId: string,
+  attachments: Attachment[],
+): Promise<Attachment[]> {
+  if (attachments.length === 0) return attachments;
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return attachments;
+  const paths = attachments.map((a) => a.storagePath).filter(Boolean);
+  if (paths.length === 0) return attachments;
+  const { data } = await supabase.storage
+    .from(ATTACHMENTS_BUCKET)
+    .createSignedUrls(paths, 60 * 60);
+  const byPath = new Map<string, string>();
+  for (const row of data ?? []) {
+    if (row.path && row.signedUrl) byPath.set(row.path, row.signedUrl);
+  }
+  return attachments.map((a) => ({
+    ...a,
+    url: a.storagePath ? (byPath.get(a.storagePath) ?? "") : "",
+  }));
+}
+
+/** Attachments of one entry, with fresh signed links (ADR 0009). */
+export async function listAttachments(
+  userId: string,
+  entityId: string,
+): Promise<QueryResult<Attachment[]>> {
+  const existing = await getEntity(userId, entityId);
+  if (!existing.ok) return existing;
+  const raw = (existing.data.content as Record<string, unknown>).attachments;
+  const cleaned = cleanAttachments(raw);
+  const withUrls = await signedAttachmentUrls(userId, cleaned);
+  return { ok: true, data: withUrls };
+}
+
+/**
+ * Save one attachment's metadata after the bytes are in Storage.
+ * The same limits as the guest path. The caller uploads bytes first.
+ */
+export async function addAttachment(
+  userId: string,
+  entityId: string,
+  attachment: Attachment,
+): Promise<QueryResult<Attachment[]>> {
+  const existing = await getEntity(userId, entityId);
+  if (!existing.ok) return existing;
+  const content = existing.data.content as Record<string, unknown>;
+  const current = cleanAttachments(content.attachments);
+  const error = attachmentError({
+    name: attachment.name,
+    mimeType: attachment.mimeType,
+    sizeBytes: attachment.sizeBytes,
+    currentCount: current.length,
+  });
+  if (error) return fail(error);
+  const expected = attachmentPath(
+    userId,
+    entityId,
+    attachment.id,
+    attachment.name,
+  );
+  if (attachment.storagePath !== expected) {
+    return fail("That file path does not belong to this entry.");
+  }
+  const next = [...current, { ...attachment, url: "" }];
+  const saved = await updateEntityContent(userId, entityId, {
+    ...existing.data.content,
+    attachments: next,
+  });
+  if (!saved.ok) return saved;
+  const withUrls = await signedAttachmentUrls(userId, next);
+  return { ok: true, data: withUrls };
+}
+
+/** Remove one attachment: bytes from Storage, then metadata. */
+export async function removeAttachment(
+  userId: string,
+  entityId: string,
+  attachmentId: string,
+): Promise<QueryResult<Attachment[]>> {
+  const existing = await getEntity(userId, entityId);
+  if (!existing.ok) return existing;
+  const content = existing.data.content as Record<string, unknown>;
+  const current = cleanAttachments(content.attachments);
+  const found = current.find((a) => a.id === attachmentId);
+  if (!found) return fail("That attachment does not exist.");
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return fail("Supabase is not configured.");
+  if (found.storagePath) {
+    const { error } = await supabase.storage
+      .from(ATTACHMENTS_BUCKET)
+      .remove([found.storagePath]);
+    if (error) return fail("The file could not be removed. Try again.");
+  }
+  const next = current.filter((a) => a.id !== attachmentId);
+  const saved = await updateEntityContent(userId, entityId, {
+    ...existing.data.content,
+    attachments: next,
+  });
+  if (!saved.ok) return saved;
+  const withUrls = await signedAttachmentUrls(userId, next);
+  return { ok: true, data: withUrls };
+}
+
+/**
+ * Save a finished comparison with Stage 2 (ADR 0010). Authorized the same
+ * way as Stage 2: owner only, reveal flag untouched, so the comparison
+ * stays hidden until Stage 2 is revealed.
+ */
+export async function saveComparison(
+  userId: string,
+  id: string,
+  comparison: unknown,
+  answerText: string,
+): Promise<QueryResult<Comparison>> {
+  const existing = await getEntity(userId, id);
+  if (!existing.ok) return existing;
+  if (
+    existing.data.entityType !== "observation" &&
+    existing.data.entityType !== "connection"
+  ) {
+    return fail("Only Observations and Connections have a deep stage.");
+  }
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return fail("Supabase is not configured.");
+  const { data, error } = await supabase
+    .from("entities")
+    .select("stage2_content")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return fail(GENERIC_ERROR);
+  if (!data) return fail("That entry does not exist.");
+  const stage2 = parseStage2(data.stage2_content as Json);
+  if (!stage2 || stage2CompletenessError(stage2)) {
+    return fail("There is no Stage 2 to compare with yet.");
+  }
+  const cleaned = cleanComparison(comparison, answerText);
+  if (!cleaned) {
+    return fail(
+      "The comparison is not complete. Nothing was saved. Try again.",
+    );
+  }
+  const err = comparisonCompletenessError(cleaned);
+  if (err) return fail(`${err} Nothing was saved. Try again.`);
+  const nextStage2 = { ...stage2, comparison: cleaned };
+  const { error: updateError } = await supabase
+    .from("entities")
+    .update({ stage2_content: nextStage2 as unknown as Json })
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (updateError) return fail(GENERIC_ERROR);
+  return { ok: true, data: cleaned };
+}
+
+/** The saved comparison of an entry. Only returned after reveal. */
+export async function getComparison(
+  userId: string,
+  id: string,
+): Promise<QueryResult<Comparison | null>> {
+  const existing = await getEntity(userId, id);
+  if (!existing.ok) return existing;
+  if (!existing.data.revealedAt) return { ok: true, data: null };
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return fail("Supabase is not configured.");
+  const { data, error } = await supabase
+    .from("entities")
+    .select("stage2_content")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return fail(GENERIC_ERROR);
+  if (!data) return fail("That entry does not exist.");
+  const stage2 = parseStage2(data.stage2_content as Json);
+  return { ok: true, data: parseComparison(stage2?.comparison) };
+}
+
 export async function deleteEntity(
   userId: string,
   id: string,
 ): Promise<QueryResult<{ id: string }>> {
   const supabase = await getSupabaseServerClient();
   if (!supabase) return fail("Supabase is not configured.");
+  // Remove the entry's files first, while we can still read their paths.
+  const existing = await getEntity(userId, id);
+  if (existing.ok) {
+    const paths = cleanAttachments(
+      (existing.data.content as Record<string, unknown>).attachments,
+    )
+      .map((a) => a.storagePath)
+      .filter(Boolean);
+    if (paths.length > 0) {
+      await supabase.storage.from(ATTACHMENTS_BUCKET).remove(paths);
+    }
+  }
   const { data, error } = await supabase
     .from("entities")
     .delete()

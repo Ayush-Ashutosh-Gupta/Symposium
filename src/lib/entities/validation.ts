@@ -47,7 +47,15 @@ export const observationExtrasSchema = z.object({
       interpretation: z.string().trim().max(20000).default(""),
     })
     .default({ title: "", interpretation: "" }),
-  relatedTitles: z.array(z.string().trim().max(160)).max(8).default([]),
+  relatedTitles: z
+    .array(
+      z.object({
+        title: z.string().trim().max(160),
+        shared: z.string().trim().max(300).default(""),
+      }),
+    )
+    .max(8)
+    .default([]),
 });
 
 export const deleteEntitySchema = z.object({ id: z.uuid() });

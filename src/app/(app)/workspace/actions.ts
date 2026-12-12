@@ -20,6 +20,7 @@ import {
   type FieldErrors,
 } from "@/lib/entities/validation";
 import {
+  addAttachment,
   createEntity,
   deleteEntity,
   updateEntityMeta,
@@ -33,15 +34,28 @@ import {
   logStudySession,
   getEntity,
   getProfile,
+  removeAttachment,
+  saveComparison,
   updateProfile,
   updateSettings,
   listEntities,
   saveWholeObservation,
 } from "@/lib/entities/queries";
-import { parseNotebook } from "@/lib/entities/domain";
+import { z } from "zod";
+import { parseNotebook, stage2CompletenessError } from "@/lib/entities/domain";
+import { stage2Schema } from "@/lib/entities/content";
+import {
+  attachmentSchema,
+  attachmentTextForContext,
+  cleanAttachments,
+  type Attachment,
+} from "@/lib/entities/attachments";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { ATTACHMENTS_BUCKET, attachmentPath } from "@/lib/entities/queries";
 import {
   draftStage1,
   draftStage2,
+  draftComparison,
   draftExpansion,
   draftObservation,
 } from "@/lib/ai/vireonix";
@@ -65,6 +79,97 @@ async function requireUser() {
   return getSessionUser();
 }
 
+export type AttachmentState =
+  { ok: true; attachments: Attachment[] } | { ok: false; message: string };
+
+function failAction(message: string): { ok: false; message: string } {
+  return { ok: false, message };
+}
+
+/** Text read from an entry's attachments, for the AI step (ADR 0009). */
+async function attachmentContext(
+  userId: string,
+  entityId: string,
+): Promise<string> {
+  const entity = await getEntity(userId, entityId);
+  if (!entity.ok) return "";
+  const raw = (entity.data.content as Record<string, unknown>).attachments;
+  return attachmentTextForContext(cleanAttachments(raw));
+}
+
+/**
+ * Upload one file's bytes to the private bucket, then save its metadata
+ * (ADR 0009). The path is fixed on the server: user, entry, file — so a
+ * client cannot place a file in someone else's folder.
+ */
+export async function uploadAttachmentAction(input: {
+  entityId: string;
+  attachment: Attachment;
+  fileBase64: string;
+}): Promise<AttachmentState> {
+  const user = await requireUser();
+  if (!user) return failAction("You need an account for that.");
+  const parsedAttachment = attachmentSchema.safeParse(input.attachment);
+  if (!parsedAttachment.success)
+    return failAction("That attachment is not valid.");
+  const attachment = parsedAttachment.data;
+  const entity = await getEntity(user.id, input.entityId);
+  if (!entity.ok) return failAction(entity.message);
+  const path = attachmentPath(
+    user.id,
+    input.entityId,
+    attachment.id,
+    attachment.name,
+  );
+  if (attachment.storagePath && attachment.storagePath !== path) {
+    return failAction("That file path does not belong to this entry.");
+  }
+  let bytes: Buffer;
+  try {
+    bytes = Buffer.from(input.fileBase64, "base64");
+  } catch {
+    return failAction("That file could not be read.");
+  }
+  if (bytes.byteLength === 0) return failAction("That file is empty.");
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return failAction("Supabase is not configured.");
+  const { error: uploadError } = await supabase.storage
+    .from(ATTACHMENTS_BUCKET)
+    .upload(path, bytes, {
+      contentType: attachment.mimeType || undefined,
+      upsert: true,
+    });
+  if (uploadError) {
+    return failAction("The file could not be uploaded. Try again.");
+  }
+  const saved = await addAttachment(user.id, input.entityId, {
+    ...attachment,
+    storagePath: path,
+    url: "",
+  });
+  if (!saved.ok) {
+    await supabase.storage.from(ATTACHMENTS_BUCKET).remove([path]);
+    return failAction(saved.message);
+  }
+  return { ok: true, attachments: saved.data };
+}
+
+/** Remove one attachment from an entry (bytes and metadata). */
+export async function removeAttachmentAction(input: {
+  entityId: string;
+  attachmentId: string;
+}): Promise<AttachmentState> {
+  const user = await requireUser();
+  if (!user) return failAction("You need an account for that.");
+  const result = await removeAttachment(
+    user.id,
+    input.entityId,
+    input.attachmentId,
+  );
+  if (!result.ok) return failAction(result.message);
+  return { ok: true, attachments: result.data };
+}
+
 /**
  * Every action verifies the session itself and parses input again.
  * The client is never trusted for identity or shape.
@@ -74,6 +179,7 @@ export async function createEntityAction(input: {
   title: string;
   note: string;
   generateWithAi?: boolean;
+  attachmentContextText?: string;
 }): Promise<CreateEntityState> {
   const user = await requireUser();
   if (!user)
@@ -93,6 +199,7 @@ export async function createEntityAction(input: {
       title: parsed.data.title,
       note: parsed.data.note,
       relatedTitles: existing.ok ? existing.data.map((e) => e.title) : [],
+      context: input.attachmentContextText,
     });
     if (draft.ok) {
       const saved = await saveWholeObservation(
@@ -356,7 +463,7 @@ export async function saveObservationExtrasAction(input: {
   tags?: string[];
   summary?: string;
   selfString?: { title: string; interpretation: string };
-  relatedTitles?: string[];
+  relatedTitles?: { title: string; shared?: string }[];
 }): Promise<ActionState> {
   const user = await requireUser();
   if (!user)
@@ -410,10 +517,12 @@ export async function aiDraftAction(
         message: "A whole Observation is for Observations only.",
       };
     const all = await listEntities(user.id);
+    const context = await attachmentContext(user.id, entityId);
     const draft = await draftObservation({
       title: entity.data.title,
       note: entity.data.note ?? "",
       relatedTitles: all.ok ? all.data.map((e) => e.title) : [],
+      context,
     });
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data, message: draft.data.partial };
@@ -421,14 +530,20 @@ export async function aiDraftAction(
   if (target === "stage1") {
     if (entity.data.entityType !== "observation")
       return { ok: false, message: "Stage 1 is for Observations." };
-    const draft = await draftStage1(entity.data.title);
+    const draft = await draftStage1(
+      entity.data.title,
+      await attachmentContext(user.id, entityId),
+    );
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data };
   }
   if (target === "stage2") {
     if (entity.data.entityType !== "observation")
       return { ok: false, message: "Stage 2 is for Observations." };
-    const draft = await draftStage2(entity.data.title);
+    const draft = await draftStage2(
+      entity.data.title,
+      await attachmentContext(user.id, entityId),
+    );
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data };
   }
@@ -463,4 +578,97 @@ export async function aiDraftAction(
     ok: true,
     draft: { candidates: others.map((e) => ({ id: e.id, title: e.title })) },
   };
+}
+
+export type ComparisonActionState =
+  | { ok: true; comparison: import("@/lib/entities/comparison").Comparison }
+  | { ok: false; message: string };
+
+/**
+ * Compare the user's own answer with the record, and save the result with
+ * Stage 2 (ADR 0010). Hidden until Stage 2 is revealed; never saves a
+ * partial comparison; offers the same loud failure as Stage 2.
+ */
+export async function compareAction(input: {
+  id: string;
+  source: "typed" | "stage2";
+  answerText?: string;
+}): Promise<ComparisonActionState> {
+  const user = await requireUser();
+  if (!user) return { ok: false, message: "You need an account for that." };
+  const idResult = z.uuid().safeParse(input.id);
+  if (!idResult.success)
+    return { ok: false, message: "That entry does not exist." };
+  const entity = await getEntity(user.id, input.id);
+  if (!entity.ok) return { ok: false, message: entity.message };
+  if (!entity.data.revealedAt) {
+    return {
+      ok: false,
+      message: "Reveal Stage 2 first. The comparison opens after that.",
+    };
+  }
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return { ok: false, message: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("entities")
+    .select("stage2_content")
+    .eq("id", input.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error)
+    return {
+      ok: false,
+      message: "The comparison could not be saved. Try again.",
+    };
+  if (!data) return { ok: false, message: "That entry does not exist." };
+  const stage2 = stage2Schema.safeParse(data.stage2_content).success
+    ? (stage2Schema.parse(data.stage2_content) as Stage2)
+    : null;
+  if (!stage2 || stage2CompletenessError(stage2)) {
+    return { ok: false, message: "There is no Stage 2 to compare with yet." };
+  }
+  const recordText = [
+    stage2.explanation,
+    stage2.mechanisms,
+    stage2.history,
+    stage2.mathematics,
+    ...stage2.principles,
+    ...stage2.applications,
+    ...stage2.examples,
+  ]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join("\n\n");
+  const answerText =
+    input.source === "stage2" ? recordText : (input.answerText ?? "").trim();
+  if (!answerText) {
+    return {
+      ok: false,
+      message:
+        input.source === "stage2"
+          ? "There is no Stage 2 answer to use yet."
+          : "Write your answer first, or use your Stage 2 answer.",
+    };
+  }
+  // If the user picks the Stage 2 answer, compare their saved Stage 1
+  // understanding with the record when no typed answer is given.
+  const effectiveAnswer =
+    input.source === "stage2" && !(input.answerText ?? "").trim()
+      ? (entity.data.note ?? "").trim() || answerText
+      : answerText;
+  const drafted = await draftComparison({
+    title: entity.data.title,
+    recordText,
+    answerText: effectiveAnswer,
+    source: input.source,
+  });
+  if (!drafted.ok) return { ok: false, message: drafted.message };
+  const saved = await saveComparison(
+    user.id,
+    input.id,
+    drafted.data,
+    effectiveAnswer,
+  );
+  if (!saved.ok) return { ok: false, message: saved.message };
+  return { ok: true, comparison: saved.data };
 }

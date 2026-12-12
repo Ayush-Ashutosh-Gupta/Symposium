@@ -14,6 +14,7 @@ export function GraphScreen({ entities, guestMode }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
     entities[0]?.id ?? null,
   );
+  const [selectedEdge, setSelectedEdge] = useState<number | null>(null);
   const graph = useMemo(
     () =>
       buildGraph(
@@ -118,20 +119,63 @@ export function GraphScreen({ entities, guestMode }: Props) {
                 if (!a || !b) return null;
                 const active =
                   selectedId === edge.sourceId || selectedId === edge.targetId;
+                const mx = (a.x + b.x) / 2;
+                const my = (a.y + b.y) / 2;
+                const label = edge.shared.trim();
                 return (
-                  <line
-                    key={i}
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke={
-                      active ? "oklch(1 0 0 / 70%)" : "oklch(1 0 0 / 22%)"
-                    }
-                    strokeWidth={active ? 2 : 1.2}
-                    strokeDasharray={edge.kind === "member" ? "5 5" : undefined}
-                    className="transition-all duration-500"
-                  />
+                  <g key={i}>
+                    <line
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      stroke={
+                        active || selectedEdge === i
+                          ? "oklch(1 0 0 / 70%)"
+                          : "oklch(1 0 0 / 22%)"
+                      }
+                      strokeWidth={active || selectedEdge === i ? 2 : 1.2}
+                      strokeDasharray={
+                        edge.kind === "member" ? "5 5" : undefined
+                      }
+                      className="transition-all duration-500"
+                    />
+                    <line
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      stroke="transparent"
+                      strokeWidth={16}
+                      className="cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={
+                        label
+                          ? `Link: ${label}`
+                          : "Link with no saved reason. Open an entry to fix it."
+                      }
+                      onClick={() => setSelectedEdge(i)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedEdge(i);
+                        }
+                      }}
+                    />
+                    {label && (active || selectedEdge === i) ? (
+                      <text
+                        x={mx}
+                        y={my - 8}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill="oklch(1 0 0 / 90%)"
+                        className="pointer-events-none"
+                      >
+                        {label.length > 44 ? `${label.slice(0, 44)}…` : label}
+                      </text>
+                    ) : null}
+                  </g>
                 );
               })}
               {graph.nodes.map((node) => {
@@ -213,6 +257,38 @@ export function GraphScreen({ entities, guestMode }: Props) {
                     {selectedEdges.length}{" "}
                     {selectedEdges.length === 1 ? "connection" : "connections"}
                   </p>
+                  {selectedEdges.length ? (
+                    <ul className="flex flex-col gap-1.5">
+                      {selectedEdges.map((edge, i) => {
+                        const otherId =
+                          edge.sourceId === selected.id
+                            ? edge.targetId
+                            : edge.sourceId;
+                        const other = graph.nodes.find((n) => n.id === otherId);
+                        return (
+                          <li
+                            key={i}
+                            className="glass-quiet rounded-xl px-3 py-2 text-xs leading-relaxed"
+                          >
+                            <span className="text-foreground/85">
+                              {other ? other.title : "Entry"}
+                            </span>
+                            <span className="block text-muted-foreground">
+                              {edge.shared.trim()
+                                ? edge.shared
+                                : "No reason saved yet. Open the entry and link it again by hand."}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                  {selectedEdge !== null &&
+                  graph.edges[selectedEdge]?.shared ? (
+                    <p className="glass-quiet rounded-xl px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                      {graph.edges[selectedEdge].shared}
+                    </p>
+                  ) : null}
                   <Link
                     href={`/workspace/${selected.id}`}
                     className="glass-raised inline-flex w-fit items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"

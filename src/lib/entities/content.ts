@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  attachmentSchema,
+  MAX_ATTACHMENTS_PER_ENTRY,
+} from "@/lib/entities/attachments";
+import { comparisonSchema } from "@/lib/entities/comparison";
 
 /**
  * Validated content shapes stored in `entities.content` (JSONB).
@@ -89,18 +94,26 @@ export const notebookSchema = z.object({
   checklist: z.array(checklistItemSchema).max(200).default([]),
 });
 
+/** Uploaded files on an entry (ADR 0009). Metadata only; bytes live in storage. */
+export const attachmentsField = z
+  .array(attachmentSchema)
+  .max(MAX_ATTACHMENTS_PER_ENTRY)
+  .default([]);
+
 /* ------------------------------ per-type ------------------------------ */
 
 export const selfObservationContentSchema = notebookSchema.extend({
   body: shortText(20000).default(""),
   tags: tagsSchema.default([]),
   links: z.array(linkSchema).max(50).default([]),
+  attachments: attachmentsField,
 });
 
 export const selfStringContentSchema = notebookSchema.extend({
   interpretation: shortText(20000).default(""),
   tags: tagsSchema.default([]),
   links: z.array(linkSchema).max(50).default([]),
+  attachments: attachmentsField,
 });
 
 export const stage1Schema = z.object({
@@ -122,6 +135,11 @@ export const stage2Schema = z.object({
   relatedConcepts: z.array(shortText(200)).max(50).default([]),
   furtherQuestions: z.array(shortText(500)).max(50).default([]),
   sources: z.array(sourceSchema).max(50).default([]),
+  /**
+   * Your answer against the record, scored. Lives with Stage 2, so it is
+   * hidden until Stage 2 is revealed (ADR 0004, ADR 0010).
+   */
+  comparison: comparisonSchema.optional(),
 });
 
 export const connectionKinds = [
@@ -141,6 +159,7 @@ export const connectionKindSchema = z.enum(connectionKinds);
 export const observationContentSchema = notebookSchema.extend({
   tags: tagsSchema.default([]),
   links: z.array(linkSchema).max(50).default([]),
+  attachments: attachmentsField,
   stage1: stage1Schema.default({
     hook: "",
     centralQuestion: "",
@@ -156,6 +175,7 @@ export const connectionContentSchema = notebookSchema.extend({
   explanation: shortText(20000).default(""),
   analysis: shortText(20000).default(""),
   memberIds: z.array(z.uuid()).max(30).default([]),
+  attachments: attachmentsField,
   sources: z.array(sourceSchema).max(50).default([]),
 });
 
@@ -176,3 +196,5 @@ export type ConnectionContent = z.infer<typeof connectionContentSchema>;
 export type Stage1 = z.infer<typeof stage1Schema>;
 export type Stage2 = z.infer<typeof stage2Schema>;
 export type Notebook = z.infer<typeof notebookSchema>;
+export type { Attachment } from "@/lib/entities/attachments";
+export type { Comparison } from "@/lib/entities/comparison";

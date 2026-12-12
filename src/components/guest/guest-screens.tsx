@@ -56,12 +56,34 @@ export function GuestDetail({ id }: { id: string }) {
   const all = toEntityRecords(state);
   const record = all.find((e) => e.id === id);
   if (!record) return <GuestSkeleton label="Loading entry" />;
+  const attachmentContextText = (() => {
+    const raw = (record.content as Record<string, unknown>)?.attachments;
+    if (!Array.isArray(raw)) return "";
+    return raw
+      .map((item) => {
+        const row = item as {
+          name?: string;
+          extractedText?: string;
+          summary?: string;
+        };
+        const t = (row.extractedText ?? "").trim();
+        return t
+          ? `[${row.name ?? "file"}]\n${t}`
+          : row.summary
+            ? `[${row.name ?? "file"}] ${row.summary}`
+            : "";
+      })
+      .filter(Boolean)
+      .join("\n\n")
+      .slice(0, 24000);
+  })();
   return (
     <DetailScreen
       guest={guest}
       guestStage2={entity.stage2}
       entity={record}
       all={all}
+      attachmentContextText={attachmentContextText}
     />
   );
 }

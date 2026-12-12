@@ -12,6 +12,7 @@ import {
 } from "@/app/(app)/workspace/actions";
 import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
 import { NotebookPanel } from "@/components/workspace/notebook-panel";
+import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import type { GuestApi } from "@/lib/guest/api";
 import type { EntityRecord } from "@/lib/entities/queries";
 import type { Stage1 } from "@/lib/entities/content";
@@ -95,6 +96,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
   );
 
   const [draftBusy, setDraftBusy] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [draftPreview, setDraftPreview] = useState<string | null>(null);
   const [focusDone, setFocusDone] = useState(false);
 
@@ -125,9 +127,25 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
 
   async function toggleLink(targetId: string, targetType: string) {
     const exists = links.some((l) => l.targetId === targetId);
+    let note = "";
+    if (!exists) {
+      const target = all.find((e) => e.id === targetId);
+      const answer = window.prompt(
+        `What do “${entity.title}” and “${target?.title ?? "that entry"}” share? Write one short reason.`,
+        "",
+      );
+      if (answer === null) return;
+      note = answer.trim();
+      if (!note) {
+        onError(
+          "A link needs a short reason. Nothing was linked. Write what the two entries share, then link again.",
+        );
+        return;
+      }
+    }
     const nextLinks = exists
       ? links.filter((l) => l.targetId !== targetId)
-      : [...links, { targetId, targetType, note: "" }];
+      : [...links, { targetId, targetType, note }];
     const result = guest
       ? await guest.updateContent({
           id: entity.id,
@@ -249,6 +267,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
   async function requestDraft(target: "stage1" | "expand" | "observation") {
     setDraftBusy(target);
     setDraftPreview(null);
+    setDraftError(null);
     try {
       const result = guest
         ? await fetch("/api/guest-ai", {
@@ -283,7 +302,9 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
             consent: true,
           });
       if (!result.ok || result.draft == null) {
-        onError(result.message ?? "No draft was returned.");
+        const msg = result.message ?? "No draft was returned.";
+        setDraftError(msg);
+        onError(msg);
         return;
       }
       if (target === "observation") {
@@ -293,7 +314,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
           tags?: string[];
           summary?: string;
           selfString?: { title: string; interpretation: string };
-          relatedTitles?: string[];
+          relatedTitles?: { title: string; shared?: string }[];
         };
         const d = whole.stage1;
         setHook(d.hook ?? "");
@@ -331,7 +352,9 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
               });
             })();
         if (!saved.ok) {
-          onError(saved.message ?? "Could not save the generated text.");
+          const msg = saved.message ?? "Could not save the generated text.";
+          setDraftError(msg);
+          onError(msg);
           return;
         }
         setDraftPreview(
@@ -411,12 +434,12 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
 
         <label className="flex flex-col gap-1.5">
           <span className={labelClass}>Summary</span>
-          <textarea
+          <AutoTextarea
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             rows={2}
             maxLength={2000}
-            className={cn(inputClass, "h-auto resize-y py-3")}
+            className={cn(inputClass, "h-auto py-3")}
             placeholder="A short note about this entry."
           />
         </label>
@@ -424,12 +447,12 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
         {entity.entityType === "self_observation" ? (
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Your thinking</span>
-            <textarea
+            <AutoTextarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={8}
               maxLength={20000}
-              className={cn(inputClass, "h-auto resize-y py-3 leading-relaxed")}
+              className={cn(inputClass, "h-auto py-3 leading-relaxed")}
               placeholder="Write the idea, question, theory or experience in your own words. No AI is needed."
             />
             <span className="text-[0.6rem] text-muted-foreground">
@@ -441,12 +464,12 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
         {entity.entityType === "self_string" ? (
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Your interpretation</span>
-            <textarea
+            <AutoTextarea
               value={interpretation}
               onChange={(e) => setInterpretation(e.target.value)}
               rows={8}
               maxLength={20000}
-              className={cn(inputClass, "h-auto resize-y py-3 leading-relaxed")}
+              className={cn(inputClass, "h-auto py-3 leading-relaxed")}
               placeholder="How do these ideas belong together, in your words?"
             />
             <span className="text-[0.6rem] text-muted-foreground">
@@ -476,23 +499,23 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
             </label>
             <label className="flex flex-col gap-1.5">
               <span className={labelClass}>Explanation</span>
-              <textarea
+              <AutoTextarea
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
                 rows={5}
                 maxLength={20000}
-                className={cn(inputClass, "h-auto resize-y py-3")}
+                className={cn(inputClass, "h-auto py-3")}
                 placeholder="What relationship are you investigating?"
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className={labelClass}>Analysis</span>
-              <textarea
+              <AutoTextarea
                 value={analysis}
                 onChange={(e) => setAnalysis(e.target.value)}
                 rows={5}
                 maxLength={20000}
-                className={cn(inputClass, "h-auto resize-y py-3")}
+                className={cn(inputClass, "h-auto py-3")}
                 placeholder="Your analysis: principles, similarities, differences, implications."
               />
             </label>
@@ -506,11 +529,11 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
             </legend>
             <label className="flex flex-col gap-1.5">
               <span className={labelClass}>Conceptual hook</span>
-              <textarea
+              <AutoTextarea
                 value={hook}
                 onChange={(e) => setHook(e.target.value)}
                 rows={2}
-                className={cn(inputClass, "h-auto resize-y py-3")}
+                className={cn(inputClass, "h-auto py-3")}
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -525,31 +548,31 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
               <span className={labelClass}>
                 Investigative questions (one per line)
               </span>
-              <textarea
+              <AutoTextarea
                 value={questionsText}
                 onChange={(e) => setQuestionsText(e.target.value)}
                 rows={3}
-                className={cn(inputClass, "h-auto resize-y py-3")}
+                className={cn(inputClass, "h-auto py-3")}
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className={labelClass}>Initial understanding</span>
-              <textarea
+              <AutoTextarea
                 value={initialUnderstanding}
                 onChange={(e) => setInitialUnderstanding(e.target.value)}
                 rows={4}
-                className={cn(inputClass, "h-auto resize-y py-3")}
+                className={cn(inputClass, "h-auto py-3")}
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className={labelClass}>
                 Reasons to investigate (one per line)
               </span>
-              <textarea
+              <AutoTextarea
                 value={reasonsText}
                 onChange={(e) => setReasonsText(e.target.value)}
                 rows={3}
-                className={cn(inputClass, "h-auto resize-y py-3")}
+                className={cn(inputClass, "h-auto py-3")}
               />
             </label>
             <div className="flex flex-wrap gap-2">
@@ -596,14 +619,11 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
             <span className={labelClass}>
               Sources (one per line: label | https://link)
             </span>
-            <textarea
+            <AutoTextarea
               value={sourcesText}
               onChange={(e) => setSourcesText(e.target.value)}
               rows={3}
-              className={cn(
-                inputClass,
-                "h-auto resize-y py-3 font-mono text-xs",
-              )}
+              className={cn(inputClass, "h-auto py-3 font-mono text-xs")}
               placeholder="Textbook chapter | https://example.org/chapter"
             />
           </label>
@@ -675,9 +695,31 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                 })}
               </div>
             )}
+            {links.length ? (
+              <ul className="flex flex-col gap-1.5">
+                {links.map((link) => {
+                  const target = all.find((e) => e.id === link.targetId);
+                  return (
+                    <li
+                      key={link.targetId}
+                      className="glass-quiet rounded-xl px-3 py-2 text-xs leading-relaxed"
+                    >
+                      <span className="text-foreground/85">
+                        {target?.title ?? "Linked entry"}
+                      </span>
+                      <span className="block text-muted-foreground">
+                        {link.note.trim()
+                          ? link.note
+                          : "No reason saved. Remove this link and add it again with a reason."}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
             <p className="text-[0.65rem] text-muted-foreground">
-              The server checks that every linked entry is yours and that the
-              link kind is allowed.
+              Every link needs a short reason that says what the two entries
+              share. The server checks that every linked entry is yours.
             </p>
           </div>
         )}
@@ -697,6 +739,21 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
               )}
               Ask AI to expand this text (consent required)
             </button>
+            {draftError ? (
+              <div role="alert" className="flex flex-col gap-2">
+                <p className="text-xs leading-relaxed text-foreground/85">
+                  {draftError}
+                </p>
+                <button
+                  type="button"
+                  disabled={draftBusy !== null}
+                  onClick={() => void requestDraft("observation")}
+                  className="glass-raised sheen inline-flex w-fit rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-60"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : null}
             {draftPreview ? (
               <p className="glass-quiet rounded-xl px-3 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
                 {draftPreview}
