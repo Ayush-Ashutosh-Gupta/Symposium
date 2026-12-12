@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export type SplitConfirmProps = {
+  prompt?: string;
+  idleLabel?: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
+  resultLabel?: string;
+  /** Start with the two halves already apart. */
+  startAt?: "idle" | "split";
+  hint?: string;
+  onConfirm?: () => void | Promise<void>;
+  onCancel?: () => void;
+};
+
+type Phase = "idle" | "split" | "done";
+
+/**
+ * Split confirm: one glass capsule that breaks into two halves. Cancel fuses it
+ * back together; Confirm seals the action with a lit result pill.
+ *
+ * Without a `startAt` of "split" it opens as a single capsule, which is useful
+ * as a demo. Real screens open it already split, next to the item at risk.
+ */
+export function SplitConfirm({
+  prompt = "Confirm deploy?",
+  idleLabel = "Deploy to production",
+  cancelLabel = "Cancel",
+  confirmLabel = "Confirm",
+  resultLabel = "Build shipped",
+  startAt = "idle",
+  hint,
+  onConfirm,
+  onCancel,
+}: SplitConfirmProps) {
+  const [phase, setPhase] = useState<Phase>(startAt);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (phase !== "done") return;
+    const id = window.setTimeout(() => setPhase(startAt), 2400);
+    return () => window.clearTimeout(id);
+  }, [phase, startAt]);
+
+  async function confirm() {
+    setBusy(true);
+    try {
+      await onConfirm?.();
+      setPhase("done");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-5">
+      <p
+        className={cn(
+          "text-center text-[0.65rem] tracking-[0.3em] uppercase transition-colors duration-500",
+          phase === "done" ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {phase === "done" ? resultLabel : prompt}
+      </p>
+
+      <div className="relative h-16 w-full max-w-[340px]">
+        <button
+          type="button"
+          onClick={() => setPhase("split")}
+          disabled={phase !== "idle"}
+          className={cn(
+            "glass-raised glass-spec glass-edge-line sheen absolute inset-0 grid place-items-center rounded-full px-4 text-sm text-foreground",
+            "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-white/20",
+            phase === "idle"
+              ? "opacity-100"
+              : "pointer-events-none scale-[0.94] opacity-0 blur-[5px]",
+          )}
+        >
+          {idleLabel}
+        </button>
+
+        <div
+          className={cn(
+            "absolute inset-0 flex items-stretch justify-center transition-[gap,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            phase === "split" || busy
+              ? "gap-3 opacity-100"
+              : "pointer-events-none gap-0 opacity-0",
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onCancel?.();
+              setPhase("idle");
+            }}
+            disabled={busy}
+            className={cn(
+              "glass flex-1 rounded-full text-sm text-foreground/85",
+              "transition-[transform,background-color,border-color] duration-300 hover:-translate-y-0.5 hover:border-white/16 hover:bg-white/8 disabled:opacity-50",
+              phase === "split" ? "translate-x-0" : "-translate-x-3",
+            )}
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={busy}
+            className={cn(
+              "sheen flex-1 rounded-full border border-white/22 bg-white text-sm font-medium text-neutral-900",
+              "shadow-[inset_0_1px_0_oklch(1_0_0_/_80%),0_18px_40px_-16px_oklch(1_0_0_/_65%)]",
+              "transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-white/90 disabled:opacity-70",
+              phase === "split" ? "translate-x-0" : "translate-x-3",
+            )}
+          >
+            {busy ? "Working…" : confirmLabel}
+          </button>
+        </div>
+
+        <div
+          className={cn(
+            "glass-raised absolute inset-0 flex items-center justify-center gap-2 rounded-full px-4 text-sm text-foreground",
+            "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            phase === "done"
+              ? "opacity-100"
+              : "pointer-events-none scale-95 opacity-0 blur-[4px]",
+          )}
+        >
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white text-neutral-900">
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+          <span className="truncate">{resultLabel}</span>
+        </div>
+      </div>
+
+      {hint ? (
+        <p className="max-w-xs text-center text-xs text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
