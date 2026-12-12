@@ -17,6 +17,7 @@ import {
   revealGuestStage2,
   saveGuestStage1,
   saveGuestStage2,
+  saveGuestResearchNotes,
   updateGuestContent,
   updateGuestMeta,
   addGuestAttachment,
@@ -71,6 +72,10 @@ export type GuestApi = {
   saveStage2: (input: {
     id: string;
     stage2: Stage2;
+  }) => Promise<GuestActionState>;
+  saveResearchNotes: (input: {
+    id: string;
+    text: string;
   }) => Promise<GuestActionState>;
   revealStage2: (
     id: string,
@@ -208,6 +213,13 @@ export function createGuestApi(apply: ApplyFn, state: GuestState): GuestApi {
 
     async saveStage2(input) {
       const result = apply((s) => saveGuestStage2(s, input.id, input.stage2));
+      return result.ok ? { ok: true } : { ok: false, message: result.message };
+    },
+
+    async saveResearchNotes(input) {
+      const result = apply((s) =>
+        saveGuestResearchNotes(s, input.id, input.text),
+      );
       return result.ok ? { ok: true } : { ok: false, message: result.message };
     },
 

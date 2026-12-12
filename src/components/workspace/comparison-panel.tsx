@@ -350,7 +350,7 @@ export function ComparisonPanel({
               aria-checked={mode === option.value}
               onClick={() => setMode(option.value)}
               className={cn(
-                "rounded-full border px-3.5 py-2 text-xs transition-all duration-300",
+                "inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-xs transition-all duration-300 sm:min-h-0",
                 "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
                 mode === option.value
                   ? "border-white/35 bg-white/16 text-foreground"
@@ -410,7 +410,7 @@ export function ComparisonPanel({
             type="button"
             disabled={busy}
             onClick={() => void runComparison()}
-            className="glass-quiet rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60"
+            className="glass-quiet inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
           >
             Try again
           </button>

@@ -6,11 +6,14 @@ import { usePathname } from "next/navigation";
 import { navLinks } from "@/config/site";
 import { cn } from "@/lib/utils";
 
+const navClassName =
+  "scrollbar-none flex min-w-0 w-full flex-wrap items-center gap-1 sm:w-auto sm:flex-none sm:flex-nowrap";
+
 function NavLinksInner() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main" className="flex items-center gap-1 overflow-x-auto">
+    <nav aria-label="Main" className={navClassName}>
       {navLinks.map((link) => {
         const active =
           link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
@@ -20,7 +23,7 @@ function NavLinksInner() {
             href={link.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap uppercase transition-all duration-300 sm:px-3 sm:text-xs",
+              "relative inline-flex min-h-11 items-center rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap uppercase transition-all duration-300 sm:min-h-0 sm:px-3 sm:text-xs",
               "hideOnMobile" in link &&
                 link.hideOnMobile &&
                 "hidden sm:inline-flex",
@@ -39,16 +42,12 @@ function NavLinksInner() {
 
 function NavFallback() {
   return (
-    <nav
-      aria-label="Main"
-      className="flex items-center gap-1 overflow-x-auto"
-      aria-hidden="true"
-    >
+    <nav aria-label="Main" className={navClassName} aria-hidden="true">
       {navLinks.map((link) => (
         <span
           key={link.href}
           className={cn(
-            "rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase sm:px-3 sm:text-xs",
+            "inline-flex min-h-11 items-center rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase sm:min-h-0 sm:px-3 sm:text-xs",
             "hideOnMobile" in link &&
               link.hideOnMobile &&
               "hidden sm:inline-flex",

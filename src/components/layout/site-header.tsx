@@ -6,10 +6,11 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40">
       <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-2 sm:px-6">
-        <div className="glass flex items-center justify-between gap-3 rounded-full px-3 py-2 sm:px-4">
+        <div className="glass flex flex-col rounded-3xl px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-full sm:px-4">
           <Link
             href="/"
-            className="group flex items-center gap-2.5 rounded-full px-1 py-1"
+            className="group flex w-fit items-center gap-2.5 rounded-full px-1 py-1 sm:min-h-0"
+            aria-label={siteConfig.name}
           >
             <span className="relative grid size-7 place-items-center rounded-full border border-white/15 bg-white/8 transition-all duration-500 group-hover:border-white/30 group-hover:bg-white/12">
               <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_20%,oklch(1_0_0_/_35%),transparent_60%)]" />

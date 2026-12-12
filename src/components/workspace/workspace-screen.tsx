@@ -123,7 +123,7 @@ export function WorkspaceScreen({
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="glass group inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none active:translate-y-0"
+                className="glass group inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none active:translate-y-0 sm:min-h-0"
               >
                 <LogOut className="size-3.5 transition-transform duration-300 group-hover:-translate-x-0.5" />
                 Sign out
@@ -209,7 +209,7 @@ export function WorkspaceScreen({
                   <div className="mt-1 flex items-center gap-2">
                     <Link
                       href={`/workspace/${entity.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/4 px-2.5 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-white/4 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
                     >
                       Open
                       <ArrowUpRight className="size-3" />
@@ -224,7 +224,7 @@ export function WorkspaceScreen({
                     <button
                       type="button"
                       onClick={() => setPendingDelete(entity)}
-                      className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/8 px-2.5 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:border-white/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/8 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:border-white/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
                       <Trash2 className="size-3" />
                       Delete

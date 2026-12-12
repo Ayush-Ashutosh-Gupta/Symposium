@@ -93,8 +93,17 @@ async function attachmentContext(
 ): Promise<string> {
   const entity = await getEntity(userId, entityId);
   if (!entity.ok) return "";
-  const raw = (entity.data.content as Record<string, unknown>).attachments;
-  return attachmentTextForContext(cleanAttachments(raw));
+  const content = entity.data.content as Record<string, unknown>;
+  const raw = content.attachments;
+  const research =
+    typeof content.researchNotes === "string"
+      ? content.researchNotes.trim()
+      : "";
+  const attachmentText = attachmentTextForContext(cleanAttachments(raw));
+  return [attachmentText, research ? `[Research notes]\n${research}` : ""]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 24000);
 }
 
 /**
@@ -294,6 +303,36 @@ export async function saveStage1Action(input: unknown): Promise<ActionState> {
   const parsed = saveStage1Schema.safeParse(input);
   if (!parsed.success) return { ok: false, message: firstError(parsed.error) };
   const result = await saveStage1(user.id, parsed.data.id, parsed.data.stage1);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/workspace");
+  return { ok: true };
+}
+
+/** Save only the research notes text (max 20000 chars). Never reveals Stage 2. */
+export async function saveResearchNotesAction(input: {
+  id: string;
+  text: string;
+}): Promise<ActionState> {
+  const user = await requireUser();
+  if (!user)
+    return { ok: false, message: "Your session ended. Sign in again." };
+  const idResult = z.uuid().safeParse(input.id);
+  if (!idResult.success)
+    return { ok: false, message: "That entry does not exist." };
+  const text = (input.text ?? "").trim().slice(0, 20000);
+  const existing = await getEntity(user.id, input.id);
+  if (!existing.ok) return { ok: false, message: existing.message };
+  const content = existing.data.content as Record<string, unknown>;
+  const parsed = updateContentSchema.safeParse({
+    id: input.id,
+    content: { ...content, researchNotes: text },
+  });
+  if (!parsed.success) return { ok: false, message: firstError(parsed.error) };
+  const result = await updateEntityContent(
+    user.id,
+    parsed.data.id,
+    parsed.data.content,
+  );
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/workspace");
   return { ok: true };

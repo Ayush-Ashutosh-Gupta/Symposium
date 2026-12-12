@@ -453,6 +453,13 @@
 }
 
 @layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
   .animate-rise {
     animation: rise 720ms var(--ease-out-soft) both;
   }

@@ -66,6 +66,7 @@ export type GuestStudySession = {
 
 export type GuestPlayground = {
   title: string;
+  researchNotes: string;
   notes: Notebook["notes"];
   equations: Notebook["equations"];
   checklist: Notebook["checklist"];
@@ -100,6 +101,7 @@ export function emptyGuestState(): GuestState {
     sessions: [],
     playground: {
       title: "",
+      researchNotes: "",
       notes: [],
       equations: [],
       checklist: [],
@@ -358,6 +360,21 @@ export function saveGuestStage2(
       message: `${completeness} Nothing was saved. Write the deep explanation, or generate it again.`,
     };
   entity.stage2 = parsed.data;
+  touch(entity);
+  return { ok: true, state: next, data: entity };
+}
+
+export function saveGuestResearchNotes(
+  state: GuestState,
+  id: string,
+  text: string,
+): GuestResult<GuestEntity> {
+  const next = clone(state);
+  const entity = findEntity(next, id);
+  if (!entity) return { ok: false, message: "That entry does not exist." };
+  const cleaned = text.trim().slice(0, 20000);
+  const content = entity.content as Record<string, unknown>;
+  content.researchNotes = cleaned;
   touch(entity);
   return { ok: true, state: next, data: entity };
 }
@@ -666,6 +683,7 @@ export function applyPlaygroundNotebookOp(
     ...next.playground,
     ...applyNotebookOp(
       {
+        researchNotes: next.playground.researchNotes ?? "",
         notes: next.playground.notes,
         equations: next.playground.equations,
         checklist: next.playground.checklist,
@@ -788,6 +806,7 @@ const storedStateSchema = z.object({
   playground: z
     .object({
       title: z.string().max(160).default(""),
+      researchNotes: z.string().max(20000).default(""),
       notes: z.array(noteItemSchema).max(200).default([]),
       equations: z.array(equationSchema).max(100).default([]),
       checklist: z.array(checklistItemSchema).max(200).default([]),
@@ -796,6 +815,7 @@ const storedStateSchema = z.object({
     })
     .default({
       title: "",
+      researchNotes: "",
       notes: [],
       equations: [],
       checklist: [],

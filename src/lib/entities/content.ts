@@ -89,6 +89,11 @@ export const checklistItemSchema = z.object({
 
 /** Shared notebook fields (M07), present on every type. */
 export const notebookSchema = z.object({
+  /**
+   * The user's own research or notes text between Stage 1 and Stage 2.
+   * One running text, saved with the entry. Max 20000 characters.
+   */
+  researchNotes: shortText(20000).default(""),
   notes: z.array(noteItemSchema).max(200).default([]),
   equations: z.array(equationSchema).max(100).default([]),
   checklist: z.array(checklistItemSchema).max(200).default([]),

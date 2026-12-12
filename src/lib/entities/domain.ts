@@ -27,7 +27,12 @@ export type EntityContent =
   | ObservationContent
   | ConnectionContent;
 
-const emptyNotebook: Notebook = { notes: [], equations: [], checklist: [] };
+const emptyNotebook: Notebook = {
+  researchNotes: "",
+  notes: [],
+  equations: [],
+  checklist: [],
+};
 
 export function emptyStage1(): Stage1 {
   return stage1Schema.parse({});

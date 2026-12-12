@@ -29,7 +29,7 @@ export default function SignInPage() {
           </p>
           <Link
             href="/setup"
-            className="link-underline w-fit text-xs text-foreground/85 hover:text-foreground"
+            className="link-underline inline-flex min-h-11 w-fit items-center text-xs text-foreground/85 hover:text-foreground"
           >
             Open the setup guide
           </Link>
@@ -41,7 +41,7 @@ export default function SignInPage() {
         <span>Or</span>
         <Link
           href="/workspace"
-          className="link-underline text-foreground/85 hover:text-foreground"
+          className="link-underline inline-flex min-h-11 items-center text-foreground/85 hover:text-foreground"
         >
           continue as guest in this browser
         </Link>

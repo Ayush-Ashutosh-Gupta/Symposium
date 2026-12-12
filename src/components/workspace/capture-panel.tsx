@@ -295,7 +295,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             aria-pressed={entityType === type}
             onClick={() => setEntityType(type)}
             className={cn(
-              "rounded-full border px-2.5 py-1.5 text-[0.68rem] transition-all duration-300",
+              "inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-[0.68rem] transition-all duration-300 sm:min-h-0",
               "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
               entityType === type
                 ? "border-white/30 bg-white/14 text-foreground"

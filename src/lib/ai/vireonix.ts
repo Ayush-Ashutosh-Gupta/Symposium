@@ -367,8 +367,12 @@ export async function draftStage2(
     return { ok: true as const, data: cleanSources(parsed.data) };
   };
   let best = await ask();
-  // Empty or too-short deep explanations are retried once, then fail loud.
-  if (best.ok && !isComplete(best.data)) best = await ask();
+  // A wrong shape or an empty deep explanation gets one more try.
+  if (!best.ok || !isComplete(best.data)) {
+    const second = await ask();
+    if (second.ok && isComplete(second.data)) return second;
+    if (second.ok) best = second;
+  }
   if (!best.ok) return best;
   if (!isComplete(best.data))
     return {

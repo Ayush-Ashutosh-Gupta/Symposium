@@ -28,8 +28,9 @@ const bodySchema = z.object({
     .optional(),
   aiConsentForPersonal: z.boolean().default(false),
   relatedTitles: z.array(z.string().trim().max(160)).max(40).default([]),
-  /** Text read from the user's attachments (ADR 0009). */
+  /** Text read from attachments and research notes (ADR 0009). */
   context: z.string().trim().max(24000).default(""),
+  researchNotes: z.string().trim().max(20000).default(""),
   recordText: z.string().trim().max(24000).default(""),
   source: z.enum(["typed", "stage2"]).default("typed"),
 });
@@ -52,9 +53,16 @@ export async function POST(request: Request) {
     aiConsentForPersonal,
     relatedTitles,
     context,
+    researchNotes,
     recordText,
     source,
   } = parsed.data;
+  const aiContext = [
+    context,
+    researchNotes ? `[Research notes]\n${researchNotes}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const personal =
     entityType === "self_observation" || entityType === "self_string";
@@ -80,7 +88,7 @@ export async function POST(request: Request) {
       title,
       note: text,
       relatedTitles,
-      context,
+      context: aiContext,
     });
     if (!draft.ok)
       return NextResponse.json(
@@ -100,7 +108,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftStage1(title, context);
+    const draft = await draftStage1(title, aiContext);
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
@@ -119,7 +127,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftStage2(title, context);
+    const draft = await draftStage2(title, aiContext);
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
