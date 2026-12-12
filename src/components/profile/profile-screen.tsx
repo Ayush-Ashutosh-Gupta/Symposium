@@ -1,0 +1,338 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, ShieldCheck, User } from "lucide-react";
+import { profileAction } from "@/app/(app)/workspace/actions";
+import type { GuestApi } from "@/lib/guest/api";
+import { guestExport } from "@/lib/guest/store";
+import { useGuestOptional } from "@/components/guest/guest-provider";
+import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
+import { ArrowDownToLine, Trash2 } from "lucide-react";
+import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
+import {
+  NotificationStack,
+  type NotificationItem,
+} from "@/components/liquid-glass/notification-stack";
+import { cn } from "@/lib/utils";
+
+const inputClass =
+  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+
+type Props = {
+  email: string;
+  displayName: string | null;
+  workspaceName: string | null;
+  aiConsent: boolean;
+  stats: { totalSeconds: number; sessions: number; weekSeconds: number } | null;
+  guest?: GuestApi;
+  guestMode?: boolean;
+};
+
+function formatDuration(totalSeconds: number) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+export function ProfileScreen({
+  email,
+  displayName,
+  workspaceName,
+  aiConsent,
+  stats,
+  guest,
+  guestMode,
+}: Props) {
+  const router = useRouter();
+  const [name, setName] = useState(displayName ?? "");
+  const [wsName, setWsName] = useState(workspaceName ?? "");
+  const [consent, setConsent] = useState(aiConsent);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [notices, setNotices] = useState<NotificationItem[]>([]);
+
+  function notify(label: string) {
+    setNotices((c) =>
+      [{ id: `n-${Date.now()}`, label, meta: "now" }, ...c].slice(0, 4),
+    );
+  }
+
+  const [cleared, setCleared] = useState(false);
+  const [clearingGuest, setClearingGuest] = useState(false);
+  const [storageNote, setStorageNote] = useState<string | null>(null);
+  const guestCtx = useGuestOptional();
+
+  const guestStats = guest ? guest.stats : null;
+  const guestCounts = guestStats
+    ? {
+        entries: guestStats.entities.length,
+        sessions: guestStats.sessions.length,
+        playgroundNotes: guestStats.playground.notes.length,
+      }
+    : null;
+
+  function downloadGuestJson() {
+    if (!guest) return;
+    const payload = guestExport(guest.stats);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "symposium-guest-export.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    notify("Guest export downloaded.");
+  }
+
+  async function showStorage() {
+    if (!guestCtx) return;
+    const est = await guestCtx.storageEstimate();
+    if (!est) {
+      setStorageNote("Storage estimate is not available in this browser.");
+      return;
+    }
+    const kb = est.usage ? Math.max(1, Math.round(est.usage / 1024)) : 0;
+    setStorageNote(
+      `This browser uses about ${kb} KB for sites. Your guest key is symposium:guest:v1.`,
+    );
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const result = guest
+        ? await guest.profile({
+            displayName: name.trim() ? name : undefined,
+            workspaceName: wsName.trim() ? wsName : undefined,
+            aiConsentForPersonal: consent,
+          })
+        : await profileAction({
+            displayName: name.trim() || undefined,
+            workspaceName: wsName.trim() || undefined,
+            aiConsentForPersonal: consent,
+          });
+      if (result.ok) {
+        setSaved(true);
+        notify("Profile saved.");
+        router.refresh();
+        window.setTimeout(() => setSaved(false), 2400);
+      } else {
+        notify(result.message ?? "Profile was not saved.");
+      }
+    } catch {
+      notify("Profile was not saved. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="glass glass-edge-line flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-col gap-1.5">
+          <span className="inline-flex items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">
+            <User className="size-3.5" /> Profile · M08
+          </span>
+          <h1 className="text-2xl font-medium tracking-tight">
+            {displayName ?? "Your profile"}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {guestMode ? "Guest profile · saved only in this browser" : email}
+          </p>
+        </div>
+        {stats ? (
+          <div className="flex gap-2">
+            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.14em] text-muted-foreground uppercase">
+              {formatDuration(stats.totalSeconds)} studied
+            </span>
+            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.14em] text-muted-foreground uppercase">
+              {stats.sessions} {stats.sessions === 1 ? "session" : "sessions"} ·{" "}
+              {formatDuration(stats.weekSeconds)} this week
+            </span>
+          </div>
+        ) : null}
+      </header>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
+        <section className="glass glass-edge-line flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+              Display name
+            </span>
+            <input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setSaved(false);
+              }}
+              maxLength={80}
+              className={inputClass}
+              placeholder="How should Symposium greet you?"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+              Workspace name
+            </span>
+            <input
+              value={wsName}
+              onChange={(e) => {
+                setWsName(e.target.value);
+                setSaved(false);
+              }}
+              maxLength={80}
+              className={inputClass}
+              placeholder="Personal workspace"
+            />
+          </label>
+
+          <div className="glass-quiet flex items-start justify-between gap-4 rounded-2xl p-4">
+            <div className="flex flex-col gap-1">
+              <span className="inline-flex items-center gap-1.5 text-sm">
+                <ShieldCheck className="size-3.5 text-muted-foreground" /> AI
+                consent for personal entries
+              </span>
+              <span className="max-w-md text-xs leading-relaxed text-muted-foreground">
+                Off by default. When on, you still confirm each AI request in
+                the editor. Your Self-Observations and Self-Strings are never
+                sent to AI without this.
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={consent}
+              aria-label="AI consent for personal entries"
+              onClick={() => {
+                setConsent(!consent);
+                setSaved(false);
+              }}
+              className={cn(
+                "relative h-7 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none",
+                consent
+                  ? "border-white/35 bg-white/25"
+                  : "border-white/12 bg-white/5 hover:border-white/22",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-white shadow transition-all duration-300",
+                  consent ? "left-6" : "left-1",
+                )}
+              />
+            </button>
+          </div>
+
+          <MagneticSave
+            saved={saved}
+            busy={saving}
+            idleLabel="Save profile"
+            savedLabel="Saved"
+            detailIdle="Store it"
+            detailSaved="In profile"
+            onToggle={() => void save()}
+            className="items-stretch"
+          />
+          {saving ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="size-3 animate-spin" /> Saving…
+            </span>
+          ) : null}
+        </section>
+
+        <aside className="flex flex-col gap-3">
+          {guestMode && guest && guestCounts ? (
+            <section className="glass-quiet flex flex-col gap-2 rounded-2xl p-4">
+              <h3 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                Guest data in this browser
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {guestCounts.entries}{" "}
+                {guestCounts.entries === 1 ? "entry" : "entries"} ·{" "}
+                {guestCounts.sessions} focus{" "}
+                {guestCounts.sessions === 1 ? "session" : "sessions"} ·{" "}
+                {guestCounts.playgroundNotes} playground notes. All of it stays
+                in this browser cache under symposium:guest:v1.
+              </p>
+              {storageNote ? (
+                <p className="text-[0.65rem] text-muted-foreground">
+                  {storageNote}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void showStorage()}
+                className="glass-quiet w-fit rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+              >
+                Show storage used
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadGuestJson()}
+                className="glass-raised sheen inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+              >
+                <ArrowDownToLine className="size-3.5" /> Download guest JSON
+              </button>
+            </section>
+          ) : null}
+
+          {guestMode && guestCtx ? (
+            <section className="glass-quiet flex flex-col gap-3 rounded-2xl p-4">
+              <h3 className="inline-flex items-center gap-1.5 font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                <Trash2 className="size-3" /> Clear guest data
+              </h3>
+              {clearingGuest ? (
+                <SplitConfirm
+                  startAt="split"
+                  prompt="Delete every guest entry, note and profile in this browser?"
+                  cancelLabel="Keep"
+                  confirmLabel="Clear all"
+                  resultLabel="Guest data cleared"
+                  onCancel={() => setClearingGuest(false)}
+                  onConfirm={async () => {
+                    guestCtx.reset();
+                    setCleared(true);
+                    notify("Guest data cleared from this browser.");
+                    window.setTimeout(() => {
+                      setClearingGuest(false);
+                      setCleared(false);
+                    }, 900);
+                    router.refresh();
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setClearingGuest(true)}
+                  className="glass-quiet w-fit rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+                >
+                  {cleared ? "Cleared" : "Clear all guest data"}
+                </button>
+              )}
+              <p className="text-[0.65rem] leading-relaxed text-muted-foreground">
+                This removes symposium:guest:v1 from this browser only. Export
+                first if you want a copy.
+              </p>
+            </section>
+          ) : null}
+
+          <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">
+            Activity
+          </h2>
+          <NotificationStack
+            items={notices}
+            onDismiss={(id) => setNotices((c) => c.filter((n) => n.id !== id))}
+            pushIt={false}
+            emptyLabel="Nothing yet. Saves appear here."
+          />
+        </aside>
+      </div>
+    </div>
+  );
+}

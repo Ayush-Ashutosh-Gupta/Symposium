@@ -1,0 +1,271 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Clock } from "lucide-react";
+import { deleteEntityAction } from "@/app/(app)/workspace/actions";
+import { EntityEditor } from "@/components/workspace/entity-editor";
+import { Stage2Panel } from "@/components/workspace/stage2-panel";
+import { FocusHourglass } from "@/components/liquid-glass/focus-hourglass";
+import {
+  NotificationStack,
+  type NotificationItem,
+} from "@/components/liquid-glass/notification-stack";
+import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
+import type { GuestApi } from "@/lib/guest/api";
+import type { Stage2 } from "@/lib/entities/content";
+import type { EntityRecord } from "@/lib/entities/queries";
+
+type WholeDraft = {
+  stage1?: never;
+  stage2?: never;
+  tags?: string[];
+  summary?: string;
+  selfString?: { title: string; interpretation: string };
+  relatedTitles?: string[];
+  partial?: string;
+};
+
+type Props = {
+  entity: EntityRecord;
+  all: EntityRecord[];
+  guest?: GuestApi;
+  guestStage2?: Stage2 | null;
+};
+
+export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
+  const router = useRouter();
+  const [notices, setNotices] = useState<NotificationItem[]>([]);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [wholeBusy, setWholeBusy] = useState(false);
+
+  function notify(label: string) {
+    setNotices((current) =>
+      [
+        {
+          id: `notice-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          label,
+          meta: "now",
+        },
+        ...current,
+      ].slice(0, 4),
+    );
+  }
+
+  const showStage2 =
+    entity.entityType === "observation" || entity.entityType === "connection";
+
+  const rawContent = entity.content as Record<string, unknown>;
+  const stage1Raw = rawContent.stage1 as
+    { hook?: string; initialUnderstanding?: string } | undefined;
+  const hasTags = Array.isArray(rawContent.tags) && rawContent.tags.length > 0;
+  const looksEmpty =
+    entity.entityType === "observation" &&
+    !entity.hasStage2 &&
+    !hasTags &&
+    !stage1Raw?.hook &&
+    !stage1Raw?.initialUnderstanding;
+
+  async function generateWhole() {
+    if (wholeBusy) return;
+    setWholeBusy(true);
+    try {
+      let draft;
+      let warning;
+      if (guest) {
+        const response = await fetch("/api/guest-ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            entityId: entity.id,
+            target: "observation",
+            consent: true,
+            title: entity.title,
+            text: entity.note ?? "",
+            entityType: entity.entityType,
+            aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
+            relatedTitles: guest.stats.entities.map((e) => e.title),
+          }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          ok: boolean;
+          message?: string;
+          draft?: WholeDraft;
+        };
+        if (!data.ok || !data.draft) {
+          notify(data.message ?? "No draft was returned.");
+          return;
+        }
+        draft = data.draft;
+        warning = data.message;
+      } else {
+        const { aiDraftAction } = await import("@/app/(app)/workspace/actions");
+        const result = await aiDraftAction({
+          entityId: entity.id,
+          target: "observation",
+          consent: true,
+        });
+        if (!result.ok || !result.draft) {
+          notify(result.message ?? "No draft was returned.");
+          return;
+        }
+        draft = result.draft as WholeDraft;
+        warning = result.message;
+      }
+      const saved = guest
+        ? await guest.saveWholeObservation({
+            id: entity.id,
+            stage1: draft.stage1,
+            stage2: draft.stage2 as never,
+            tags: draft.tags,
+            summary: draft.summary,
+            selfString: draft.selfString,
+            relatedTitles: draft.relatedTitles,
+          })
+        : await (async () => {
+            const {
+              saveStage1Action,
+              saveStage2Action,
+              saveObservationExtrasAction,
+            } = await import("@/app/(app)/workspace/actions");
+            const a = await saveStage1Action({
+              id: entity.id,
+              stage1: draft.stage1,
+            });
+            if (!a.ok) return a;
+            const b = await saveStage2Action({
+              id: entity.id,
+              stage2: draft.stage2,
+            });
+            if (!b.ok) return b;
+            const extrasResult = await saveObservationExtrasAction({
+              id: entity.id,
+              tags: draft.tags,
+              summary: draft.summary,
+              selfString: draft.selfString,
+              relatedTitles: draft.relatedTitles,
+            });
+            return extrasResult;
+          })();
+      if (saved.ok) {
+        notify(
+          warning ??
+            "Whole Observation made. Stage 1 is ready and Stage 2 stays hidden.",
+        );
+        router.refresh();
+      } else notify(saved.message ?? "Could not save the generated text.");
+    } catch {
+      notify("The AI draft failed. Nothing was saved.");
+    } finally {
+      setWholeBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {looksEmpty ? (
+        <section className="glass glass-edge-line flex flex-col items-start gap-3 rounded-3xl p-5 sm:p-6">
+          <h2 className="text-sm font-medium tracking-tight">
+            Make the whole Observation in one step
+          </h2>
+          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
+            One AI generation fills Stage 1 and saves Stage 2 hidden. You do not
+            need to ask again and again.
+          </p>
+          <button
+            type="button"
+            disabled={wholeBusy}
+            onClick={() => void generateWhole()}
+            className="glass-raised sheen inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {wholeBusy ? "Making…" : "Generate whole Observation"}
+          </button>
+        </section>
+      ) : null}
+      <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <EntityEditor
+            guest={guest}
+            entity={entity}
+            all={all}
+            onError={notify}
+            onDone={notify}
+          />
+          {showStage2 ? (
+            <Stage2Panel
+              guest={guest}
+              guestStage2={guestStage2}
+              entityId={entity.id}
+              title={entity.title}
+              revealedAt={entity.revealedAt}
+              hasStage2={entity.hasStage2}
+              onError={notify}
+              onDone={notify}
+            />
+          ) : null}
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-5">
+          <section className="glass glass-edge-line flex flex-col items-center gap-4 rounded-3xl p-5 sm:p-6">
+            <header className="flex w-full items-baseline justify-between gap-3">
+              <h2 className="inline-flex items-center gap-2 text-sm font-medium tracking-tight">
+                <Clock className="size-3.5 text-muted-foreground" /> Focus timer
+              </h2>
+              <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                25 min
+              </span>
+            </header>
+            <FocusHourglass />
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">
+              Activity
+            </h2>
+            <NotificationStack
+              items={notices}
+              onDismiss={(id) =>
+                setNotices((c) => c.filter((n) => n.id !== id))
+              }
+              pushIt={false}
+              emptyLabel="Nothing yet. Saves appear here."
+            />
+          </section>
+
+          <section className="glass rounded-3xl p-5">
+            {confirmingDelete ? (
+              <SplitConfirm
+                startAt="split"
+                prompt={`Delete “${entity.title}”?`}
+                cancelLabel="Keep"
+                confirmLabel="Delete"
+                resultLabel="Entry deleted"
+                onCancel={() => setConfirmingDelete(false)}
+                onConfirm={async () => {
+                  const result = guest
+                    ? await guest.deleteEntity(entity.id)
+                    : await deleteEntityAction({ id: entity.id });
+                  if (result.ok) {
+                    notify(`Deleted “${entity.title}”.`);
+                    window.setTimeout(() => router.push("/workspace"), 900);
+                  } else {
+                    notify(result.message ?? "The entry was not deleted.");
+                    setConfirmingDelete(false);
+                  }
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="glass-quiet w-full rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+              >
+                Delete this entry
+              </button>
+            )}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
