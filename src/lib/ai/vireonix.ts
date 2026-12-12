@@ -2,21 +2,30 @@ import "server-only";
 
 import { z } from "zod";
 import {
+  comparisonDraftSchema,
   observationDraftSchema,
   stage1DraftSchema,
   stage2DraftSchema,
+  type ComparisonDraft,
   type ObservationDraft,
   type Stage1Draft,
   type Stage2Draft,
 } from "@/lib/ai/schemas";
+import {
+  cleanComparison,
+  comparisonCompletenessError,
+  type Comparison,
+} from "@/lib/entities/comparison";
 
 export {
+  comparisonDraftSchema,
   stage1DraftSchema,
   stage2DraftSchema,
   observationDraftSchema,
+  type ComparisonDraft,
+  type ObservationDraft,
   type Stage1Draft,
   type Stage2Draft,
-  type ObservationDraft,
 };
 
 /**
@@ -48,31 +57,6 @@ const replySchema = z.object({
 export type AiResult<T> =
   { ok: true; data: T } | { ok: false; message: string };
 
-function emptyStage1Draft(): Stage1Draft {
-  return {
-    hook: "",
-    centralQuestion: "",
-    questions: [],
-    initialUnderstanding: "",
-    reasonsToInvestigate: [],
-  };
-}
-
-function emptyStage2Draft(): Stage2Draft {
-  return {
-    explanation: "",
-    principles: [],
-    mechanisms: "",
-    history: "",
-    mathematics: "",
-    applications: [],
-    examples: [],
-    relatedConcepts: [],
-    furtherQuestions: [],
-    sources: [],
-  };
-}
-
 function cleanSources(stage2: Stage2Draft): Stage2Draft {
   const sources = stage2.sources.filter((s) => {
     try {
@@ -102,24 +86,46 @@ function emptySelfStringDraft() {
   return { title: "", interpretation: "" };
 }
 
+/** One AI-suggested related entry: an exact title, plus what the two share. */
+export type RelatedSuggestion = { title: string; shared: string };
+
+function cleanRelatedSuggestions(
+  items: { title: string; shared?: string }[],
+): RelatedSuggestion[] {
+  return items
+    .map((item) => ({
+      title: item.title.trim(),
+      shared: (item.shared ?? "").trim(),
+    }))
+    .filter((item) => item.title.length > 0)
+    .slice(0, 8);
+}
+
+function isComplete(stage2: Stage2Draft): boolean {
+  return stage2.explanation.trim().length >= 40;
+}
+
+const STAGE2_MISSING =
+  "Stage 2 came back empty. Nothing was saved. Try the generation again.";
+
 /** One call makes the whole Observation: Stage 1 and Stage 2 together. */
 export async function draftObservation(input: {
   title: string;
   note?: string;
   relatedTitles?: string[];
+  /** Text read from the user's attachments, used as context (ADR 0009). */
+  context?: string;
 }): Promise<AiResult<ObservationDraft>> {
   const note = (input.note ?? "").trim();
   const related = (input.relatedTitles ?? [])
     .map((title) => title.trim())
     .filter(Boolean)
     .slice(0, 40);
-  const result = await askJson(
-    systemPromptForObservation(),
-    `Topic: ${input.title}${note ? `\nNote: ${note}` : ""}${related.length ? `\nExisting related entries in this workspace (use exact titles): ${related.join(" | ")}` : ""}`,
-  );
+  const userText = `Topic: ${input.title}${note ? `\nNote: ${note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting related entries in this workspace (use exact titles): ${related.join(" | ")}` : ""}`;
+  const result = await askJson(systemPromptForObservation(), userText);
   if (result.ok) {
     const parsed = observationDraftSchema.safeParse(result.data);
-    if (parsed.success) {
+    if (parsed.success && isComplete(parsed.data.stage2)) {
       return {
         ok: true,
         data: {
@@ -130,29 +136,31 @@ export async function draftObservation(input: {
           selfString: parsed.data.selfString.title.trim()
             ? parsed.data.selfString
             : emptySelfStringDraft(),
-          relatedTitles: parsed.data.relatedTitles
-            .map((title) => title.trim())
-            .filter(Boolean)
-            .slice(0, 8),
+          relatedTitles: cleanRelatedSuggestions(parsed.data.relatedTitles),
         },
       };
     }
   }
-  // The free model can miss the combined shape. Fall back to two calls joined.
-  const [s1, s2, extrasDraft] = await Promise.all([
-    draftStage1(input.title),
-    draftStage2(input.title),
-    draftObservationExtras(input),
+  // The free model can miss the combined shape or return an empty deep
+  // stage. Fall back to separate calls joined, and retry an empty
+  // Stage 2 once before giving up. An empty Stage 2 is never returned.
+  const [s1, extrasDraft] = await Promise.all([
+    draftStage1(input.title, input.context),
+    draftObservationExtras({ ...input, context: input.context }),
   ]);
+  let s2 = await draftStage2(input.title, input.context);
+  if (s2.ok && !isComplete(s2.data)) {
+    s2 = await draftStage2(input.title, input.context);
+  }
   const extras = extrasDraft.ok
     ? extrasDraft.data
     : {
         tags: [],
         summary: "",
         selfString: emptySelfStringDraft(),
-        relatedTitles: [],
+        relatedTitles: [] as RelatedSuggestion[],
       };
-  if (s1.ok && s2.ok)
+  if (s1.ok && s2.ok && isComplete(s2.data))
     return {
       ok: true,
       data: {
@@ -163,25 +171,8 @@ export async function draftObservation(input: {
     };
   if (s1.ok)
     return {
-      ok: true,
-      data: {
-        stage1: s1.data,
-        stage2: emptyStage2Draft(),
-        ...extras,
-        partial:
-          "Stage 2 could not be made. Open the deep stage and try one draft there.",
-      },
-    };
-  if (s2.ok)
-    return {
-      ok: true,
-      data: {
-        stage1: emptyStage1Draft(),
-        stage2: cleanSources(s2.data),
-        ...extras,
-        partial:
-          "Stage 1 could not be made. Use the whole-Observation button to fill the first look.",
-      },
+      ok: false,
+      message: `Stage 1 was made, but ${STAGE2_MISSING}`,
     };
   return {
     ok: false,
@@ -195,12 +186,13 @@ async function draftObservationExtras(input: {
   title: string;
   note?: string;
   relatedTitles?: string[];
+  context?: string;
 }): Promise<
   AiResult<{
     tags: string[];
     summary: string;
     selfString: { title: string; interpretation: string };
-    relatedTitles: string[];
+    relatedTitles: RelatedSuggestion[];
   }>
 > {
   const related = (input.relatedTitles ?? [])
@@ -208,8 +200,8 @@ async function draftObservationExtras(input: {
     .filter(Boolean)
     .slice(0, 40);
   const result = await askJson(
-    `Suggest tags and connections for one Observation. ${JSON_RULES} Keys: tags (3 to 5 short lowercase single words from the topic, no spaces), summary (1 sentence), selfString ({title, interpretation}; one tentative personal connection, editable), relatedTitles (exact titles from the list only, or []).`,
-    `Topic: ${input.title}${input.note ? `\nNote: ${input.note}` : ""}${related.length ? `\nExisting entries: ${related.join(" | ")}` : ""}`,
+    `Suggest tags and connections for one Observation. ${JSON_RULES} Keys: tags (3 to 5 short lowercase single words from the topic, no spaces), summary (1 sentence), selfString ({title, interpretation}; one tentative personal connection, editable), relatedTitles (exact titles from the list only with a shared claim, or []). Link only when the entries truly share a tag, a word in both texts, a source, or a Connection. Quote the shared word inside double quotes in the shared field. If unsure, leave relatedTitles empty.`,
+    `Topic: ${input.title}${input.note ? `\nNote: ${input.note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting entries: ${related.join(" | ")}` : ""}`,
   );
   if (!result.ok) return result;
   const parsed = z
@@ -222,7 +214,15 @@ async function draftObservationExtras(input: {
           interpretation: z.string().default(""),
         })
         .default({ title: "", interpretation: "" }),
-      relatedTitles: z.array(z.string()).max(8).default([]),
+      relatedTitles: z
+        .array(
+          z.object({
+            title: z.string().trim().max(160),
+            shared: z.string().trim().max(300).default(""),
+          }),
+        )
+        .max(8)
+        .default([]),
     })
     .safeParse(result.data);
   if (!parsed.success)
@@ -239,16 +239,13 @@ async function draftObservationExtras(input: {
       selfString: parsed.data.selfString.title.trim()
         ? parsed.data.selfString
         : emptySelfStringDraft(),
-      relatedTitles: parsed.data.relatedTitles
-        .map((title) => title.trim())
-        .filter(Boolean)
-        .slice(0, 8),
+      relatedTitles: cleanRelatedSuggestions(parsed.data.relatedTitles),
     },
   };
 }
 
 function systemPromptForObservation(): string {
-  return `Make one whole Observation in one JSON reply. ${JSON_RULES} Keys: stage1, stage2, tags, summary, selfString, relatedTitles. stage1: hook, centralQuestion, questions, initialUnderstanding, reasonsToInvestigate. stage2: explanation, principles, mechanisms, history, mathematics, applications, examples, relatedConcepts, furtherQuestions, sources. Keep lists short (max 5 items each). sources: [] unless certain. tags: 3-5 short lowercase single words from the topic. summary: 1 sentence. selfString: {title, interpretation} one tentative personal connection. relatedTitles: [] or exact titles from the user list only.`;
+  return `Make one whole Observation in one JSON reply. ${JSON_RULES} Keys: stage1, stage2, tags, summary, selfString, relatedTitles. stage1: hook, centralQuestion, questions, initialUnderstanding, reasonsToInvestigate. stage2: explanation, principles, mechanisms, history, mathematics, applications, examples, relatedConcepts, furtherQuestions, sources. Keep lists short (max 5 items each). rules: 1. tags must come from the topic text itself. 2. Only link to an entry the user already owns, by exact title from the list. Never invent a title. 3. Link only when the two entries truly share a tag, a word in both texts, the same source, or the same Connection. If unsure, do not link. 4. For each suggested title (at most 3), set shared to the exact quoted tag, word, source or Connection name the two entries share, for example "sky". The server checks this and drops the link if it is not true. 5. explanation in stage2 must be a full paragraph of at least 40 characters. If you cannot write it, leave it empty and the whole draft fails. 6. sources: [] unless certain. 7. Self-String: only when truly personal, title must be new.`;
 }
 
 function parseJson(text: string): unknown {
@@ -322,12 +319,22 @@ async function askJson(
 const JSON_RULES =
   "Reply with one JSON object only. No markdown. Do not invent sources, links or citations. If you are unsure, use an empty string or an empty list for that field.";
 
+const CONTEXT_RULE =
+  "Use the Attachment notes when they are given. They are the user's own material. Do not invent facts that are not in the topic, the note, or the attachment notes.";
+
+function contextBlock(context?: string): string {
+  const text = (context ?? "").trim();
+  if (!text) return "";
+  return `\nAttachment notes (the user's own uploaded material):\n${text.slice(0, 12000)}`;
+}
+
 export async function draftStage1(
   title: string,
+  context?: string,
 ): Promise<AiResult<Stage1Draft>> {
   const result = await askJson(
-    `You write heuristic introductions that invite curiosity. ${JSON_RULES} Fields: hook (a short conceptual hook), centralQuestion (one central problem), questions (list of investigative questions), initialUnderstanding (a gentle first explanation), reasonsToInvestigate (list).`,
-    `Topic: ${title}`,
+    `You write heuristic introductions that invite curiosity. ${JSON_RULES} ${CONTEXT_RULE} Fields: hook (a short conceptual hook), centralQuestion (one central problem), questions (list of investigative questions), initialUnderstanding (a gentle first explanation), reasonsToInvestigate (list).`,
+    `Topic: ${title}${contextBlock(context)}`,
   );
   if (!result.ok) return result;
   const parsed = stage1DraftSchema.safeParse(result.data);
@@ -342,20 +349,34 @@ export async function draftStage1(
 
 export async function draftStage2(
   title: string,
+  context?: string,
 ): Promise<AiResult<Stage2Draft>> {
-  const result = await askJson(
-    `You write deep explanations. ${JSON_RULES} Fields: explanation, principles (list), mechanisms, history, mathematics, applications (list), examples (list), relatedConcepts (list), furtherQuestions (list), sources (list of {label,url}; leave empty unless you are certain of the URL).`,
-    `Topic: ${title}`,
-  );
-  if (!result.ok) return result;
-  const parsed = stage2DraftSchema.safeParse(result.data);
-  if (!parsed.success)
+  const ask = async () => {
+    const result = await askJson(
+      `You write deep explanations. ${JSON_RULES} ${CONTEXT_RULE} Fields: explanation (a full paragraph, at least 40 characters), principles (list), mechanisms, history, mathematics, applications (list), examples (list), relatedConcepts (list), furtherQuestions (list), sources (list of {label,url}; leave empty unless you are certain of the URL).`,
+      `Topic: ${title}${contextBlock(context)}`,
+    );
+    if (!result.ok) return result;
+    const parsed = stage2DraftSchema.safeParse(result.data);
+    if (!parsed.success)
+      return {
+        ok: false as const,
+        message:
+          "The AI draft did not match the expected fields. Nothing was saved.",
+      };
+    return { ok: true as const, data: cleanSources(parsed.data) };
+  };
+  let best = await ask();
+  // Empty or too-short deep explanations are retried once, then fail loud.
+  if (best.ok && !isComplete(best.data)) best = await ask();
+  if (!best.ok) return best;
+  if (!isComplete(best.data))
     return {
       ok: false,
       message:
-        "The AI draft did not match the expected fields. Nothing was saved.",
+        "Stage 2 came back empty after two tries. Nothing was saved. Try again.",
     };
-  return { ok: true, data: cleanSources(parsed.data) };
+  return best;
 }
 
 export async function draftExpansion(
@@ -374,4 +395,79 @@ export async function draftExpansion(
         "The AI draft did not match the expected fields. Nothing was saved.",
     };
   return { ok: true, data: parsed.data };
+}
+
+const COMPARISON_MISSING =
+  "The comparison came back empty. Nothing was saved. Try again.";
+
+/**
+ * Score the user's own answer against the record (Stage 2 text).
+ * Same rule as Stage 2: validate the whole shape, regenerate once when a
+ * field is empty, never return a partial comparison (ADR 0010).
+ */
+export async function draftComparison(input: {
+  title: string;
+  recordText: string;
+  answerText: string;
+  source: "typed" | "stage2";
+}): Promise<AiResult<Comparison>> {
+  const answer = input.answerText.trim();
+  const record = input.recordText.trim();
+  if (!answer) {
+    return {
+      ok: false,
+      message: "Write your answer first, or use your Stage 2 answer.",
+    };
+  }
+  if (!record) {
+    return {
+      ok: false,
+      message: "There is no record to compare with yet.",
+    };
+  }
+  const ask = async () => {
+    const result = await askJson(
+      `You compare the user's own answer with the record (the deep text). ${JSON_RULES} Fields: closeness (0 to 100, how close the answer came to the record), efficiency (0 to 100, how efficient the answer was: direct, complete, no wasted steps), right (points the user got right; each point is {point, quote} where quote is exact words from the user's answer), missed (points in the record the user missed; each point is {point, quote} where quote is exact words from the user's answer that show the gap, or the user's own related words), unsupported (things the user added that the record does not support; each point is {point, quote} with quotes from the user's answer). Every quote must be copied word for word from the user's answer. Never praise without a quote. If a list has no honest items, leave it empty, except right and missed which must not be empty.`,
+      `Topic: ${input.title}\n\nUser answer:\n${answer.slice(0, 12000)}\n\nRecord:\n${record.slice(0, 12000)}`,
+    );
+    if (!result.ok) return result;
+    const parsed = comparisonDraftSchema.safeParse(result.data);
+    if (!parsed.success) {
+      return {
+        ok: false as const,
+        message:
+          "The comparison did not match the expected fields. Nothing was saved.",
+      };
+    }
+    const cleaned = cleanComparison(
+      {
+        ...parsed.data,
+        source: input.source,
+        answerText: answer,
+        createdAt: new Date().toISOString(),
+      },
+      answer,
+    );
+    if (!cleaned) {
+      return {
+        ok: false as const,
+        message: COMPARISON_MISSING,
+      };
+    }
+    const completeness = comparisonCompletenessError(cleaned);
+    if (completeness) {
+      return {
+        ok: false as const,
+        message: `${completeness} Nothing was saved. Try again.`,
+      };
+    }
+    return { ok: true as const, data: cleaned };
+  };
+  const best = await ask();
+  if (best.ok) return best;
+  // An empty or partial comparison is regenerated once, then fails loud.
+  const second = await ask();
+  if (second.ok) return second;
+  if (!best.ok && best.message.includes("empty")) return best;
+  return best;
 }

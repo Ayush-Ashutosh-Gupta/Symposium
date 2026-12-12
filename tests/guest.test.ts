@@ -77,7 +77,8 @@ describe("guest store", () => {
     const id = s1.entities[0].id;
     const saved = saveGuestStage2(s1, id, {
       ...emptyStage2,
-      explanation: "A private reading.",
+      explanation:
+        "A private reading. This stays hidden until the owner reveals it on purpose.",
     });
     expect(saved.ok).toBe(true);
     if (!saved.ok) return;
@@ -147,12 +148,16 @@ describe("guest store", () => {
         initialUnderstanding: "Light scatters.",
         reasonsToInvestigate: [],
       },
-      { ...emptyStage2, explanation: "Rayleigh scattering." },
+      {
+        ...emptyStage2,
+        explanation:
+          "Rayleigh scattering. Short waves are scattered much more strongly than long waves by tiny air molecules.",
+      },
     );
     expect(whole.ok).toBe(true);
     if (!whole.ok) return;
     expect(whole.state.entities[0].revealedAt).toBeNull();
-    expect(whole.state.entities[0].stage2?.explanation).toBe(
+    expect(whole.state.entities[0].stage2?.explanation).toContain(
       "Rayleigh scattering.",
     );
     const savedStage1 = saveGuestStage1(whole.state, id, {
@@ -170,7 +175,7 @@ describe("guest store", () => {
     const moon = createGuestEntity(s, {
       entityType: "observation",
       title: "Moonlight",
-      note: "",
+      note: "Moonlight is pale blue light reflected by the moon.",
     });
     if (!moon.ok) throw new Error("setup failed");
     s = moon.state;
@@ -184,7 +189,10 @@ describe("guest store", () => {
         title: "Blue mornings",
         interpretation: "I notice light more after learning this.",
       },
-      relatedTitles: ["Moonlight", "Not a real entry"],
+      relatedTitles: [
+        { title: "Moonlight", shared: 'Both entries mention "blue".' },
+        { title: "Not a real entry", shared: 'Both entries mention "blue".' },
+      ],
     });
     expect(saved.ok).toBe(true);
     if (!saved.ok) return;

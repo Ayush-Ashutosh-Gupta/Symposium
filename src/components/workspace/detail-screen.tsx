@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
 import { deleteEntityAction } from "@/app/(app)/workspace/actions";
 import { EntityEditor } from "@/components/workspace/entity-editor";
+import { AttachmentsPanel } from "@/components/workspace/attachments-panel";
+import { ComparisonPanel } from "@/components/workspace/comparison-panel";
 import { Stage2Panel } from "@/components/workspace/stage2-panel";
 import { FocusHourglass } from "@/components/liquid-glass/focus-hourglass";
 import {
@@ -22,7 +24,7 @@ type WholeDraft = {
   tags?: string[];
   summary?: string;
   selfString?: { title: string; interpretation: string };
-  relatedTitles?: string[];
+  relatedTitles?: { title: string; shared?: string }[];
   partial?: string;
 };
 
@@ -31,13 +33,21 @@ type Props = {
   all: EntityRecord[];
   guest?: GuestApi;
   guestStage2?: Stage2 | null;
+  attachmentContextText?: string;
 };
 
-export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
+export function DetailScreen({
+  entity,
+  all,
+  guest,
+  guestStage2,
+  attachmentContextText: attachmentContextProp,
+}: Props) {
   const router = useRouter();
   const [notices, setNotices] = useState<NotificationItem[]>([]);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [wholeBusy, setWholeBusy] = useState(false);
+  const [wholeError, setWholeError] = useState<string | null>(null);
 
   function notify(label: string) {
     setNotices((current) =>
@@ -56,6 +66,29 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
     entity.entityType === "observation" || entity.entityType === "connection";
 
   const rawContent = entity.content as Record<string, unknown>;
+  const attachmentContextText =
+    attachmentContextProp ??
+    (() => {
+      const raw = rawContent.attachments;
+      if (!Array.isArray(raw)) return "";
+      return raw
+        .map((item) => {
+          const row = item as {
+            name?: string;
+            extractedText?: string;
+            summary?: string;
+          };
+          const text = (row.extractedText ?? "").trim();
+          return text
+            ? `[${row.name ?? "file"}]\n${text}`
+            : row.summary
+              ? `[${row.name ?? "file"}] ${row.summary}`
+              : "";
+        })
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 24000);
+    })();
   const stage1Raw = rawContent.stage1 as
     { hook?: string; initialUnderstanding?: string } | undefined;
   const hasTags = Array.isArray(rawContent.tags) && rawContent.tags.length > 0;
@@ -69,6 +102,7 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
   async function generateWhole() {
     if (wholeBusy) return;
     setWholeBusy(true);
+    setWholeError(null);
     try {
       let draft;
       let warning;
@@ -82,6 +116,7 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
             consent: true,
             title: entity.title,
             text: entity.note ?? "",
+            context: attachmentContextText,
             entityType: entity.entityType,
             aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
             relatedTitles: guest.stats.entities.map((e) => e.title),
@@ -93,7 +128,9 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
           draft?: WholeDraft;
         };
         if (!data.ok || !data.draft) {
-          notify(data.message ?? "No draft was returned.");
+          const msg = data.message ?? "No draft was returned.";
+          setWholeError(msg);
+          notify(msg);
           return;
         }
         draft = data.draft;
@@ -106,7 +143,9 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
           consent: true,
         });
         if (!result.ok || !result.draft) {
-          notify(result.message ?? "No draft was returned.");
+          const msg = result.message ?? "No draft was returned.";
+          setWholeError(msg);
+          notify(msg);
           return;
         }
         draft = result.draft as WholeDraft;
@@ -153,9 +192,15 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
             "Whole Observation made. Stage 1 is ready and Stage 2 stays hidden.",
         );
         router.refresh();
-      } else notify(saved.message ?? "Could not save the generated text.");
+      } else {
+        const msg = saved.message ?? "Could not save the generated text.";
+        setWholeError(msg);
+        notify(msg);
+      }
     } catch {
-      notify("The AI draft failed. Nothing was saved.");
+      const msg = "The AI draft failed. Nothing was saved.";
+      setWholeError(msg);
+      notify(msg);
     } finally {
       setWholeBusy(false);
     }
@@ -172,13 +217,24 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
             One AI generation fills Stage 1 and saves Stage 2 hidden. You do not
             need to ask again and again.
           </p>
+          {wholeError ? (
+            <div role="alert" className="flex flex-col gap-2">
+              <p className="text-xs leading-relaxed text-foreground/85">
+                {wholeError}
+              </p>
+            </div>
+          ) : null}
           <button
             type="button"
             disabled={wholeBusy}
             onClick={() => void generateWhole()}
             className="glass-raised sheen inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {wholeBusy ? "Making…" : "Generate whole Observation"}
+            {wholeBusy
+              ? "Making…"
+              : wholeError
+                ? "Try again"
+                : "Generate whole Observation"}
           </button>
         </section>
       ) : null}
@@ -191,6 +247,13 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
             onError={notify}
             onDone={notify}
           />
+          <AttachmentsPanel
+            entityId={entity.id}
+            initialAttachments={(rawContent.attachments as never) ?? []}
+            guest={guest}
+            onError={notify}
+            onDone={notify}
+          />
           {showStage2 ? (
             <Stage2Panel
               guest={guest}
@@ -199,6 +262,18 @@ export function DetailScreen({ entity, all, guest, guestStage2 }: Props) {
               title={entity.title}
               revealedAt={entity.revealedAt}
               hasStage2={entity.hasStage2}
+              onError={notify}
+              onDone={notify}
+            />
+          ) : null}
+          {showStage2 ? (
+            <ComparisonPanel
+              entityId={entity.id}
+              title={entity.title}
+              stage2={guestStage2 ?? null}
+              revealed={Boolean(entity.revealedAt)}
+              initialComparison={guestStage2?.comparison ?? null}
+              guest={guest}
               onError={notify}
               onDone={notify}
             />

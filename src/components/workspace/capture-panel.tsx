@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { UploadCloud } from "lucide-react";
 import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
+import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import { createEntityAction } from "@/app/(app)/workspace/actions";
 import type { GuestApi } from "@/lib/guest/api";
 import { entityTypeMeta, entityTypes } from "@/lib/entities/format";
@@ -13,6 +15,19 @@ import {
 import type { EntityType } from "@/lib/supabase/database.types";
 import type { Stage2 } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
+import {
+  attachmentError,
+  attachmentKindOf,
+  attachmentTextForContext,
+  formatBytes,
+  type Attachment,
+} from "@/lib/entities/attachments";
+import {
+  extractAttachmentText,
+  readAudioDuration,
+  summariseAttachment,
+} from "@/lib/entities/attachment-files";
+import { uploadAttachmentAction } from "@/app/(app)/workspace/actions";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
@@ -35,8 +50,61 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [staged, setStaged] = useState<
+    { file: File; attachment: Attachment }[]
+  >([]);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const stageInputRef = useRef<HTMLInputElement>(null);
 
-  const dirty = title.trim().length > 0 || note.trim().length > 0;
+  const dirty =
+    title.trim().length > 0 || note.trim().length > 0 || staged.length > 0;
+
+  async function stageFiles(list: FileList | File[]) {
+    setStageError(null);
+    for (const file of Array.from(list)) {
+      const error = attachmentError({
+        name: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        currentCount: staged.length,
+      });
+      if (error) {
+        setStageError(error);
+        continue;
+      }
+      const kind = attachmentKindOf(file.name, file.type);
+      if (!kind) {
+        setStageError(`“${file.name}” is not a type this app accepts.`);
+        continue;
+      }
+      const text = await extractAttachmentText(file);
+      const duration =
+        kind === "audio" ? await readAudioDuration(file) : undefined;
+      const attachment: Attachment = {
+        id: crypto.randomUUID(),
+        name: file.name.replace(/\s+/g, " ").trim().slice(0, 300) || "file",
+        mimeType: file.type || "application/octet-stream",
+        kind,
+        sizeBytes: file.size,
+        storagePath: "",
+        url: "",
+        extractedText: text,
+        summary: summariseAttachment({
+          name: file.name,
+          kind,
+          extractedText: text,
+        }),
+        durationSeconds: duration,
+        createdAt: new Date().toISOString(),
+      };
+      setStaged((prev) => [...prev, { file, attachment }]);
+    }
+  }
+
+  function removeStaged(id: string) {
+    setStaged((prev) => prev.filter((item) => item.attachment.id !== id));
+  }
 
   async function save() {
     const titleCheck = entityTitleSchema.safeParse(title);
@@ -69,7 +137,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
               tags?: string[];
               summary?: string;
               selfString?: { title: string; interpretation: string };
-              relatedTitles?: string[];
+              relatedTitles?: { title: string; shared?: string }[];
             }
           | undefined;
         let aiWarning: string | undefined;
@@ -87,6 +155,9 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
                 entityType,
                 aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
                 relatedTitles: guest.stats.entities.map((e) => e.title),
+                context: attachmentTextForContext(
+                  staged.map((s) => s.attachment),
+                ),
               }),
             });
             const data = (await response.json().catch(() => ({}))) as {
@@ -98,7 +169,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
                 tags?: string[];
                 summary?: string;
                 selfString?: { title: string; interpretation: string };
-                relatedTitles?: string[];
+                relatedTitles?: { title: string; shared?: string }[];
               };
             };
             if (data.ok && data.draft) {
@@ -130,6 +201,21 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           stage2,
           ...(extras ?? {}),
         });
+        if (result.status === "saved" && result.entityId) {
+          const { putGuestFile } = await import("@/lib/guest/attachment-store");
+          for (const item of staged) {
+            await putGuestFile({
+              id: item.attachment.id,
+              blob: item.file,
+              name: item.attachment.name,
+              mimeType: item.attachment.mimeType,
+            });
+            await guest.addAttachment({
+              id: result.entityId,
+              attachment: item.attachment,
+            });
+          }
+        }
         if (result.status === "saved") result.aiWarning = aiWarning;
       } else {
         result = await createEntityAction({
@@ -137,7 +223,26 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           title,
           note,
           generateWithAi: entityType === "observation" && generateWithAi,
+          attachmentContextText: attachmentTextForContext(
+            staged.map((s) => s.attachment),
+          ),
         });
+        if (result.status === "saved" && result.entityId) {
+          for (const item of staged) {
+            const base64 = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () =>
+                resolve(String(reader.result ?? "").split(",")[1] ?? "");
+              reader.onerror = () => reject(reader.error);
+              reader.readAsDataURL(item.file);
+            });
+            await uploadAttachmentAction({
+              entityId: result.entityId,
+              attachment: item.attachment,
+              fileBase64: base64,
+            });
+          }
+        }
         setAiBusy(false);
       }
       if (result.status === "saved") {
@@ -147,6 +252,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
         if (result.aiWarning) setMessage(result.aiWarning);
         setTitle("");
         setNote("");
+        setStaged([]);
         onSaved(savedTitle);
         onCreated();
         window.setTimeout(() => setSaved(false), 2400);
@@ -225,7 +331,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
         <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
           Note (optional)
         </span>
-        <textarea
+        <AutoTextarea
           value={note}
           onChange={(event) => {
             setNote(event.target.value);
@@ -237,7 +343,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           aria-invalid={Boolean(errors.note)}
           className={cn(
             inputClass,
-            "h-auto resize-y py-3",
+            "h-auto py-3",
             errors.note && "border-white/40",
           )}
         />
@@ -248,6 +354,90 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           <span className="text-xs text-foreground/80">{errors.note}</span>
         ) : null}
       </label>
+
+      <div className="flex flex-col gap-2">
+        <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+          Attachments (optional)
+        </span>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Drop files here, or press Enter to pick files while creating"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (e.dataTransfer.files.length)
+              void stageFiles(e.dataTransfer.files);
+          }}
+          onClick={() => stageInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              stageInputRef.current?.click();
+            }
+          }}
+          className={cn(
+            "flex flex-col items-center gap-1.5 rounded-2xl border border-dashed px-4 py-5 text-center transition-all duration-300 hover:border-white/30 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
+            dragging
+              ? "border-white/50 bg-white/10"
+              : "border-white/18 bg-white/3",
+          )}
+        >
+          <UploadCloud className="size-5 text-muted-foreground" aria-hidden />
+          <span className="text-sm">Drag files here, or tap to pick</span>
+          <span className="text-xs text-muted-foreground">
+            Documents, images and audio. These files become attachments of the
+            new entry, and their text helps the AI step.
+          </span>
+          <input
+            ref={stageInputRef}
+            type="file"
+            multiple
+            accept=".pdf,.txt,.md,.markdown,.csv,.tsv,.xls,.xlsx,.ods,.doc,.docx,.rtf,.odt,.json,.png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,.svg,.mp3,.wav,.ogg,.m4a,.webm,.aac,.flac"
+            className="sr-only"
+            aria-label="Pick files to attach to the new entry"
+            onChange={(e) => {
+              if (e.target.files) void stageFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {stageError ? (
+          <p role="alert" className="text-xs text-foreground/85">
+            {stageError}
+          </p>
+        ) : null}
+        {staged.length ? (
+          <ul className="flex flex-col gap-1.5">
+            {staged.map((item) => (
+              <li
+                key={item.attachment.id}
+                className="glass-quiet flex items-center justify-between gap-3 rounded-xl px-3 py-2"
+              >
+                <span className="min-w-0 truncate text-xs">
+                  {item.attachment.name}{" "}
+                  <span className="text-muted-foreground">
+                    · {formatBytes(item.attachment.sizeBytes)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeStaged(item.attachment.id)}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                  aria-label={`Remove ${item.attachment.name}`}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
 
       <MagneticSave
         saved={saved}

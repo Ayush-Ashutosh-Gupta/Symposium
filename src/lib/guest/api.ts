@@ -1,6 +1,8 @@
 "use client";
 
 import type { Stage2 } from "@/lib/entities/content";
+import type { Attachment } from "@/lib/entities/attachments";
+import type { Comparison } from "@/lib/entities/comparison";
 import type { GuestState } from "@/lib/guest/store";
 import {
   applyNotebookOp,
@@ -17,6 +19,9 @@ import {
   saveGuestStage2,
   updateGuestContent,
   updateGuestMeta,
+  addGuestAttachment,
+  removeGuestAttachment,
+  saveGuestComparison,
   updateGuestNotebook,
   updateGuestProfile,
   type GuestResult,
@@ -47,7 +52,7 @@ export type GuestApi = {
     tags?: string[];
     summary?: string;
     selfString?: { title: string; interpretation: string };
-    relatedTitles?: string[];
+    relatedTitles?: { title: string; shared?: string }[];
   }) => Promise<CreateEntityState>;
   deleteEntity: (id: string) => Promise<GuestActionState>;
   updateMeta: (input: {
@@ -71,6 +76,19 @@ export type GuestApi = {
     id: string,
   ) => Promise<{ ok: boolean; message?: string; stage2?: Stage2 | null }>;
   hideStage2: (id: string) => Promise<GuestActionState>;
+  addAttachment: (input: {
+    id: string;
+    attachment: Attachment;
+  }) => Promise<GuestActionState>;
+  removeAttachment: (input: {
+    id: string;
+    attachmentId: string;
+  }) => Promise<GuestActionState>;
+  saveComparison: (input: {
+    id: string;
+    comparison: Comparison;
+    answerText: string;
+  }) => Promise<GuestActionState>;
   notebook: (input: {
     id: string;
     kind: "note" | "equation" | "checklist";
@@ -98,7 +116,7 @@ export type GuestApi = {
     tags?: string[];
     summary?: string;
     selfString?: { title: string; interpretation: string };
-    relatedTitles?: string[];
+    relatedTitles?: { title: string; shared?: string }[];
   }) => Promise<GuestActionState>;
   stats: GuestState;
 
@@ -198,6 +216,27 @@ export function createGuestApi(apply: ApplyFn, state: GuestState): GuestApi {
       return result.ok
         ? { ok: true, stage2: result.data }
         : { ok: false, message: result.message };
+    },
+
+    async addAttachment(input) {
+      const result = apply((s) =>
+        addGuestAttachment(s, input.id, input.attachment),
+      );
+      return result.ok ? { ok: true } : { ok: false, message: result.message };
+    },
+
+    async removeAttachment(input) {
+      const result = apply((s) =>
+        removeGuestAttachment(s, input.id, input.attachmentId),
+      );
+      return result.ok ? { ok: true } : { ok: false, message: result.message };
+    },
+
+    async saveComparison(input) {
+      const result = apply((s) =>
+        saveGuestComparison(s, input.id, input.comparison, input.answerText),
+      );
+      return result.ok ? { ok: true } : { ok: false, message: result.message };
     },
 
     async hideStage2(id) {

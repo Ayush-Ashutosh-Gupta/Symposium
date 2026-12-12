@@ -9,6 +9,8 @@ import {
   saveStage2Action,
 } from "@/app/(app)/workspace/actions";
 import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
+import { AutoTextarea } from "@/components/workspace/auto-textarea";
+import { RotateCcw } from "lucide-react";
 import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
 import type { GuestApi } from "@/lib/guest/api";
 import type { Stage2 } from "@/lib/entities/content";
@@ -46,6 +48,69 @@ export function Stage2Panel({
   const [visible, setVisible] = useState<Stage2 | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [genBusy, setGenBusy] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  async function generateStage2() {
+    setGenBusy(true);
+    setGenError(null);
+    try {
+      const result = guest
+        ? await fetch("/api/guest-ai", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              entityId,
+              target: "stage2",
+              consent: true,
+              title,
+              text: "",
+              entityType: "observation",
+            }),
+          }).then(async (r) => {
+            const data = (await r.json().catch(() => ({}))) as {
+              ok: boolean;
+              message?: string;
+              draft?: Stage2;
+            };
+            return { ok: data.ok, message: data.message, draft: data.draft };
+          })
+        : await (async () => {
+            const { aiDraftAction } =
+              await import("@/app/(app)/workspace/actions");
+            return aiDraftAction({
+              entityId,
+              target: "stage2",
+              consent: true,
+            });
+          })();
+      if (!result.ok || !result.draft) {
+        setGenError(
+          result.message ??
+            "Stage 2 could not be made. Nothing was saved. Try again.",
+        );
+        return;
+      }
+      const d = result.draft as Stage2;
+      if (!d.explanation || d.explanation.trim().length < 40) {
+        setGenError("Stage 2 came back empty. Nothing was saved. Try again.");
+        return;
+      }
+      const savedResult = guest
+        ? await guest.saveStage2({ id: entityId, stage2: d })
+        : await saveStage2Action({ id: entityId, stage2: d });
+      if (!savedResult.ok) {
+        setGenError(savedResult.message ?? "Stage 2 was not saved.");
+        return;
+      }
+      onDone("Stage 2 saved. It stays hidden until you reveal it.");
+      router.refresh();
+    } catch {
+      setGenError("Stage 2 could not be made. Nothing was saved. Try again.");
+    } finally {
+      setGenBusy(false);
+    }
+  }
 
   const empty: Stage2 = {
     explanation: "",
@@ -206,6 +271,40 @@ export function Stage2Panel({
               ? "Stage 2 stays hidden in this browser until you reveal it. Saving never reveals it."
               : "Stage 2 is stored on the server and is not sent to this page until you reveal it. The reveal is recorded for this entry only."}
           </p>
+          {genError ? (
+            <div
+              role="alert"
+              className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3"
+            >
+              <p className="text-xs leading-relaxed text-foreground/85">
+                {genError}
+              </p>
+              <button
+                type="button"
+                disabled={genBusy}
+                onClick={() => void generateStage2()}
+                className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60"
+              >
+                <RotateCcw className="size-3.5" />
+                {genBusy ? "Trying again…" : "Try again"}
+              </button>
+            </div>
+          ) : null}
+          {!hasStage2 ? (
+            <button
+              type="button"
+              disabled={genBusy}
+              onClick={() => void generateStage2()}
+              className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60"
+            >
+              {genBusy ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <RotateCcw className="size-4" />
+              )}
+              {genBusy ? "Making Stage 2…" : "Generate Stage 2"}
+            </button>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -318,104 +417,101 @@ export function Stage2Panel({
         <div className="glass-quiet flex flex-col gap-3 rounded-2xl p-4">
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Explanation</span>
-            <textarea
+            <AutoTextarea
               value={draft.explanation}
               onChange={(e) =>
                 setDraft({ ...draft, explanation: e.target.value })
               }
               rows={5}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
               placeholder="Deep explanation, in your words or checked source material."
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Principles (one per line)</span>
-            <textarea
+            <AutoTextarea
               value={principlesText}
               onChange={(e) => setPrinciplesText(e.target.value)}
               rows={3}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Mechanisms</span>
-            <textarea
+            <AutoTextarea
               value={draft.mechanisms}
               onChange={(e) =>
                 setDraft({ ...draft, mechanisms: e.target.value })
               }
               rows={3}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>History</span>
-            <textarea
+            <AutoTextarea
               value={draft.history}
               onChange={(e) => setDraft({ ...draft, history: e.target.value })}
               rows={3}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Mathematics and equations</span>
-            <textarea
+            <AutoTextarea
               value={draft.mathematics}
               onChange={(e) =>
                 setDraft({ ...draft, mathematics: e.target.value })
               }
               rows={3}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Applications (one per line)</span>
-            <textarea
+            <AutoTextarea
               value={applicationsText}
               onChange={(e) => setApplicationsText(e.target.value)}
               rows={2}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Examples (one per line)</span>
-            <textarea
+            <AutoTextarea
               value={examplesText}
               onChange={(e) => setExamplesText(e.target.value)}
               rows={2}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Related concepts (one per line)</span>
-            <textarea
+            <AutoTextarea
               value={relatedText}
               onChange={(e) => setRelatedText(e.target.value)}
               rows={2}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>Further questions (one per line)</span>
-            <textarea
+            <AutoTextarea
               value={questionsText}
               onChange={(e) => setQuestionsText(e.target.value)}
               rows={2}
-              className={cn(inputClass, "h-auto resize-y py-3")}
+              className={cn(inputClass, "h-auto py-3")}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>
               Sources (label | https://link, one per line)
             </span>
-            <textarea
+            <AutoTextarea
               value={sourcesText}
               onChange={(e) => setSourcesText(e.target.value)}
               rows={2}
-              className={cn(
-                inputClass,
-                "h-auto resize-y py-3 font-mono text-xs",
-              )}
+              className={cn(inputClass, "h-auto py-3 font-mono text-xs")}
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">

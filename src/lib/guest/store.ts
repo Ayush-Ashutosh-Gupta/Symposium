@@ -9,14 +9,28 @@ import {
   type Stage2,
 } from "@/lib/entities/content";
 import {
+  attachmentError,
+  attachmentSchema,
+  cleanAttachments,
+  type Attachment,
+} from "@/lib/entities/attachments";
+import {
+  cleanComparison,
+  comparisonCompletenessError,
+  parseComparison,
+} from "@/lib/entities/comparison";
+import {
   emptyContent,
   matchRelatedTitles,
   parseContent,
   parseNotebook,
   parseStage2,
   stage2IsEmpty,
+  linkSubjectOf,
+  stage2CompletenessError,
   validateLinks,
   type EntityContent,
+  type RelatedSuggestion,
 } from "@/lib/entities/domain";
 import { cleanTags } from "@/lib/entities/content";
 import type { EntityRecord } from "@/lib/entities/queries";
@@ -230,6 +244,93 @@ export function saveGuestStage1(
   });
 }
 
+/**
+ * Add one attachment's metadata to an entry (ADR 0009).
+ * The same limits as the account path. Bytes stay in IndexedDB.
+ */
+export function addGuestAttachment(
+  state: GuestState,
+  id: string,
+  attachment: Attachment,
+): GuestResult<GuestEntity> {
+  const next = clone(state);
+  const entity = findEntity(next, id);
+  if (!entity) return { ok: false, message: "That entry does not exist." };
+  const current = cleanAttachments(
+    (entity.content as Record<string, unknown>).attachments,
+  );
+  const error = attachmentError({
+    name: attachment.name,
+    mimeType: attachment.mimeType,
+    sizeBytes: attachment.sizeBytes,
+    currentCount: current.length,
+  });
+  if (error) return { ok: false, message: error };
+  const parsed = attachmentSchema.safeParse(attachment);
+  if (!parsed.success)
+    return { ok: false, message: "That attachment is not valid." };
+  (entity.content as Record<string, unknown>).attachments = [
+    ...current,
+    parsed.data,
+  ];
+  touch(entity);
+  return { ok: true, state: next, data: entity };
+}
+
+/** Remove one attachment's metadata from an entry. */
+export function removeGuestAttachment(
+  state: GuestState,
+  id: string,
+  attachmentId: string,
+): GuestResult<GuestEntity> {
+  const next = clone(state);
+  const entity = findEntity(next, id);
+  if (!entity) return { ok: false, message: "That entry does not exist." };
+  const content = entity.content as Record<string, unknown>;
+  const current = cleanAttachments(content.attachments);
+  content.attachments = current.filter((a) => a.id !== attachmentId);
+  touch(entity);
+  return { ok: true, state: next, data: entity };
+}
+
+/**
+ * Save a finished comparison with Stage 2 (ADR 0010). A partial comparison
+ * is never saved. This never reveals Stage 2: the reveal flag is untouched.
+ */
+export function saveGuestComparison(
+  state: GuestState,
+  id: string,
+  comparison: unknown,
+  answerText: string,
+): GuestResult<GuestEntity> {
+  const next = clone(state);
+  const entity = findEntity(next, id);
+  if (!entity) return { ok: false, message: "That entry does not exist." };
+  if (!entity.stage2 || stage2IsEmpty(entity.stage2)) {
+    return {
+      ok: false,
+      message: "There is no Stage 2 to compare with yet.",
+    };
+  }
+  const cleaned = cleanComparison(comparison, answerText);
+  if (!cleaned) {
+    return {
+      ok: false,
+      message: "The comparison is not complete. Nothing was saved. Try again.",
+    };
+  }
+  const err = comparisonCompletenessError(cleaned);
+  if (err) {
+    return {
+      ok: false,
+      message: `${err} Nothing was saved. Try again.`,
+    };
+  }
+  entity.stage2 = { ...entity.stage2, comparison: cleaned };
+  touch(entity);
+  return { ok: true, state: next, data: entity };
+}
+
 /** Save Stage 2. This never reveals it (ADR 0004, guest edition). */
 export function saveGuestStage2(
   state: GuestState,
@@ -250,7 +351,13 @@ export function saveGuestStage2(
       ok: false,
       message: "Only Observations and Connections have a deep stage.",
     };
-  entity.stage2 = stage2IsEmpty(parsed.data) ? null : parsed.data;
+  const completeness = stage2CompletenessError(parsed.data);
+  if (completeness)
+    return {
+      ok: false,
+      message: `${completeness} Nothing was saved. Write the deep explanation, or generate it again.`,
+    };
+  entity.stage2 = parsed.data;
   touch(entity);
   return { ok: true, state: next, data: entity };
 }
@@ -267,6 +374,13 @@ export function saveWholeGuestObservation(
   return saveGuestStage2(withStage1.state, id, stage2);
 }
 
+function summaryText(
+  extras: { summary?: string },
+  entity: GuestEntity,
+): string {
+  return extras.summary?.trim() || entity.note;
+}
+
 /**
  * Save the AI extras of a whole Observation in guest mode: tags, summary,
  * the suggested Self-String and links to entries the AI named by title.
@@ -279,7 +393,7 @@ export function saveGuestObservationExtras(
     tags?: string[];
     summary?: string;
     selfString?: { title: string; interpretation: string };
-    relatedTitles?: string[];
+    relatedTitles?: (string | RelatedSuggestion)[];
   },
 ): GuestResult<GuestEntity> {
   const existing = findEntity(state, id);
@@ -298,11 +412,19 @@ export function saveGuestObservationExtras(
 
   const relatedTitles = extras.relatedTitles ?? [];
   if (relatedTitles.length > 0) {
+    const sourceSubject = linkSubjectOf({
+      id,
+      entityType: "observation",
+      title: entity.title,
+      note: summaryText(extras, entity),
+      content: { ...entity.content, tags },
+    });
     const matched = matchRelatedTitles(
       next.entities,
       relatedTitles,
       id,
       "observation",
+      sourceSubject,
     );
     const current = Array.isArray(content.links)
       ? (content.links as { targetId: string }[])
@@ -332,7 +454,13 @@ export function saveGuestObservationExtras(
         ...stringEntity.content,
         interpretation: body,
         tags,
-        links: [{ targetId: id, targetType: "observation", note: "" }],
+        links: [
+          {
+            targetId: id,
+            targetType: "observation",
+            note: `Created from “${entity.title}”. You can edit or remove this link.`,
+          },
+        ],
       } as never;
     }
   }
@@ -676,12 +804,52 @@ const storedStateSchema = z.object({
     }),
 });
 
+/**
+ * One-off cleanup for guest data saved by the old guessing links:
+ * drop every link with no note, and every link to a missing entry.
+ * Links with a real note survive. Member lists keep only real entries.
+ */
+export function cleanGuestLinks(state: GuestState): GuestState {
+  const next = clone(state);
+  const ids = new Set(next.entities.map((e) => e.id));
+  for (const entity of next.entities) {
+    const content = entity.content as Record<string, unknown>;
+    if (Array.isArray(content.links)) {
+      content.links = content.links.filter((link) => {
+        const l = link as { targetId?: string; note?: unknown };
+        return (
+          typeof l.targetId === "string" &&
+          ids.has(l.targetId) &&
+          typeof l.note === "string" &&
+          l.note.trim().length > 0
+        );
+      });
+    }
+    if (Array.isArray(content.memberIds)) {
+      content.memberIds = content.memberIds.filter(
+        (m) => typeof m === "string" && ids.has(m),
+      );
+    }
+    if (entity.stage2 && stage2CompletenessError(entity.stage2)) {
+      entity.stage2 = null;
+      entity.revealedAt = null;
+    }
+    if (entity.stage2?.comparison) {
+      entity.stage2 = {
+        ...entity.stage2,
+        comparison: parseComparison(entity.stage2.comparison) ?? undefined,
+      };
+    }
+  }
+  return next;
+}
+
 /** Parse stored JSON. Anything unexpected falls back to a safe empty state. */
 export function parseGuestState(raw: unknown): GuestState {
   const result = storedStateSchema.safeParse(raw);
   if (!result.success) return emptyGuestState();
   const data = result.data;
-  return {
+  const parsed: GuestState = {
     version: 1,
     profile: data.profile,
     sessions: data.sessions,
@@ -692,12 +860,21 @@ export function parseGuestState(raw: unknown): GuestState {
       title: entity.title,
       note: entity.note,
       content: parseContent(entity.entityType, entity.content as never),
-      stage2: parseStage2(entity.stage2),
+      stage2: (() => {
+        const parsedStage2 = parseStage2(entity.stage2);
+        if (!parsedStage2) return null;
+        const comparison = parseComparison(parsedStage2.comparison);
+        return {
+          ...parsedStage2,
+          ...(comparison ? { comparison } : {}),
+        };
+      })(),
       revealedAt: entity.revealedAt,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     })),
   };
+  return cleanGuestLinks(parsed);
 }
 
 export function findGuestEntity(

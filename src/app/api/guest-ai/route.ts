@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   draftStage1,
   draftStage2,
+  draftComparison,
   draftExpansion,
   draftObservation,
 } from "@/lib/ai/vireonix";
@@ -18,7 +19,7 @@ import {
 
 const bodySchema = z.object({
   entityId: z.uuid(),
-  target: z.enum(["stage1", "stage2", "expand", "observation"]),
+  target: z.enum(["stage1", "stage2", "expand", "observation", "comparison"]),
   consent: z.boolean().default(false),
   title: z.string().trim().max(500).default(""),
   text: z.string().trim().max(20000).default(""),
@@ -27,6 +28,10 @@ const bodySchema = z.object({
     .optional(),
   aiConsentForPersonal: z.boolean().default(false),
   relatedTitles: z.array(z.string().trim().max(160)).max(40).default([]),
+  /** Text read from the user's attachments (ADR 0009). */
+  context: z.string().trim().max(24000).default(""),
+  recordText: z.string().trim().max(24000).default(""),
+  source: z.enum(["typed", "stage2"]).default("typed"),
 });
 
 export async function POST(request: Request) {
@@ -46,6 +51,9 @@ export async function POST(request: Request) {
     entityType,
     aiConsentForPersonal,
     relatedTitles,
+    context,
+    recordText,
+    source,
   } = parsed.data;
 
   const personal =
@@ -68,7 +76,12 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftObservation({ title, note: text, relatedTitles });
+    const draft = await draftObservation({
+      title,
+      note: text,
+      relatedTitles,
+      context,
+    });
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
@@ -87,7 +100,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftStage1(title);
+    const draft = await draftStage1(title, context);
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
@@ -106,7 +119,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftStage2(title);
+    const draft = await draftStage2(title, context);
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
@@ -114,6 +127,45 @@ export async function POST(request: Request) {
       );
     return NextResponse.json(
       { ok: true, draft: draft.data },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (target === "comparison") {
+    if (!title) {
+      return NextResponse.json(
+        { ok: false, message: "Give the entry a title first." },
+        { status: 400 },
+      );
+    }
+    if (!text.trim()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: "Write your answer first, or use your Stage 2 answer.",
+        },
+        { status: 400 },
+      );
+    }
+    if (!recordText.trim()) {
+      return NextResponse.json(
+        { ok: false, message: "There is no record to compare with yet." },
+        { status: 400 },
+      );
+    }
+    const draft = await draftComparison({
+      title,
+      recordText,
+      answerText: text,
+      source,
+    });
+    if (!draft.ok)
+      return NextResponse.json(
+        { ok: false, message: draft.message },
+        { status: 502 },
+      );
+    return NextResponse.json(
+      { ok: true, comparison: draft.data },
       { headers: { "Cache-Control": "no-store" } },
     );
   }
