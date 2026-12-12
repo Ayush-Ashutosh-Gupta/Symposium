@@ -452,7 +452,7 @@ export function AttachmentsPanel({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="glass-raised sheen inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+          className="glass-raised sheen inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
         >
           <UploadCloud className="size-3.5" aria-hidden /> Pick files
         </button>
@@ -460,7 +460,7 @@ export function AttachmentsPanel({
           <button
             type="button"
             onClick={() => void startRecording()}
-            className="glass-quiet inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+            className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
           >
             <Mic className="size-3.5" aria-hidden /> Record voice note
           </button>
@@ -468,7 +468,7 @@ export function AttachmentsPanel({
           <button
             type="button"
             onClick={stopRecording}
-            className="glass-raised inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+            className="glass-raised inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
           >
             <Square className="size-3.5" aria-hidden /> Stop ·{" "}
             {formatDuration(recordSeconds)}
@@ -495,7 +495,7 @@ export function AttachmentsPanel({
               <button
                 type="button"
                 onClick={() => void retryFailed(item)}
-                className="glass-raised shrink-0 rounded-full px-3 py-1.5 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+                className="glass-raised inline-flex min-h-11 shrink-0 items-center rounded-full px-3 py-1.5 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
               >
                 Try again
               </button>

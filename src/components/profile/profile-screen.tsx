@@ -214,7 +214,7 @@ export function ProfileScreen({
                 setSaved(false);
               }}
               className={cn(
-                "relative h-7 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none",
+                "relative h-11 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:h-7",
                 consent
                   ? "border-white/35 bg-white/25"
                   : "border-white/12 bg-white/5 hover:border-white/22",
@@ -268,14 +268,14 @@ export function ProfileScreen({
               <button
                 type="button"
                 onClick={() => void showStorage()}
-                className="glass-quiet w-fit rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+                className="glass-quiet inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
               >
                 Show storage used
               </button>
               <button
                 type="button"
                 onClick={() => downloadGuestJson()}
-                className="glass-raised sheen inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
               >
                 <ArrowDownToLine className="size-3.5" /> Download guest JSON
               </button>
@@ -310,7 +310,7 @@ export function ProfileScreen({
                 <button
                   type="button"
                   onClick={() => setClearingGuest(true)}
-                  className="glass-quiet w-fit rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+                  className="glass-quiet inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
                 >
                   {cleared ? "Cleared" : "Clear all guest data"}
                 </button>

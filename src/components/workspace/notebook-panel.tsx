@@ -12,7 +12,7 @@ const inputClass =
   "h-10 w-full rounded-xl border border-white/10 bg-white/4 px-3 text-sm transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
 
 const iconBtn =
-  "grid size-7 place-items-center rounded-full border border-white/10 bg-white/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-50";
+  "grid size-11 sm:size-7 shrink-0 place-items-center rounded-full border border-white/10 bg-white/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-50";
 
 type Props = {
   entityId: string;
@@ -112,7 +112,7 @@ export function NotebookPanel({
                 }
                 className={cn(
                   iconBtn,
-                  "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                  "focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100",
                 )}
               >
                 <Trash2 className="size-3.5" />
@@ -199,7 +199,7 @@ export function NotebookPanel({
                 }
                 className={cn(
                   iconBtn,
-                  "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                  "focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100",
                 )}
               >
                 <Trash2 className="size-3.5" />
@@ -302,7 +302,7 @@ export function NotebookPanel({
                 }
                 className={cn(
                   iconBtn,
-                  "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                  "focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100",
                 )}
               >
                 <Trash2 className="size-3.5" />

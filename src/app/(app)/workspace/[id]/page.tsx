@@ -29,7 +29,7 @@ export default async function EntityPage({
       <div className="flex flex-col gap-5">
         <Link
           href="/workspace"
-          className="link-underline inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground"
+          className="link-underline inline-flex min-h-11 w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground sm:min-h-0"
         >
           <ArrowLeft className="size-3.5" /> Back to workspace
         </Link>
@@ -43,7 +43,7 @@ export default async function EntityPage({
       <div className="flex flex-col gap-5">
         <Link
           href="/workspace"
-          className="link-underline inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground"
+          className="link-underline inline-flex min-h-11 w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground sm:min-h-0"
         >
           <ArrowLeft className="size-3.5" /> Back to workspace
         </Link>
@@ -81,7 +81,7 @@ export default async function EntityPage({
     <div className="flex flex-col gap-5">
       <Link
         href="/workspace"
-        className="link-underline inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground"
+        className="link-underline inline-flex min-h-11 w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground sm:min-h-0"
       >
         <ArrowLeft className="size-3.5" /> Back to workspace
       </Link>

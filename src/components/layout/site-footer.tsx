@@ -8,12 +8,15 @@ export function SiteFooter() {
         <span>
           {siteConfig.name} — {siteConfig.tagline}
         </span>
-        <div className="flex items-center gap-4">
+        <nav
+          aria-label="Footer"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2"
+        >
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="link-underline transition-colors duration-300 hover:text-foreground"
+              className="link-underline inline-flex min-h-11 items-center transition-colors duration-300 hover:text-foreground sm:min-h-0"
             >
               {link.label}
             </Link>
@@ -21,7 +24,7 @@ export function SiteFooter() {
           <span className="font-mono text-[0.6rem] tracking-[0.2em] uppercase">
             {builderCredit}
           </span>
-        </div>
+        </nav>
       </div>
     </footer>
   );

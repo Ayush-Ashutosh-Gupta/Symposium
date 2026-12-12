@@ -87,7 +87,7 @@ export function GraphScreen({ entities, guestMode }: Props) {
           </p>
           <Link
             href="/workspace"
-            className="glass-raised inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+            className="glass-raised inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
           >
             {guestMode ? "Go to guest workspace" : "Open workspace"}{" "}
             <ArrowUpRight className="size-3.5" />
@@ -95,7 +95,7 @@ export function GraphScreen({ entities, guestMode }: Props) {
           {guestMode ? (
             <Link
               href="/playground"
-              className="glass-quiet inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+              className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
             >
               Try the playground first
             </Link>
@@ -291,7 +291,7 @@ export function GraphScreen({ entities, guestMode }: Props) {
                   ) : null}
                   <Link
                     href={`/workspace/${selected.id}`}
-                    className="glass-raised inline-flex w-fit items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+                    className="glass-raised inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
                   >
                     Open entry <ArrowUpRight className="size-3.5" />
                   </Link>
@@ -359,7 +359,7 @@ export function GraphScreen({ entities, guestMode }: Props) {
                   onClick={() => setSelectedId(n.id)}
                   aria-pressed={n.id === selectedId}
                   className={cn(
-                    "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
+                    "flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0",
                     n.id === selectedId
                       ? "bg-white/10 text-foreground"
                       : "text-muted-foreground hover:bg-white/5 hover:text-foreground",

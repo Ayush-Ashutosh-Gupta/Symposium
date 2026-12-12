@@ -30,6 +30,8 @@ type Props = {
   onDone: (message: string) => void;
   guest?: GuestApi;
   guestStage2?: Stage2 | null;
+  /** The user's research notes text, sent to the AI step as context. */
+  guestResearchNotes?: string;
 };
 
 export function Stage2Panel({
@@ -41,6 +43,7 @@ export function Stage2Panel({
   onDone,
   guest,
   guestStage2,
+  guestResearchNotes,
 }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -66,6 +69,8 @@ export function Stage2Panel({
               title,
               text: "",
               entityType: "observation",
+              context: "",
+              researchNotes: guestResearchNotes ?? "",
             }),
           }).then(async (r) => {
             const data = (await r.json().catch(() => ({}))) as {
@@ -283,7 +288,7 @@ export function Stage2Panel({
                 type="button"
                 disabled={genBusy}
                 onClick={() => void generateStage2()}
-                className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60"
+                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
               >
                 <RotateCcw className="size-3.5" />
                 {genBusy ? "Trying again…" : "Try again"}

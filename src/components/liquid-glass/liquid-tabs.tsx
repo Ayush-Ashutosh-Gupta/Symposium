@@ -102,7 +102,7 @@ export function LiquidTabs({
               else setInternalIndex(index);
             }}
             className={cn(
-              "relative z-10 rounded-full px-2.5 py-2 text-[0.68rem] whitespace-nowrap transition-colors duration-300 sm:px-5 sm:text-sm",
+              "relative z-10 inline-flex min-h-11 items-center rounded-full px-2.5 py-2 text-[0.68rem] whitespace-nowrap transition-colors duration-300 sm:min-h-0 sm:px-5 sm:text-sm",
               index === active
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground/80",

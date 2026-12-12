@@ -323,7 +323,7 @@ export default function SetupPage() {
             </span>
             <CopyButton value={envBlock} label="Copy environment block" />
           </div>
-          <pre className="overflow-x-auto px-4 py-4 font-mono text-xs leading-relaxed text-foreground/85">
+          <pre className="overflow-x-auto px-4 py-4 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap text-foreground/85">
             <code>{envBlock}</code>
           </pre>
         </div>
@@ -444,13 +444,13 @@ export default function SetupPage() {
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <Link
           href="/"
-          className="link-underline text-muted-foreground transition-colors duration-300 hover:text-foreground"
+          className="link-underline inline-flex min-h-11 items-center text-muted-foreground transition-colors duration-300 hover:text-foreground sm:min-h-0"
         >
           Back to start
         </Link>
         <Link
           href="/workspace"
-          className="link-underline text-muted-foreground transition-colors duration-300 hover:text-foreground"
+          className="link-underline inline-flex min-h-11 items-center text-muted-foreground transition-colors duration-300 hover:text-foreground sm:min-h-0"
         >
           Open the workspace
         </Link>

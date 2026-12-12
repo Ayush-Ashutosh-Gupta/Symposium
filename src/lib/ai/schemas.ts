@@ -7,28 +7,36 @@ import type { Comparison } from "@/lib/entities/comparison";
 export { comparisonSchema };
 export type { Comparison };
 
+const shortStringList = (max: number) =>
+  z
+    .array(z.string())
+    .max(max)
+    .default([])
+    .transform((items) => items.slice(0, max));
+
 export const stage1DraftSchema = z.object({
   hook: z.string().default(""),
   centralQuestion: z.string().default(""),
-  questions: z.array(z.string()).max(10).default([]),
+  questions: shortStringList(10),
   initialUnderstanding: z.string().default(""),
-  reasonsToInvestigate: z.array(z.string()).max(10).default([]),
+  reasonsToInvestigate: shortStringList(10),
 });
 
 export const stage2DraftSchema = z.object({
   explanation: z.string().default(""),
-  principles: z.array(z.string()).max(20).default([]),
+  principles: shortStringList(20),
   mechanisms: z.string().default(""),
   history: z.string().default(""),
   mathematics: z.string().default(""),
-  applications: z.array(z.string()).max(20).default([]),
-  examples: z.array(z.string()).max(20).default([]),
-  relatedConcepts: z.array(z.string()).max(20).default([]),
-  furtherQuestions: z.array(z.string()).max(20).default([]),
+  applications: shortStringList(20),
+  examples: shortStringList(20),
+  relatedConcepts: shortStringList(20),
+  furtherQuestions: shortStringList(20),
   sources: z
     .array(z.object({ label: z.string(), url: z.string() }))
     .max(20)
-    .default([]),
+    .default([])
+    .transform((items) => items.slice(0, 20)),
 });
 
 export type Stage1Draft = z.infer<typeof stage1DraftSchema>;
