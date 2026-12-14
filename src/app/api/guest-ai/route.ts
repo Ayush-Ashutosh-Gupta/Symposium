@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { modelIdForKey } from "@/lib/ai/catalog";
+import { modelFromCookieHeader } from "@/lib/ai/model-choice";
 import {
   draftStage1,
   draftStage2,
@@ -64,6 +66,12 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n\n");
 
+  // The reader's pick, resolved to a real model id on the server. No
+  // cookie or an unknown key means the server default.
+  const chosenModel = await modelIdForKey(
+    modelFromCookieHeader(request.headers.get("cookie")),
+  );
+
   const personal =
     entityType === "self_observation" || entityType === "self_string";
   if (personal && !(consent && aiConsentForPersonal)) {
@@ -89,6 +97,7 @@ export async function POST(request: Request) {
       note: text,
       relatedTitles,
       context: aiContext,
+      model: chosenModel,
     });
     if (!draft.ok)
       return NextResponse.json(
@@ -108,7 +117,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftStage1(title, aiContext);
+    const draft = await draftStage1(title, aiContext, chosenModel);
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
@@ -127,7 +136,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const draft = await draftStage2(title, aiContext);
+    const draft = await draftStage2(title, aiContext, chosenModel);
     if (!draft.ok)
       return NextResponse.json(
         { ok: false, message: draft.message },
@@ -166,6 +175,7 @@ export async function POST(request: Request) {
       recordText,
       answerText: text,
       source,
+      model: chosenModel,
     });
     if (!draft.ok)
       return NextResponse.json(
@@ -187,7 +197,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const draft = await draftExpansion(text);
+  const draft = await draftExpansion(text, chosenModel);
   if (!draft.ok)
     return NextResponse.json(
       { ok: false, message: draft.message },

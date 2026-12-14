@@ -14,8 +14,10 @@ import {
   NotificationStack,
   type NotificationItem,
 } from "@/components/liquid-glass/notification-stack";
+import { ModelPicker } from "@/components/profile/model-picker";
 import { PatternPicker } from "@/components/theme/pattern-picker";
 import { ThemePicker } from "@/components/theme/theme-picker";
+import type { ModelChoice } from "@/lib/ai/catalog-pure";
 import { cn } from "@/lib/utils";
 
 const inputClass =
@@ -36,6 +38,8 @@ type Props = {
   stats: { totalSeconds: number; sessions: number; weekSeconds: number } | null;
   guest?: GuestApi;
   guestMode?: boolean;
+  /** Free models for the picker, made on the server. Empty means none. */
+  modelOptions?: ModelChoice[];
 };
 
 function initialsOf(name: string | null, email: string) {
@@ -64,6 +68,7 @@ export function ProfileScreen({
   stats,
   guest,
   guestMode,
+  modelOptions = [],
 }: Props) {
   const router = useRouter();
   const [name, setName] = useState(displayName ?? "");
@@ -428,6 +433,17 @@ export function ProfileScreen({
               </p>
               <PatternPicker />
             </div>
+          </section>
+
+          <section className="glass-quiet flex flex-col gap-3 rounded-2xl p-4">
+            <h3 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+              Symposium-AI
+            </h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              AI drafts use a free model. Pick which one below. The list comes
+              from the server, so the picker adds nothing to a page load.
+            </p>
+            <ModelPicker choices={modelOptions} />
           </section>
 
           <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">

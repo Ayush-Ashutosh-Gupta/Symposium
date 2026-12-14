@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { aiBaseUrl, defaultModelId } from "@/lib/ai/config";
 import { cooldownKey, nextKey } from "@/lib/ai/keys";
 import {
   comparisonDraftSchema,
@@ -32,18 +33,18 @@ export {
 /**
  * Symposium-AI. Server-side only (ADR 0011).
  *
- * The endpoint, keys and model come from the server-only settings
- * `AI_URL`, `AI_KEYS` and `AI_MODEL` (see `keys.ts` for the rotation
- * rules). The user never sees an endpoint, a model name, a key, a wait
- * time or a retry count. When every key is cooling down, one plain
- * message is shown. If a reply does not match the schema, the draft
- * fails and nothing is saved.
+ * The base address, keys and model come from the server-only settings
+ * (`config.ts` for the address and the default model, `keys.ts` for the
+ * pool). A model picked in the profile page arrives as a resolved model
+ * id and replaces the default for that one draft. The user never sees an
+ * endpoint, a model id, a key, a wait time or a retry count. When every
+ * key is cooling down or none is set, one plain message is shown. If a
+ * reply does not match the schema, the draft fails and nothing is saved.
  */
 
-const ENDPOINT = process.env.AI_URL?.trim().replace(/\/$/, "") || "";
-
-function modelId(): string {
-  return process.env.AI_MODEL?.trim() || "";
+/** The model for one call: the picked one, else the server default. */
+function modelId(chosen?: string): string {
+  return chosen?.trim() || defaultModelId();
 }
 
 /** One plain message for every busy case. No endpoint, no model, no wait. */
@@ -121,6 +122,8 @@ export async function draftObservation(input: {
   relatedTitles?: string[];
   /** Text read from the user's attachments, used as context (ADR 0009). */
   context?: string;
+  /** Model id resolved from the reader's pick. Empty means default. */
+  model?: string;
 }): Promise<AiResult<ObservationDraft>> {
   const note = (input.note ?? "").trim();
   const related = (input.relatedTitles ?? [])
@@ -128,7 +131,11 @@ export async function draftObservation(input: {
     .filter(Boolean)
     .slice(0, 40);
   const userText = `Topic: ${input.title}${note ? `\nNote: ${note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting related entries in this workspace (use exact titles): ${related.join(" | ")}` : ""}`;
-  const result = await askJson(systemPromptForObservation(), userText);
+  const result = await askJson(
+    systemPromptForObservation(),
+    userText,
+    input.model,
+  );
   if (result.ok) {
     const parsed = observationDraftSchema.safeParse(result.data);
     if (parsed.success && isComplete(parsed.data.stage2)) {
@@ -151,12 +158,12 @@ export async function draftObservation(input: {
   // stage. Fall back to separate calls joined, and retry an empty
   // Stage 2 once before giving up. An empty Stage 2 is never returned.
   const [s1, extrasDraft] = await Promise.all([
-    draftStage1(input.title, input.context),
+    draftStage1(input.title, input.context, input.model),
     draftObservationExtras({ ...input, context: input.context }),
   ]);
-  let s2 = await draftStage2(input.title, input.context);
+  let s2 = await draftStage2(input.title, input.context, input.model);
   if (s2.ok && !isComplete(s2.data)) {
-    s2 = await draftStage2(input.title, input.context);
+    s2 = await draftStage2(input.title, input.context, input.model);
   }
   const extras = extrasDraft.ok
     ? extrasDraft.data
@@ -193,6 +200,7 @@ async function draftObservationExtras(input: {
   note?: string;
   relatedTitles?: string[];
   context?: string;
+  model?: string;
 }): Promise<
   AiResult<{
     tags: string[];
@@ -208,6 +216,7 @@ async function draftObservationExtras(input: {
   const result = await askJson(
     `Suggest tags and connections for one Observation. ${JSON_RULES} Keys: tags (3 to 5 short lowercase single words from the topic, no spaces), summary (1 sentence), selfString ({title, interpretation}; one tentative personal connection, editable), relatedTitles (exact titles from the list only with a shared claim, or []). Link only when the entries truly share a tag, a word in both texts, a source, or a Connection. Quote the shared word inside double quotes in the shared field. If unsure, leave relatedTitles empty.`,
     `Topic: ${input.title}${input.note ? `\nNote: ${input.note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting entries: ${related.join(" | ")}` : ""}`,
+    input.model,
   );
   if (!result.ok) return result;
   const parsed = z
@@ -283,21 +292,23 @@ const JSON_RULES =
 async function askJson(
   system: string,
   user: string,
+  model?: string,
 ): Promise<AiResult<unknown>> {
+  const endpoint = aiBaseUrl();
   const picked = nextKey();
-  if (!picked || !ENDPOINT || !modelId()) {
+  if (!picked || !endpoint) {
     return { ok: false, message: AI_BUSY_MESSAGE };
   }
   let response: Response;
   try {
-    response = await fetch(`${ENDPOINT}/chat/completions`, {
+    response = await fetch(`${endpoint}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${picked.key}`,
       },
       body: JSON.stringify({
-        model: modelId(),
+        model: modelId(model),
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -348,10 +359,12 @@ function contextBlock(context?: string): string {
 export async function draftStage1(
   title: string,
   context?: string,
+  model?: string,
 ): Promise<AiResult<Stage1Draft>> {
   const result = await askJson(
     `You write heuristic introductions that invite curiosity. ${JSON_RULES} ${CONTEXT_RULE} Fields: hook (a short conceptual hook), centralQuestion (one central problem), questions (list of investigative questions), initialUnderstanding (a gentle first explanation), reasonsToInvestigate (list).`,
     `Topic: ${title}${contextBlock(context)}`,
+    model,
   );
   if (!result.ok) return result;
   const parsed = stage1DraftSchema.safeParse(result.data);
@@ -367,11 +380,13 @@ export async function draftStage1(
 export async function draftStage2(
   title: string,
   context?: string,
+  model?: string,
 ): Promise<AiResult<Stage2Draft>> {
   const ask = async () => {
     const result = await askJson(
       `You write deep explanations. ${JSON_RULES} ${CONTEXT_RULE} Fields: explanation (a full paragraph, at least 40 characters), principles (list), mechanisms, history, mathematics, applications (list), examples (list), relatedConcepts (list), furtherQuestions (list), sources (list of {label,url}; leave empty unless you are certain of the URL).`,
       `Topic: ${title}${contextBlock(context)}`,
+      model,
     );
     if (!result.ok) return result;
     const parsed = stage2DraftSchema.safeParse(result.data);
@@ -402,10 +417,12 @@ export async function draftStage2(
 
 export async function draftExpansion(
   text: string,
+  model?: string,
 ): Promise<AiResult<{ expansion: string }>> {
   const result = await askJson(
     `You help develop the user's own notes. ${JSON_RULES} Field: expansion (a short paragraph that develops the note without changing its meaning).`,
     `Note:\n${text.slice(0, 8000)}`,
+    model,
   );
   if (!result.ok) return result;
   const parsed = z.object({ expansion: z.string() }).safeParse(result.data);
@@ -431,6 +448,7 @@ export async function draftComparison(input: {
   recordText: string;
   answerText: string;
   source: "typed" | "stage2";
+  model?: string;
 }): Promise<AiResult<Comparison>> {
   const answer = input.answerText.trim();
   const record = input.recordText.trim();
@@ -450,6 +468,7 @@ export async function draftComparison(input: {
     const result = await askJson(
       `You compare the user's own answer with the record (the deep text). ${JSON_RULES} Fields: closeness (0 to 100, how close the answer came to the record), efficiency (0 to 100, how efficient the answer was: direct, complete, no wasted steps), right (points the user got right; each point is {point, quote} where quote is exact words from the user's answer), missed (points in the record the user missed; each point is {point, quote} where quote is exact words from the user's answer that show the gap, or the user's own related words), unsupported (things the user added that the record does not support; each point is {point, quote} with quotes from the user's answer). Every quote must be copied word for word from the user's answer. Never praise without a quote. If a list has no honest items, leave it empty, except right and missed which must not be empty.`,
       `Topic: ${input.title}\n\nUser answer:\n${answer.slice(0, 12000)}\n\nRecord:\n${record.slice(0, 12000)}`,
+      input.model,
     );
     if (!result.ok) return result;
     const parsed = comparisonDraftSchema.safeParse(result.data);
