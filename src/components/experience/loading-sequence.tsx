@@ -198,6 +198,9 @@ export function LoadingSequence() {
     const style: React.CSSProperties & Record<string, string> = {
       "--boot-form-x": point ? `${point.x - node.x}px` : "0px",
       "--boot-form-y": point ? `${point.y - node.y}px` : "0px",
+      // The seed stays the one lit bead, a touch smaller so the letter
+      // it lands on still reads.
+      "--boot-form-scale": node.wave === 0 ? "0.62" : "0.88",
       "--boot-form-delay": `${BOOT_TIMELINE.formStartMs + node.id * 6}ms`,
       "--boot-fall-x": `${node.fallDx}px`,
       "--boot-fall-delay": `${BOOT_TIMELINE.fallStartMs + node.id * 10}ms`,
@@ -252,12 +255,72 @@ export function LoadingSequence() {
       aria-label="Loading Symposium"
     >
       <span className="sr-only">Loading Symposium</span>
+      <div className="boot-veil" aria-hidden="true" />
       <div className="boot-stage" aria-hidden="true">
         <svg
           className="boot-svg"
           viewBox={`0 0 ${BOOT_STAGE.width} ${BOOT_STAGE.height}`}
           preserveAspectRatio="xMidYMid meet"
         >
+          <defs>
+            <radialGradient id="boot-halo-fill">
+              <stop
+                offset="0%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.42"
+              />
+              <stop
+                offset="38%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.1"
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0"
+              />
+            </radialGradient>
+            {/* Lit bead: bright core, soft rim, so no orb reads as a hole. */}
+            <radialGradient id="boot-orb-core">
+              <stop
+                offset="0%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.5"
+              />
+              <stop
+                offset="52%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.16"
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.05"
+              />
+            </radialGradient>
+          </defs>
+          {/* Two calm rings leave the seed like a quiet sonar ping. */}
+          <g className="boot-rings">
+            <circle
+              className="boot-ring"
+              cx={BOOT_STAGE.cx}
+              cy={BOOT_STAGE.cy}
+              r={BOOT_STAGE.seedRadius}
+            />
+            <circle
+              className="boot-ring boot-ring-late"
+              cx={BOOT_STAGE.cx}
+              cy={BOOT_STAGE.cy}
+              r={BOOT_STAGE.seedRadius}
+            />
+          </g>
+          <circle
+            className="boot-halo"
+            cx={BOOT_STAGE.cx}
+            cy={BOOT_STAGE.cy}
+            r={98}
+            fill="url(#boot-halo-fill)"
+          />
           <g className="boot-strings">
             {scene.strings.map((string) => {
               const a = nodeById.get(string.a);
@@ -287,7 +350,7 @@ export function LoadingSequence() {
               const b = scene.points[link.b];
               if (!a || !b) return null;
               const style: React.CSSProperties & Record<string, string> = {
-                "--boot-link-delay": `${t.wordLinksStartMs + i * 6}ms`,
+                "--boot-link-delay": `${t.wordLinksStartMs + i * 5}ms`,
               };
               return (
                 <line
@@ -316,6 +379,19 @@ export function LoadingSequence() {
               />
             ))}
           </g>
+          {/* Hairline rule under the word, the last calm detail. */}
+          <line
+            className="boot-rule"
+            x1={BOOT_STAGE.cx - 186}
+            y1={BOOT_STAGE.cy + 84}
+            x2={BOOT_STAGE.cx + 186}
+            y2={BOOT_STAGE.cy + 84}
+            style={
+              {
+                "--boot-rule-delay": `${t.wordLinksStartMs + 120}ms`,
+              } as React.CSSProperties
+            }
+          />
         </svg>
       </div>
     </div>
