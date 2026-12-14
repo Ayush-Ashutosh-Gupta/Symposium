@@ -36,8 +36,13 @@ export function readCookie(
   return "";
 }
 
-/** The choice from a request's Cookie header, or "" for the default. */
-export function modelFromCookieHeader(
+/** The choice from this browser's cookies, or "" for the default. */
+export function browserModelChoice(): string {
+  if (typeof document === "undefined") return "";
+  return parseModelKey(readCookie(document.cookie, MODEL_COOKIE));
+}
+
+/** The choice from a request's Cookie header, or "" for the default. */ export function modelFromCookieHeader(
   header: string | null | undefined,
 ): string {
   return parseModelKey(readCookie(header, MODEL_COOKIE));

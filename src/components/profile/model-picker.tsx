@@ -1,13 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ModelChoice } from "@/lib/ai/catalog-pure";
 import {
-  MODEL_COOKIE,
+  browserModelChoice,
   parseModelKey,
-  readCookie,
   saveModelChoice,
 } from "@/lib/ai/model-choice";
+
+// The cookie is outside React. subscribe does nothing because nothing in
+// the app notifies it; the value is read again on each render, and the
+// picker's own write gives the new value with a re-render.
+function subscribe(): () => void {
+  return () => undefined;
+}
+
+function serverSnapshot(): string {
+  return "";
+}
 
 /**
  * Free-model picker (Symposium-AI).
@@ -19,17 +29,20 @@ import {
  * server default.
  */
 export function ModelPicker({ choices }: { choices: ModelChoice[] }) {
-  const [key, setKey] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
 
-  // The saved choice is in a cookie, so it is read after the page is up.
-  // The server sees the same cookie and uses it for the next draft.
-  useEffect(() => {
-    setKey(parseModelKey(readCookie(document.cookie, MODEL_COOKIE)));
-  }, []);
+  // The saved choice is in a cookie, so it is read outside React. The
+  // server sees the same cookie and uses it for the next draft.
+  const savedKey = useSyncExternalStore(
+    subscribe,
+    browserModelChoice,
+    serverSnapshot,
+  );
+  const key = picked ?? savedKey;
 
   function choose(next: string) {
     saveModelChoice(next);
-    setKey(parseModelKey(next));
+    setPicked(parseModelKey(next));
   }
 
   if (choices.length === 0) {
