@@ -65,7 +65,7 @@ export function FocusHourglass({
       <div className="relative">
         <div
           aria-hidden="true"
-          className="absolute inset-x-2 top-1/3 bottom-1/4 rounded-[50%] bg-[radial-gradient(ellipse,oklch(1_0_0_/_10%),transparent_70%)] blur-2xl"
+          className="absolute inset-x-2 top-1/3 bottom-1/4 rounded-[50%] bg-[radial-gradient(ellipse,oklch(1_0_0_/_10%),transparent_70%)]"
         />
         <svg
           viewBox="0 0 160 222"

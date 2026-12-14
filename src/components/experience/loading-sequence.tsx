@@ -33,7 +33,13 @@ export function LoadingSequence() {
       return () => window.cancelAnimationFrame(frame);
     }
 
-    const leave = window.setTimeout(() => setPhase("leaving"), 1750);
+    // Small screens get a shorter hold: the intro must never feel like the
+    // app is frozen, least of all on the phones that need it most.
+    const small = window.matchMedia("(max-width: 640px)").matches;
+    const leaveMs = small ? 320 : 650;
+    const finishMs = small ? 560 : 1100;
+
+    const leave = window.setTimeout(() => setPhase("leaving"), leaveMs);
     const finish = window.setTimeout(() => {
       setPhase("done");
       try {
@@ -41,7 +47,7 @@ export function LoadingSequence() {
       } catch {
         // Storage can be blocked. The intro simply plays again next load.
       }
-    }, 2400);
+    }, finishMs);
 
     return () => {
       window.clearTimeout(leave);

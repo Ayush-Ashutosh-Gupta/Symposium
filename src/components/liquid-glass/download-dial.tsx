@@ -32,7 +32,7 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
       <div className="relative grid size-56 place-items-center">
         <div
           aria-hidden="true"
-          className="absolute inset-4 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_7%),transparent_68%)] blur-xl"
+          className="absolute inset-4 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_7%),transparent_68%)]"
         />
         <svg
           viewBox="0 0 200 200"

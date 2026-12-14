@@ -77,7 +77,7 @@ export function SplitConfirm({
             "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-white/20",
             phase === "idle"
               ? "opacity-100"
-              : "pointer-events-none scale-[0.94] opacity-0 blur-[5px]",
+              : "pointer-events-none scale-[0.94] opacity-0",
           )}
         >
           {idleLabel}
@@ -127,7 +127,7 @@ export function SplitConfirm({
             "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
             phase === "done"
               ? "opacity-100"
-              : "pointer-events-none scale-95 opacity-0 blur-[4px]",
+              : "pointer-events-none scale-95 opacity-0",
           )}
         >
           <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white text-neutral-900">

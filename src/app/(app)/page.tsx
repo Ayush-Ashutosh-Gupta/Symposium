@@ -144,7 +144,7 @@ export default function HomePage() {
       <section className="glass relative overflow-hidden rounded-3xl p-6 sm:p-8">
         <div
           aria-hidden="true"
-          className="absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_8%),transparent_65%)] blur-2xl"
+          className="absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_8%),transparent_65%)]"
         />
         <div className="relative flex flex-col gap-5">
           <div className="flex items-center gap-2">
