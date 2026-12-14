@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, LogOut, Trash2, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
@@ -30,6 +30,79 @@ const dateFormatter = new Intl.DateTimeFormat("en-GB", {
 // above the rail and the aria labels always show the full name.
 const tabLabels = ["Observations", "Self", "Connections", "Strings"];
 const tabAriaLabels = entityTypes.map((type) => entityTypeMeta[type].plural);
+
+/**
+ * One row of the list. Memoised so typing in the search box only touches the
+ * rows that actually change, not every entry on the page.
+ */
+const EntryRow = memo(function EntryRow({
+  entity,
+  onDelete,
+}: {
+  entity: EntityRecord;
+  onDelete: (entity: EntityRecord) => void;
+}) {
+  return (
+    <li className="glass-quiet group relative flex flex-col gap-2 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/16">
+      {/* Generated content carries a thin accent bar. */}
+      {(entity.entityType === "observation" ||
+        entity.entityType === "connection") &&
+      entity.hasStage2 ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-[var(--accent-signal)]"
+        />
+      ) : null}
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 rounded-full",
+            entityTypeMeta[entity.entityType].dotClassName,
+          )}
+        />
+        <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+          {entityTypeMeta[entity.entityType].label}
+        </span>
+        <span className="ml-auto font-mono text-[0.55rem] text-muted-foreground">
+          {dateFormatter.format(new Date(entity.createdAt))}
+        </span>
+      </div>
+
+      <h3 className="text-sm text-foreground">{entity.title}</h3>
+      {entity.note ? (
+        <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+          {entity.note}
+        </p>
+      ) : null}
+
+      <div className="mt-1 flex items-center gap-2">
+        <Link
+          href={`/workspace/${entity.id}`}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/10 bg-foreground/4 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0"
+        >
+          Open
+          <ArrowUpRight className="size-3" />
+        </Link>
+        {(entity.entityType === "observation" ||
+          entity.entityType === "connection") &&
+        entity.hasStage2 ? (
+          <span className="rounded-full border border-border/10 bg-foreground/4 px-2 py-1 font-mono text-[0.55rem] tracking-[0.12em] text-muted-foreground uppercase">
+            {entity.revealedAt ? "Stage 2 open" : "Stage 2 hidden"}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => onDelete(entity)}
+          className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/8 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:border-border-strong/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+        >
+          <Trash2 className="size-3" />
+          Delete
+        </button>
+      </div>
+    </li>
+  );
+});
 
 type Props = {
   email: string;
@@ -227,67 +300,11 @@ export function WorkspaceScreen({
           ) : (
             <ul className="flex flex-col gap-3">
               {visible.map((entity) => (
-                <li
+                <EntryRow
                   key={entity.id}
-                  className="glass-quiet group relative flex flex-col gap-2 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/16"
-                >
-                  {/* Generated content carries a thin accent bar. */}
-                  {(entity.entityType === "observation" ||
-                    entity.entityType === "connection") &&
-                  entity.hasStage2 ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-[var(--accent-signal)]"
-                    />
-                  ) : null}
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "size-2 rounded-full",
-                        entityTypeMeta[entity.entityType].dotClassName,
-                      )}
-                    />
-                    <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
-                      {entityTypeMeta[entity.entityType].label}
-                    </span>
-                    <span className="ml-auto font-mono text-[0.55rem] text-muted-foreground">
-                      {dateFormatter.format(new Date(entity.createdAt))}
-                    </span>
-                  </div>
-
-                  <h3 className="text-sm text-foreground">{entity.title}</h3>
-                  {entity.note ? (
-                    <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                      {entity.note}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-1 flex items-center gap-2">
-                    <Link
-                      href={`/workspace/${entity.id}`}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/10 bg-foreground/4 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0"
-                    >
-                      Open
-                      <ArrowUpRight className="size-3" />
-                    </Link>
-                    {(entity.entityType === "observation" ||
-                      entity.entityType === "connection") &&
-                    entity.hasStage2 ? (
-                      <span className="rounded-full border border-border/10 bg-foreground/4 px-2 py-1 font-mono text-[0.55rem] tracking-[0.12em] text-muted-foreground uppercase">
-                        {entity.revealedAt ? "Stage 2 open" : "Stage 2 hidden"}
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(entity)}
-                      className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/8 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:border-border-strong/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                    >
-                      <Trash2 className="size-3" />
-                      Delete
-                    </button>
-                  </div>
-                </li>
+                  entity={entity}
+                  onDelete={setPendingDelete}
+                />
               ))}
             </ul>
           )}

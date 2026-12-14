@@ -340,7 +340,10 @@
      compete with the page finishing its load. */
   .boot-overlay[data-phase="waiting"] .boot-orb,
   .boot-overlay[data-phase="waiting"] .boot-string,
-  .boot-overlay[data-phase="waiting"] .boot-wordmark-link {
+  .boot-overlay[data-phase="waiting"] .boot-wordmark-link,
+  .boot-overlay[data-phase="waiting"] .boot-ring,
+  .boot-overlay[data-phase="waiting"] .boot-halo,
+  .boot-overlay[data-phase="waiting"] .boot-rule {
     animation-play-state: paused;
   }
   .boot-overlay[data-phase="leaving"] {
@@ -372,7 +375,21 @@
     display: none;
   }
 
+  /* A single still light pool. Static paint, not a per-frame effect. */
+  .boot-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      closest-side at 50% 45%,
+      var(--glass-highlight),
+      transparent 72%
+    );
+    opacity: 0.55;
+  }
+
   .boot-stage {
+    position: relative;
     width: min(92vw, 860px);
   }
   .boot-svg {
@@ -380,6 +397,80 @@
     width: 100%;
     height: auto;
     overflow: visible;
+  }
+
+  /* Quiet sonar rings that leave the seed orb once. Transform only. */
+  .boot-ring {
+    fill: none;
+    stroke: var(--graph-node-stroke);
+    stroke-width: 1;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: boot-ring-out 960ms var(--ease-out-soft) 60ms both;
+  }
+  .boot-ring-late {
+    animation-delay: 240ms;
+    animation-duration: 1100ms;
+  }
+  @keyframes boot-ring-out {
+    0% {
+      opacity: 0;
+      transform: scale(1);
+    }
+    18% {
+      opacity: 0.42;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(4.4);
+    }
+  }
+
+  /* Soft glow behind the seed that the whole web grows out of. */
+  .boot-halo {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: boot-halo 1400ms ease-in-out both;
+  }
+  @keyframes boot-halo {
+    0% {
+      opacity: 0;
+      transform: scale(0.65);
+    }
+    40% {
+      opacity: 0.85;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0.22;
+      transform: scale(1.12);
+    }
+  }
+
+  .boot-rule {
+    stroke: var(--graph-edge);
+    stroke-width: 1;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleX(0.02);
+    animation: boot-rule-in 520ms var(--ease-out-soft)
+      var(--boot-rule-delay, 1810ms) both;
+  }
+  @keyframes boot-rule-in {
+    0% {
+      opacity: 0;
+      transform: scaleX(0.02);
+    }
+    25% {
+      opacity: 0.75;
+    }
+    100% {
+      opacity: 0.5;
+      transform: scaleX(1);
+    }
   }
 
   /* Web strings. One grow animation each; falling strings also fade. */
@@ -437,8 +528,8 @@
 
   /* Short strings that draw between word orbs near the end. */
   .boot-wordmark-link {
-    stroke: var(--graph-edge);
-    stroke-width: 2;
+    stroke: var(--graph-label);
+    stroke-width: 2.2;
     opacity: 0;
     clip-path: inset(-6px 100% -6px -6px);
     animation: boot-link-draw var(--boot-link-grow-ms, 140ms)
@@ -460,7 +551,7 @@
 
   /* Orbs. Transforms only; fill and stroke come from theme tokens. */
   .boot-orb {
-    fill: var(--graph-node-fill);
+    fill: url(#boot-orb-core);
     stroke: var(--graph-node-stroke);
     stroke-width: 1.7;
     transform-box: fill-box;
@@ -469,6 +560,32 @@
   }
   .boot-orb.wave-0 {
     fill: var(--graph-node-dot);
+  }
+  /* Depth: near orbs hold a crisp rim, far orbs sit back. */
+  .boot-orb.wave-1 {
+    stroke-opacity: 0.95;
+  }
+  .boot-orb.wave-2 {
+    stroke-opacity: 0.8;
+  }
+  .boot-orb.wave-3 {
+    stroke-opacity: 0.55;
+  }
+  /* Light themes need a firmer rim: a dark bead on white loses contrast. */
+  html.light .boot-orb.wave-1 {
+    stroke-opacity: 1;
+  }
+  html.light .boot-orb.wave-2 {
+    stroke-opacity: 0.92;
+  }
+  html.light .boot-orb.wave-3 {
+    stroke-opacity: 0.74;
+  }
+  html.light .boot-string {
+    stroke: var(--graph-edge);
+  }
+  html.light .boot-wordmark-link {
+    stroke-width: 2.5;
   }
   .boot-orb-holds {
     animation:
@@ -521,12 +638,29 @@
       transform: scale(1.08);
     }
   }
+  /* A small overshoot on arrival reads as weight, not as more frames. */
   @keyframes boot-orb-form {
-    from {
-      transform: translate(0, 0);
+    0% {
+      transform: translate(0, 0) scale(1);
     }
-    to {
-      transform: translate(var(--boot-form-x, 0px), var(--boot-form-y, 0px));
+    22% {
+      transform: translate(
+          calc(var(--boot-form-x, 0px) * 0.62),
+          calc(var(--boot-form-y, 0px) * 0.62)
+        )
+        scale(0.97);
+    }
+    82% {
+      transform: translate(
+          calc(var(--boot-form-x, 0px) * 1.035),
+          calc(var(--boot-form-y, 0px) * 1.035)
+        )
+        scale(1.025);
+    }
+    100% {
+      /* Slightly smaller on landing, so the letters read crisp. */
+      transform: translate(var(--boot-form-x, 0px), var(--boot-form-y, 0px))
+        scale(var(--boot-form-scale, 0.88));
     }
   }
 
@@ -570,10 +704,24 @@
   }
   .boot-overlay[data-reduced="true"] .boot-orb-holds {
     opacity: 1;
-    transform: translate(var(--boot-form-x, 0px), var(--boot-form-y, 0px));
+    transform: translate(var(--boot-form-x, 0px), var(--boot-form-y, 0px))
+      scale(var(--boot-form-scale, 0.88));
   }
   .boot-overlay[data-reduced="true"] .boot-orb-falls {
     opacity: 0;
+  }
+  .boot-overlay[data-reduced="true"] .boot-ring {
+    animation: none !important;
+    opacity: 0;
+  }
+  .boot-overlay[data-reduced="true"] .boot-halo {
+    animation: none !important;
+    opacity: 0.5;
+  }
+  .boot-overlay[data-reduced="true"] .boot-rule {
+    animation: none !important;
+    opacity: 0.5;
+    transform: scaleX(1);
   }
   .boot-overlay[data-reduced="true"] .boot-stage {
     animation: boot-reduced-in 420ms var(--ease-out-soft) both;

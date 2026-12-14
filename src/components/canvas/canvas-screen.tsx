@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, List, Maximize, Network, X } from "lucide-react";
 import type { EntityRecord } from "@/lib/entities/queries";
@@ -42,6 +42,69 @@ function linkKey(sourceId: string, targetId: string): string {
     : `${targetId}|${sourceId}`;
 }
 
+/**
+ * One card on the board. Memoised: while a card is dragged or the camera
+ * moves, the other cards keep the same element and are never re-rendered.
+ */
+const CanvasCardView = memo(function CanvasCardView({
+  card,
+  x,
+  y,
+  active,
+  register,
+}: {
+  card: CanvasCard;
+  x: number;
+  y: number;
+  active: boolean;
+  register: (id: string, el: HTMLElement | null) => void;
+}) {
+  return (
+    <article
+      ref={(el) => register(card.id, el)}
+      data-card-id={card.id}
+      className={cn(
+        "glass-quiet absolute flex flex-col gap-2 rounded-2xl p-4 [contain:layout_style_paint]",
+        active &&
+          "border-[var(--accent-signal)] shadow-[0_0_0_1px_var(--accent-signal)]",
+      )}
+      style={{
+        left: x,
+        top: y,
+        width: CARD_W,
+        minHeight: CARD_H,
+        touchAction: "none",
+      }}
+      aria-label={`${card.title}. ${card.typeLabel}. ${card.linkCount} links.`}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-mono text-[0.55rem] tracking-[0.18em] text-muted-foreground">
+          {card.typeLabel}
+        </span>
+        <span
+          className={cn(
+            "font-mono text-[0.55rem] tracking-[0.18em]",
+            active ? "text-[var(--accent-signal)]" : "text-muted-foreground",
+          )}
+        >
+          {card.origin}
+        </span>
+      </div>
+      <h3 className="line-clamp-2 text-[0.95rem] leading-snug font-medium text-foreground">
+        {card.title}
+      </h3>
+      <div className="mt-auto flex items-baseline justify-between gap-3">
+        <span className="rounded-full border border-[var(--glass-edge)] px-2 py-0.5 font-mono text-[0.55rem] tracking-[0.14em] text-muted-foreground">
+          {card.subject}
+        </span>
+        <span className="text-[0.65rem] text-muted-foreground">
+          {card.linkCount} {card.linkCount === 1 ? "link" : "links"}
+        </span>
+      </div>
+    </article>
+  );
+});
+
 export function CanvasScreen({
   entities,
   guestMode,
@@ -51,6 +114,10 @@ export function CanvasScreen({
   children,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  const cardElsRef = useRef(new Map<string, HTMLElement>());
+  const linkElsRef = useRef(new Map<string, SVGGElement>());
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const dragRef = useRef<{
     cardId: string | null;
@@ -58,6 +125,8 @@ export function CanvasScreen({
     startY: number;
     origin: CardPos;
     moved: boolean;
+    /** True once the dragged card's strings have been dimmed. */
+    dimmed: boolean;
     lastTapAt: number;
     lastTapId: string | null;
   }>({
@@ -66,6 +135,7 @@ export function CanvasScreen({
     startY: 0,
     origin: { x: 0, y: 0 },
     moved: false,
+    dimmed: false,
     lastTapAt: 0,
     lastTapId: null,
   });
@@ -159,6 +229,45 @@ export function CanvasScreen({
     transformRef.current = transform;
   }, [transform]);
 
+  /*
+   * Camera and card moves are written straight to the DOM during a gesture.
+   * A pan or pinch then costs one style write per frame instead of a React
+   * render of every card, link and chip, and the drag stays smooth on a
+   * phone. State catches up once, when the finger lifts.
+   */
+  const paintTransform = useCallback(
+    (t: { scale: number; tx: number; ty: number }) => {
+      transformRef.current = t;
+      const el = worldRef.current;
+      if (el) {
+        el.style.transform = `translate3d(${t.tx}px, ${t.ty}px, 0) scale(${t.scale})`;
+      }
+      if (badgeRef.current) {
+        badgeRef.current.textContent = `${Math.round(t.scale * 100)}%`;
+      }
+    },
+    [],
+  );
+
+  /** Dim only the strings that belong to the dragged card. */
+  const dimLinksOf = useCallback((cardId: string | null) => {
+    linkElsRef.current.forEach((el, key) => {
+      if (!cardId) {
+        el.style.opacity = "";
+        return;
+      }
+      const split = key.indexOf("|");
+      const a = key.slice(0, split);
+      const b = key.slice(split + 1);
+      el.style.opacity = a === cardId || b === cardId ? "0.28" : "";
+    });
+  }, []);
+
+  const registerCard = useCallback((id: string, el: HTMLElement | null) => {
+    if (el) cardElsRef.current.set(id, el);
+    else cardElsRef.current.delete(id);
+  }, []);
+
   // Escape clears the open card detail (and link detail), like the
   // close button does. Only while something is selected.
   useEffect(() => {
@@ -250,6 +359,7 @@ export function CanvasScreen({
         startY: event.clientY,
         origin,
         moved: false,
+        dimmed: false,
         lastTapAt: dragRef.current.lastTapAt,
         lastTapId: dragRef.current.lastTapId,
       };
@@ -272,8 +382,7 @@ export function CanvasScreen({
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       if (dist > 0 && pinchRef.current.dist > 0) {
-        const el = viewportRef.current!;
-        const rect = el.getBoundingClientRect();
+        const rect = viewportRef.current!.getBoundingClientRect();
         const mid = {
           x: (a.x + b.x) / 2 - rect.left,
           y: (a.y + b.y) / 2 - rect.top,
@@ -288,7 +397,7 @@ export function CanvasScreen({
         );
         const worldX = (mid.x - t.tx) / t.scale;
         const worldY = (mid.y - t.ty) / t.scale;
-        setTransform({
+        paintTransform({
           scale: nextScale,
           tx: mid.x - worldX * nextScale,
           ty: mid.y - worldY * nextScale,
@@ -306,6 +415,10 @@ export function CanvasScreen({
 
     const t = transformRef.current;
     if (drag.cardId) {
+      if (!drag.dimmed) {
+        drag.dimmed = true;
+        dimLinksOf(drag.cardId);
+      }
       const next = clampPos(
         {
           x: drag.origin.x + dx / t.scale,
@@ -313,14 +426,18 @@ export function CanvasScreen({
         },
         bounds,
       );
-      setLive((prev) => {
-        if (!drag.cardId) return prev;
-        const copy = new Map(prev);
-        copy.set(drag.cardId, next);
-        return copy;
-      });
+      liveRef.current.set(drag.cardId, next);
+      const el = cardElsRef.current.get(drag.cardId);
+      if (el) {
+        el.style.left = `${next.x}px`;
+        el.style.top = `${next.y}px`;
+      }
     } else {
-      setTransform((prev) => ({ ...prev, tx: prev.tx + dx, ty: prev.ty + dy }));
+      paintTransform({
+        scale: t.scale,
+        tx: t.tx + dx,
+        ty: t.ty + dy,
+      });
       // Re-anchor so repeated moves stay relative to the last point.
       drag.startX = event.clientX;
       drag.startY = event.clientY;
@@ -344,6 +461,13 @@ export function CanvasScreen({
         persistPositions(nextSaved);
         if (!guestMode) setLocalPositions(nextSaved);
       }
+      // One render, after the gesture: strings snap back to the new place.
+      setLive(new Map(liveRef.current));
+      dimLinksOf(null);
+    }
+    // The camera moved without React; hand the last value back to state.
+    if (drag.moved && !drag.cardId) {
+      setTransform({ ...transformRef.current });
     }
     if (!drag.moved) {
       const now = Date.now();
@@ -372,6 +496,7 @@ export function CanvasScreen({
       startY: 0,
       origin: { x: 0, y: 0 },
       moved: false,
+      dimmed: false,
       lastTapAt: drag.lastTapAt,
       lastTapId: drag.lastTapId,
     };
@@ -391,11 +516,12 @@ export function CanvasScreen({
     const nextScale = Math.min(2.5, Math.max(0.12, t.scale * factor));
     const worldX = (mx - t.tx) / t.scale;
     const worldY = (my - t.ty) / t.scale;
-    setTransform({
+    paintTransform({
       scale: nextScale,
       tx: mx - worldX * nextScale,
       ty: my - worldY * nextScale,
     });
+    setTransform({ ...transformRef.current });
   };
 
   const selectedCard = selectedId
@@ -555,7 +681,7 @@ export function CanvasScreen({
             <div
               ref={viewportRef}
               data-canvas-viewport="true"
-              className="relative h-[70svh] min-h-[420px] w-full touch-none overflow-hidden select-none"
+              className="relative h-[70svh] min-h-[420px] w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
               role="application"
               aria-label={`Canvas with ${model.cards.length} cards and ${model.links.length} links. Drag a card to move it, drag the background to pan, pinch or scroll to zoom.`}
               onPointerDown={onPointerDown}
@@ -578,12 +704,13 @@ export function CanvasScreen({
               }}
             >
               <div
+                ref={worldRef}
                 data-canvas-world="true"
                 className="absolute top-0 left-0 will-change-transform"
                 style={{
                   width: bounds.w,
                   height: bounds.h,
-                  transform: `translate(${transform.tx}px, ${transform.ty}px) scale(${transform.scale})`,
+                  transform: `translate3d(${transform.tx}px, ${transform.ty}px, 0) scale(${transform.scale})`,
                   transformOrigin: "0 0",
                 }}
               >
@@ -610,7 +737,13 @@ export function CanvasScreen({
                       ? "var(--accent-signal)"
                       : "var(--graph-edge)";
                     return (
-                      <g key={key}>
+                      <g
+                        key={key}
+                        ref={(el) => {
+                          if (el) linkElsRef.current.set(key, el);
+                          else linkElsRef.current.delete(key);
+                        }}
+                      >
                         <path
                           d={d}
                           fill="none"
@@ -673,59 +806,21 @@ export function CanvasScreen({
 
                 {model.cards.map((card) => {
                   const pos = live.get(card.id) ?? { x: 24, y: 24 };
-                  const active = card.id === selectedId;
                   return (
-                    <article
+                    <CanvasCardView
                       key={card.id}
-                      data-card-id={card.id}
-                      className={cn(
-                        "glass-quiet absolute flex flex-col gap-2 rounded-2xl p-4",
-                        active &&
-                          "border-[var(--accent-signal)] shadow-[0_0_0_1px_var(--accent-signal)]",
-                      )}
-                      style={{
-                        left: pos.x,
-                        top: pos.y,
-                        width: CARD_W,
-                        minHeight: CARD_H,
-                        touchAction: "none",
-                      }}
-                      aria-label={`${card.title}. ${card.typeLabel}. ${card.linkCount} links.`}
-                    >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-mono text-[0.55rem] tracking-[0.18em] text-muted-foreground">
-                          {card.typeLabel}
-                        </span>
-                        <span
-                          className={cn(
-                            "font-mono text-[0.55rem] tracking-[0.18em]",
-                            active
-                              ? "text-[var(--accent-signal)]"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {card.origin}
-                        </span>
-                      </div>
-                      <h3 className="line-clamp-2 text-[0.95rem] leading-snug font-medium text-foreground">
-                        {card.title}
-                      </h3>
-                      <div className="mt-auto flex items-baseline justify-between gap-3">
-                        <span className="glass-quiet rounded-full px-2 py-0.5 font-mono text-[0.55rem] tracking-[0.14em] text-muted-foreground">
-                          {card.subject}
-                        </span>
-                        <span className="text-[0.65rem] text-muted-foreground">
-                          {card.linkCount}{" "}
-                          {card.linkCount === 1 ? "link" : "links"}
-                        </span>
-                      </div>
-                    </article>
+                      card={card}
+                      x={pos.x}
+                      y={pos.y}
+                      active={card.id === selectedId}
+                      register={registerCard}
+                    />
                   );
                 })}
               </div>
 
-              <p className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-background/60 px-2.5 py-1 font-mono text-[0.55rem] tracking-[0.16em] text-muted-foreground uppercase">
-                {Math.round(transform.scale * 100)}%
+              <p className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-background/60 px-2.5 py-1 font-mono text-[0.55rem] tracking-[0.16em] text-muted-foreground uppercase tabular-nums">
+                <span ref={badgeRef}>{Math.round(transform.scale * 100)}%</span>
               </p>
             </div>
             <p className="px-4 pt-3 pb-4 text-[0.65rem] text-muted-foreground">
