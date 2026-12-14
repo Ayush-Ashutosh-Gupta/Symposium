@@ -64,9 +64,38 @@ export function LiquidTabs({
       ?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [active]);
 
-  const left = useSpringValue(box.left, { stiffness: 260, damping: 24 });
-  const width = useSpringValue(box.width, { stiffness: 240, damping: 26 });
-  const stretch = Math.min(Math.abs(left.velocity) * 0.006, 0.24);
+  const dropRef = useRef<HTMLSpanElement>(null);
+  const posRef = useRef({ left: 0, width: 0, velocity: 0 });
+
+  // One painter for both springs: each spring updates its own field, then
+  // paints. Two callbacks writing transform independently would clobber
+  // each other every frame.
+  const paint = () => {
+    const node = dropRef.current;
+    if (!node) return;
+    const { left, width, velocity } = posRef.current;
+    const stretch = Math.min(Math.abs(velocity) * 0.006, 0.24);
+    node.style.width = `${width || 0}px`;
+    node.style.transform = `translateX(${left}px) scaleX(${1 + stretch})`;
+  };
+
+  useSpringValue(
+    box.left,
+    (value, velocity) => {
+      posRef.current.left = value;
+      posRef.current.velocity = velocity;
+      paint();
+    },
+    { stiffness: 260, damping: 24 },
+  );
+  useSpringValue(
+    box.width,
+    (value) => {
+      posRef.current.width = value;
+      paint();
+    },
+    { stiffness: 240, damping: 26 },
+  );
 
   return (
     <div className={cn("flex flex-col items-center gap-5", className)}>
@@ -81,11 +110,12 @@ export function LiquidTabs({
         className="glass flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full p-1.5"
       >
         <span
+          ref={dropRef}
           aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 left-0 rounded-full border border-white/25 bg-white/14 shadow-[inset_0_1px_0_oklch(1_0_0_/_65%),inset_0_-6px_14px_-8px_oklch(1_0_0_/_45%),0_12px_32px_-12px_oklch(1_0_0_/_55%)] backdrop-blur-md"
+          className="absolute top-1.5 bottom-1.5 left-0 rounded-full border border-white/25 bg-white/14 shadow-[inset_0_1px_0_oklch(1_0_0_/_65%),inset_0_-6px_14px_-8px_oklch(1_0_0_/_45%),0_12px_32px_-12px_oklch(1_0_0_/_55%)]"
           style={{
-            width: width.value || 0,
-            transform: `translateX(${left.value}px) scaleX(${1 + stretch})`,
+            width: box.width || 0,
+            transform: `translateX(${box.left}px)`,
             transformOrigin: "center",
           }}
         />

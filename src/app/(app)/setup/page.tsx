@@ -163,7 +163,7 @@ export default function SetupPage() {
       <section className="glass glass-edge-line relative overflow-hidden rounded-3xl p-6">
         <div
           aria-hidden="true"
-          className="absolute -top-20 -right-10 size-56 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_9%),transparent_65%)] blur-2xl"
+          className="absolute -top-20 -right-10 size-56 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_9%),transparent_65%)]"
         />
         <div className="relative flex flex-col gap-4">
           <div className="flex items-center gap-2">

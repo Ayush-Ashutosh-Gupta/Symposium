@@ -249,7 +249,7 @@ export function PlaygroundScreen() {
       <section className="glass glass-edge-line glass-spec relative overflow-hidden rounded-3xl p-6 sm:p-8">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-28 right-0 size-72 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_10%),transparent_65%)] blur-2xl"
+          className="pointer-events-none absolute -top-28 right-0 size-72 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_10%),transparent_65%)]"
         />
         <div className="relative flex flex-col gap-4">
           <span className="inline-flex w-fit items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">

@@ -51,8 +51,7 @@ function NoticeCard({ item, leaving, onDismiss }: CardProps) {
         "glass glass-spec glass-edge-line group/notice relative flex items-center gap-3 rounded-2xl py-3.5 pr-12 pl-4",
         "transition-[transform,opacity,filter,border-color] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "hover:-translate-y-0.5 hover:border-white/16",
-        leaving &&
-          "pointer-events-none translate-y-3 scale-[0.94] opacity-0 blur-[6px]",
+        leaving && "pointer-events-none translate-y-3 scale-[0.94] opacity-0",
       )}
     >
       <span

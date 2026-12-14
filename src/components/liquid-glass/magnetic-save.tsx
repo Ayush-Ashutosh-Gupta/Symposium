@@ -39,8 +39,8 @@ export function MagneticSave({
   hint,
 }: Props) {
   const ref = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef(0);
   const [demoSaved, setDemoSaved] = useState(true);
-  const [pull, setPull] = useState({ x: 0, y: 0, scale: 1 });
   const [pulse, setPulse] = useState(0);
 
   const isSaved = saved ?? demoSaved;
@@ -54,15 +54,26 @@ export function MagneticSave({
       (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
     const dy =
       (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-    setPull({
-      x: Math.max(-1, Math.min(1, dx)) * PULL,
-      y: Math.max(-1, Math.min(1, dy)) * PULL * 0.6,
-      scale: 1.02,
-    });
+    const x = Math.max(-1, Math.min(1, dx)) * PULL;
+    const y = Math.max(-1, Math.min(1, dy)) * PULL * 0.6;
+    if (!frameRef.current) {
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = 0;
+        const current = ref.current;
+        if (current) {
+          current.style.transform = `translate(${x}px, ${y}px) scale(1.02)`;
+        }
+      });
+    }
   }
 
   function handleLeave() {
-    setPull({ x: 0, y: 0, scale: 1 });
+    if (frameRef.current) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+    }
+    const node = ref.current;
+    if (node) node.style.transform = "";
   }
 
   return (
@@ -81,9 +92,7 @@ export function MagneticSave({
           else setDemoSaved((value) => !value);
           setPulse((value) => value + 1);
         }}
-        style={{
-          transform: `translate(${pull.x}px, ${pull.y}px) scale(${pull.scale})`,
-        }}
+        style={undefined}
         className={cn(
           "glass-raised glass-spec group relative flex h-14 w-full items-center gap-3 overflow-hidden rounded-full px-5",
           "transition-[transform,background-color,border-color,box-shadow,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
