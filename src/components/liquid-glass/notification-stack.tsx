@@ -50,13 +50,13 @@ function NoticeCard({ item, leaving, onDismiss }: CardProps) {
       className={cn(
         "glass glass-spec glass-edge-line group/notice relative flex items-center gap-3 rounded-2xl py-3.5 pr-12 pl-4",
         "transition-[transform,opacity,filter,border-color] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]",
-        "hover:-translate-y-0.5 hover:border-white/16",
+        "hover:-translate-y-0.5 hover:border-border-strong/16",
         leaving && "pointer-events-none translate-y-3 scale-[0.94] opacity-0",
       )}
     >
       <span
         aria-hidden="true"
-        className="size-2.5 shrink-0 rounded-full bg-white shadow-[0_0_14px_2px_oklch(1_0_0_/_45%)]"
+        className="size-2.5 shrink-0 rounded-full bg-foreground shadow-[0_0_14px_2px_var(--glass-highlight)]"
       />
       <p className="flex-1 truncate text-sm text-foreground/90">{item.label}</p>
       <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -66,7 +66,7 @@ function NoticeCard({ item, leaving, onDismiss }: CardProps) {
         type="button"
         onClick={() => onDismiss(item.id)}
         aria-label={`Dismiss ${item.label}`}
-        className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full border border-white/10 bg-white/5 text-muted-foreground opacity-0 transition-all duration-300 group-hover/notice:opacity-100 hover:bg-white/12 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none"
+        className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full border border-border/10 bg-foreground/5 text-muted-foreground opacity-0 transition-all duration-300 group-hover/notice:opacity-100 hover:bg-foreground/12 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none"
       >
         <X className="size-3.5" />
       </button>
@@ -136,7 +136,7 @@ export function NotificationStack({
           </div>
         ))}
         {list.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-white/12 px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-2xl border border-dashed border-border/12 px-4 py-6 text-center text-sm text-muted-foreground">
             {emptyLabel}
           </p>
         ) : null}

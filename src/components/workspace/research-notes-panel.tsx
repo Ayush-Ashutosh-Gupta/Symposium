@@ -19,7 +19,7 @@ type Props = {
 
 // Same glass field look as the entry editor.
 const fieldClass =
-  "w-full min-w-0 resize-none rounded-xl border border-white/10 bg-white/4 px-3.5 py-3 text-sm leading-relaxed text-foreground wrap-break-word transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "w-full min-w-0 resize-none rounded-xl border border-border/10 bg-foreground/4 px-3.5 py-3 text-sm leading-relaxed text-foreground wrap-break-word transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 /**
  * The user's own research or notes, sitting between Stage 1 and Stage 2.

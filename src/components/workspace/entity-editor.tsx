@@ -21,11 +21,11 @@ import { connectionKinds } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 const labelClass =
   "font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase";
 const chipBase =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0";
 
 type Props = {
   entity: EntityRecord;
@@ -487,7 +487,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                 onChange={(e) => setKind(e.target.value)}
                 className={cn(
                   inputClass,
-                  "appearance-none [&>option]:bg-neutral-900",
+                  "appearance-none [&>option]:bg-foreground",
                 )}
               >
                 {connectionKinds.map((k) => (
@@ -579,7 +579,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
               <button
                 type="button"
                 onClick={() => void saveStage1Only()}
-                className="glass-quiet min-h-11 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
+                className="glass-quiet min-h-11 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0"
               >
                 Save Stage 1
               </button>
@@ -587,7 +587,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                 type="button"
                 disabled={draftBusy !== null}
                 onClick={() => void requestDraft("observation")}
-                className="glass-raised sheen inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
+                className="glass-raised sheen inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
               >
                 {draftBusy === "observation" ? (
                   <Loader2 className="size-3.5 animate-spin" />
@@ -649,8 +649,8 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                     className={cn(
                       chipBase,
                       memberIds.includes(c.id)
-                        ? "border-white/30 bg-white/14 text-foreground"
-                        : "border-white/10 bg-white/4 text-muted-foreground hover:border-white/20 hover:text-foreground",
+                        ? "border-border/30 bg-foreground/14 text-foreground"
+                        : "border-border/10 bg-foreground/4 text-muted-foreground hover:border-border-strong/20 hover:text-foreground",
                     )}
                   >
                     {c.title}
@@ -679,8 +679,8 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                       className={cn(
                         chipBase,
                         active
-                          ? "border-white/30 bg-white/14 text-foreground"
-                          : "border-white/10 bg-white/4 text-muted-foreground hover:border-white/20 hover:text-foreground",
+                          ? "border-border/30 bg-foreground/14 text-foreground"
+                          : "border-border/10 bg-foreground/4 text-muted-foreground hover:border-border-strong/20 hover:text-foreground",
                       )}
                     >
                       <span
@@ -730,7 +730,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
               type="button"
               disabled={draftBusy !== null}
               onClick={() => void requestDraft("expand")}
-              className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
+              className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
             >
               {draftBusy === "expand" ? (
                 <Loader2 className="size-3.5 animate-spin" />
@@ -748,7 +748,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                   type="button"
                   disabled={draftBusy !== null}
                   onClick={() => void requestDraft("observation")}
-                  className="glass-raised sheen inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
+                  className="glass-raised sheen inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
                 >
                   Try again
                 </button>
@@ -777,7 +777,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
           type="button"
           onClick={() => void logFocus()}
           disabled={focusDone}
-          className="glass-quiet inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-70 sm:min-h-0"
+          className="glass-quiet inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-70 sm:min-h-0"
         >
           {focusDone ? "25 min logged" : "Log a 25-minute focus session"}
         </button>

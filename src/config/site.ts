@@ -1,11 +1,11 @@
-export const builderCredit = "AAG Studios - AAG AI Maniac Builder";
+export const studioCredit = "AAG Studios - AAG AI Maniac Builder";
 
 export const siteConfig = {
   name: "Symposium",
   tagline: "Learning across dimensions",
   description:
     "A personal knowledge ecosystem to capture, investigate and develop knowledge across different dimensions.",
-  author: builderCredit,
+  author: studioCredit,
 } as const;
 
 export type EntityKey =
@@ -68,8 +68,7 @@ export const entities: EntityDescriptor[] = [
 export const navLinks = [
   { href: "/", label: "Home" },
   { href: "/workspace", label: "Workspace" },
-  { href: "/graph", label: "Graph" },
+  { href: "/playground", label: "Canvas" },
   { href: "/profile", label: "Profile" },
-  { href: "/playground", label: "Playground", hideOnMobile: true },
   { href: "/setup", label: "Setup" },
 ] as const;

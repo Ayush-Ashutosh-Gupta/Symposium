@@ -1,7 +1,7 @@
 /**
- * LiteRouter key rotation (in memory only).
+ * Symposium-AI key rotation (in memory only).
  *
- * Keys come from the server-only environment variable `LITEROUTER_KEYS`,
+ * Keys come from the server-only environment variable `AI_KEYS`,
  * comma-separated, at most 5 are used. When a key is told to slow down
  * (HTTP 429) or the service errors (HTTP 500), that key cools down for the
  * time the service asks for (Retry-After), or 60 seconds by default, and
@@ -111,7 +111,7 @@ export function resetKeyPool(): void {
 
 /** Keys currently configured on the server. Never sent to the browser. */
 export function readKeys(): string[] {
-  return parseKeys(process.env.LITEROUTER_KEYS);
+  return parseKeys(process.env.AI_KEYS);
 }
 
 /**

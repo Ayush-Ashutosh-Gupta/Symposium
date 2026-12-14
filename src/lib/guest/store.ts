@@ -34,6 +34,7 @@ import {
 } from "@/lib/entities/domain";
 import { cleanTags } from "@/lib/entities/content";
 import type { EntityRecord } from "@/lib/entities/queries";
+import { parseThemeId, type ThemeId } from "@/lib/theme/presets";
 import type { EntityType } from "@/lib/supabase/database.types";
 
 /**
@@ -45,11 +46,16 @@ import type { EntityType } from "@/lib/supabase/database.types";
  * DOM or localStorage; the provider owns persistence.
  */
 
+/** How an entry was made, shown on its canvas card. "ai" only when a reply was saved. */
+export type EntityOrigin = "self" | "ai" | "manual";
+
 export type GuestEntity = {
   id: string;
   entityType: EntityType;
   title: string;
   note: string;
+  /** SELF for your own thinking, AI for a saved reply, MANUAL for the rest. */
+  origin?: EntityOrigin;
   content: EntityContent;
   stage2: Stage2 | null;
   revealedAt: string | null;
@@ -83,11 +89,15 @@ export type GuestState = {
     workspaceName: string;
     /** Demo-only line (class / branch). Empty for real users. */
     subtitle?: string;
+    /** Saved theme preset id. Absent means the dark default. */
+    themeId?: ThemeId;
     aiConsentForPersonal: boolean;
   };
   entities: GuestEntity[];
   sessions: GuestStudySession[];
   playground: GuestPlayground;
+  /** Saved canvas card positions by entry id (piece 2). Absent means auto grid. */
+  canvasPositions?: Record<string, { x: number; y: number }>;
 };
 
 export type GuestResult<T> =
@@ -149,7 +159,12 @@ export function toEntityRecords(state: GuestState): EntityRecord[] {
 
 export function createGuestEntity(
   state: GuestState,
-  input: { entityType: EntityType; title: string; note?: string },
+  input: {
+    entityType: EntityType;
+    title: string;
+    note?: string;
+    origin?: EntityOrigin;
+  },
 ): GuestResult<GuestEntity> {
   const title = input.title.trim();
   if (!title) return { ok: false, message: "Give it a title first." };
@@ -158,6 +173,9 @@ export function createGuestEntity(
   const entity: GuestEntity = {
     id: crypto.randomUUID(),
     entityType: input.entityType,
+    origin:
+      input.origin ??
+      (input.entityType === "self_observation" ? "self" : "manual"),
     title: title.slice(0, 160),
     note: (input.note ?? "").trim().slice(0, 2000),
     content: emptyContent(input.entityType),
@@ -652,6 +670,7 @@ export function updateGuestProfile(
     displayName?: string;
     workspaceName?: string;
     aiConsentForPersonal?: boolean;
+    themeId?: ThemeId;
   },
 ): GuestResult<GuestState["profile"]> {
   const next = clone(state);
@@ -661,6 +680,7 @@ export function updateGuestProfile(
     next.profile.workspaceName = patch.workspaceName.trim().slice(0, 80);
   if (patch.aiConsentForPersonal !== undefined)
     next.profile.aiConsentForPersonal = patch.aiConsentForPersonal === true;
+  if (patch.themeId !== undefined) next.profile.themeId = patch.themeId;
   return { ok: true, state: next, data: next.profile };
 }
 
@@ -708,6 +728,41 @@ export function logPlaygroundFocus(
   next.playground.focusSessions += 1;
   next.playground.focusSeconds += Math.max(1, Math.round(seconds) || 0);
   return { ok: true, state: next, data: next.playground };
+}
+
+/** Save where canvas cards were dropped. Only finite numbers are kept. */
+export function saveCanvasPositions(
+  state: GuestState,
+  positions: Record<string, { x: number; y: number }>,
+): GuestResult<Record<string, { x: number; y: number }>> {
+  const next = clone(state);
+  const clean: Record<string, { x: number; y: number }> = {};
+  for (const [id, pos] of Object.entries(positions ?? {})) {
+    if (
+      typeof id === "string" &&
+      pos &&
+      Number.isFinite(pos.x) &&
+      Number.isFinite(pos.y)
+    ) {
+      clean[id] = { x: Math.round(pos.x), y: Math.round(pos.y) };
+    }
+  }
+  next.canvasPositions = clean;
+  return { ok: true, state: next, data: clean };
+}
+
+/** Set how an entry was made. Used when a saved reply turns an entry AI-made. */
+export function setGuestEntityOrigin(
+  state: GuestState,
+  id: string,
+  origin: EntityOrigin,
+): GuestResult<GuestEntity> {
+  const next = clone(state);
+  const entity = findEntity(next, id);
+  if (!entity) return { ok: false, message: "That entry does not exist." };
+  entity.origin = origin;
+  touch(entity);
+  return { ok: true, state: next, data: entity };
 }
 
 /* ---------------------------- import / export ---------------------------- */
@@ -769,6 +824,7 @@ export function guestExport(state: GuestState) {
     }),
     sessions: state.sessions,
     playground: state.playground,
+    canvasPositions: state.canvasPositions ?? {},
   };
 }
 
@@ -783,6 +839,7 @@ const storedEntitySchema = z.object({
     "self_string",
   ]),
   title: z.string().max(400),
+  origin: z.enum(["self", "ai", "manual"]).optional(),
   note: z.string().max(4000).default(""),
   content: z.unknown(),
   stage2: stage2Schema.nullable().default(null),
@@ -797,6 +854,7 @@ const storedStateSchema = z.object({
     displayName: z.string().max(160).default(""),
     workspaceName: z.string().max(160).default(""),
     subtitle: z.string().max(160).default(""),
+    themeId: z.string().max(40).default(""),
     aiConsentForPersonal: z.boolean().default(false),
   }),
   entities: z.array(storedEntitySchema).max(500).default([]),
@@ -812,6 +870,15 @@ const storedStateSchema = z.object({
     )
     .max(1000)
     .default([]),
+  canvasPositions: z
+    .record(
+      z.string(),
+      z.object({
+        x: z.number().int().min(-10000).max(100000),
+        y: z.number().int().min(-10000).max(100000),
+      }),
+    )
+    .default({}),
   playground: z
     .object({
       title: z.string().max(160).default(""),
@@ -881,12 +948,19 @@ export function parseGuestState(raw: unknown): GuestState {
   const parsed: GuestState = {
     version: 1,
     demo: data.demo === true,
-    profile: data.profile,
+    profile: {
+      ...data.profile,
+      themeId: parseThemeId(data.profile.themeId) ?? undefined,
+    },
     sessions: data.sessions,
     playground: data.playground,
+    canvasPositions: data.canvasPositions ?? {},
     entities: data.entities.map((entity) => ({
       id: entity.id,
       entityType: entity.entityType,
+      origin:
+        entity.origin ??
+        (entity.entityType === "self_observation" ? "self" : "manual"),
       title: entity.title,
       note: entity.note,
       content: parseContent(entity.entityType, entity.content as never),

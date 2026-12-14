@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 type Mode = "sign-in" | "sign-up";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const isSignUp = mode === "sign-up";
@@ -73,7 +73,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           aria-invalid={Boolean(state.fieldErrors?.email)}
           className={cn(
             inputClass,
-            state.fieldErrors?.email && "border-white/40",
+            state.fieldErrors?.email && "border-border/40",
           )}
         />
         {state.fieldErrors?.email ? (
@@ -98,7 +98,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           aria-invalid={Boolean(state.fieldErrors?.password)}
           className={cn(
             inputClass,
-            state.fieldErrors?.password && "border-white/40",
+            state.fieldErrors?.password && "border-border/40",
           )}
         />
         {state.fieldErrors?.password ? (
@@ -110,7 +110,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
       <div aria-live="polite" className="min-h-5">
         {state.status === "error" && state.message ? (
-          <p className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs leading-relaxed text-foreground/85">
+          <p className="rounded-xl border border-border/15 bg-foreground/5 px-3 py-2 text-xs leading-relaxed text-foreground/85">
             {state.message}
           </p>
         ) : null}
@@ -120,7 +120,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         type="submit"
         disabled={pending}
         aria-busy={pending}
-        className="glass-raised sheen group relative flex h-11 items-center justify-center gap-2 rounded-xl text-sm text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
+        className="glass-raised sheen group relative flex h-11 items-center justify-center gap-2 rounded-xl text-sm text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {pending ? (
           <>

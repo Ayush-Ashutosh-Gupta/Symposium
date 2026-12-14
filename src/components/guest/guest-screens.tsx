@@ -5,12 +5,14 @@ import { useGuest } from "@/components/guest/guest-provider";
 import { useGuestApiMemo } from "@/components/guest/guest-screens-hooks";
 import {
   guestStudyStats,
+  saveCanvasPositions,
   toEntityRecords,
   type GuestState,
 } from "@/lib/guest/store";
 import { WorkspaceScreen } from "@/components/workspace/workspace-screen";
 import { DetailScreen } from "@/components/workspace/detail-screen";
-import { GraphScreen } from "@/components/graph/graph-screen";
+import { CanvasScreen } from "@/components/canvas/canvas-screen";
+import { PlaygroundPanels } from "@/components/playground/playground-screen";
 import { ProfileScreen } from "@/components/profile/profile-screen";
 
 function GuestSkeleton({ label }: { label: string }) {
@@ -126,10 +128,25 @@ export function GuestDetail({ id }: { id: string }) {
   );
 }
 
-export function GuestGraph() {
-  const { ready, state } = useGuest();
-  if (!ready) return <GuestSkeleton label="Loading graph" />;
-  return <GraphScreen entities={toEntityRecords(state)} guestMode />;
+export function GuestCanvas() {
+  const { apply, ready, state } = useGuest();
+  if (!ready) return <GuestSkeleton label="Loading canvas" />;
+  const origins = new Map(
+    state.entities.map((e) => [e.id, e.origin ?? ("manual" as string)]),
+  );
+  return (
+    <CanvasScreen
+      entities={toEntityRecords(state)}
+      guestMode
+      origins={origins}
+      savedPositions={state.canvasPositions ?? {}}
+      onPositionsChange={(positions) =>
+        apply((s) => saveCanvasPositions(s, positions))
+      }
+    >
+      <PlaygroundPanels />
+    </CanvasScreen>
+  );
 }
 
 export function GuestProfile() {

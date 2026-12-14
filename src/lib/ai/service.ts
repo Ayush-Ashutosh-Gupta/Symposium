@@ -30,29 +30,23 @@ export {
 };
 
 /**
- * The app's AI. One provider, server-side only (ADR 0011).
+ * Symposium-AI. Server-side only (ADR 0011).
  *
- * Base URL `https://api.literouter.com/v1`, OpenAI-style
- * `POST /chat/completions`, `Authorization: Bearer <key>`. Keys come from
- * `LITEROUTER_KEYS` (see `keys.ts` for the rotation rules). The model is
- * `LITEROUTER_MODEL`, default a free model (`deepseek-v3.2:free`, from the
- * provider's quickstart docs; free model ids end in `:free`).
- *
- * The user never sees a provider name, a model name, a key, a wait time or
- * a retry count. When every key is cooling down, one plain message is
- * shown. If a reply does not match the schema, the draft fails and
- * nothing is saved.
+ * The endpoint, keys and model come from the server-only settings
+ * `AI_URL`, `AI_KEYS` and `AI_MODEL` (see `keys.ts` for the rotation
+ * rules). The user never sees an endpoint, a model name, a key, a wait
+ * time or a retry count. When every key is cooling down, one plain
+ * message is shown. If a reply does not match the schema, the draft
+ * fails and nothing is saved.
  */
 
-const ENDPOINT =
-  process.env.LITEROUTER_URL?.trim().replace(/\/$/, "") ||
-  "https://api.literouter.com/v1";
+const ENDPOINT = process.env.AI_URL?.trim().replace(/\/$/, "") || "";
 
 function modelId(): string {
-  return process.env.LITEROUTER_MODEL?.trim() || "deepseek-v3.2:free";
+  return process.env.AI_MODEL?.trim() || "";
 }
 
-/** One plain message for every busy case. No provider, no model, no wait. */
+/** One plain message for every busy case. No endpoint, no model, no wait. */
 export const AI_BUSY_MESSAGE =
   "The AI is busy right now. Try again in a moment.";
 
@@ -283,7 +277,7 @@ const JSON_RULES =
  * One JSON reply, through the key pool. Each try uses the next key; a
  * 429 or 500 cools that key down and the next key is tried, never the
  * same key twice in a row. When no key can be used, the one plain busy
- * message comes back — no provider name, no model, no wait time, no
+ * message comes back — no endpoint, no model, no wait time, no
  * retry count.
  */
 async function askJson(
@@ -291,7 +285,7 @@ async function askJson(
   user: string,
 ): Promise<AiResult<unknown>> {
   const picked = nextKey();
-  if (!picked) {
+  if (!picked || !ENDPOINT || !modelId()) {
     return { ok: false, message: AI_BUSY_MESSAGE };
   }
   let response: Response;

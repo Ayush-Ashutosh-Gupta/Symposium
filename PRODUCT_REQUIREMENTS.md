@@ -82,7 +82,7 @@ interpretation. It must be possible to create and edit Self-Strings without AI.
 - Security and privacy designed in from the start.
 - No vector database, graph database, 3D graph or microservices before a
   demonstrated requirement and an architecture decision record.
-- The AI provider is LiteRouter only, called from the server (ADR 0011).
+- The AI is Symposium-AI only, called from the server (ADR 0011).
 
 ## Milestones
 
@@ -110,9 +110,9 @@ interpretation. It must be possible to create and edit Self-Strings without AI.
    owner-only, recorded in `revealed_at`, hideable again. Saving never reveals.
 3. **Self-String targets (resolved in M02, ADR 0005).** Self-Strings may link to
    Self-Observations, Observations, other Self-Strings and Connections.
-4. **AI provider (resolved in M04, ADR 0011).** LiteRouter, server-side only,
-   OpenAI-compatible `POST /v1/chat/completions` with model `auto`. No research
-   endpoint is documented, so none is invented.
+4. **AI (resolved in M04, ADR 0011).** Symposium-AI, server-side only.
+   The endpoint, keys and model are server settings. No research
+   endpoint is used, so none is invented.
 5. **Workspaces (resolved in M01).** A user has exactly one personal workspace in
    the first version. A trigger creates it at signup and a partial unique index
    enforces the rule. Shared or multiple workspaces stay out until a milestone asks

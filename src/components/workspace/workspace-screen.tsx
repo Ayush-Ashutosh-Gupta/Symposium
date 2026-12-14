@@ -163,7 +163,7 @@ export function WorkspaceScreen({
             <span className="glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs text-foreground">
               <span
                 aria-hidden="true"
-                className="size-1.5 rounded-full bg-white shadow-[0_0_8px_1px_oklch(1_0_0_/_60%)]"
+                className="size-1.5 rounded-full bg-foreground shadow-[0_0_8px_1px_var(--glass-highlight)]"
               />
               Guest · this browser
             </span>
@@ -171,7 +171,7 @@ export function WorkspaceScreen({
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="glass group inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none active:translate-y-0 sm:min-h-0"
+                className="glass group inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none active:translate-y-0 sm:min-h-0"
               >
                 <LogOut className="size-3.5 transition-transform duration-300 group-hover:-translate-x-0.5" />
                 Sign out
@@ -207,12 +207,12 @@ export function WorkspaceScreen({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Title, note or tag…"
               aria-label="Search entries"
-              className="h-10 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
+              className="h-10 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
             />
           </label>
 
           {visible.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 px-4 py-10 text-center">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border/12 px-4 py-10 text-center">
               <p className="text-sm text-foreground/85">
                 {query.trim()
                   ? "Nothing matches that search."
@@ -229,7 +229,7 @@ export function WorkspaceScreen({
               {visible.map((entity) => (
                 <li
                   key={entity.id}
-                  className="glass-quiet group relative flex flex-col gap-2 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/16"
+                  className="glass-quiet group relative flex flex-col gap-2 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/16"
                 >
                   {/* Generated content carries a thin accent bar. */}
                   {(entity.entityType === "observation" ||
@@ -266,7 +266,7 @@ export function WorkspaceScreen({
                   <div className="mt-1 flex items-center gap-2">
                     <Link
                       href={`/workspace/${entity.id}`}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-white/4 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/10 bg-foreground/4 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0"
                     >
                       Open
                       <ArrowUpRight className="size-3" />
@@ -274,14 +274,14 @@ export function WorkspaceScreen({
                     {(entity.entityType === "observation" ||
                       entity.entityType === "connection") &&
                     entity.hasStage2 ? (
-                      <span className="rounded-full border border-white/10 bg-white/4 px-2 py-1 font-mono text-[0.55rem] tracking-[0.12em] text-muted-foreground uppercase">
+                      <span className="rounded-full border border-border/10 bg-foreground/4 px-2 py-1 font-mono text-[0.55rem] tracking-[0.12em] text-muted-foreground uppercase">
                         {entity.revealedAt ? "Stage 2 open" : "Stage 2 hidden"}
                       </span>
                     ) : null}
                     <button
                       type="button"
                       onClick={() => setPendingDelete(entity)}
-                      className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/8 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:border-white/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/8 px-3 py-1 text-[0.65rem] text-muted-foreground transition-all duration-300 hover:border-border-strong/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
                       <Trash2 className="size-3" />
                       Delete
@@ -341,7 +341,7 @@ export function WorkspaceScreen({
 
       {pendingDelete ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm delete"

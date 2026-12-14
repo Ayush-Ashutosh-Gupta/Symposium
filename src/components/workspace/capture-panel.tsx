@@ -30,7 +30,7 @@ import {
 import { uploadAttachmentAction } from "@/app/(app)/workspace/actions";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 type Props = {
   onSaved: (title: string) => void;
@@ -296,10 +296,10 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             onClick={() => setEntityType(type)}
             className={cn(
               "inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-[0.68rem] transition-all duration-300 sm:min-h-0",
-              "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
+              "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none",
               entityType === type
-                ? "border-white/30 bg-white/14 text-foreground"
-                : "border-white/10 bg-white/4 text-muted-foreground hover:border-white/20 hover:text-foreground/85",
+                ? "border-border/30 bg-foreground/14 text-foreground"
+                : "border-border/10 bg-foreground/4 text-muted-foreground hover:border-border-strong/20 hover:text-foreground/85",
             )}
           >
             {entityTypeMeta[type].label}
@@ -320,7 +320,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           maxLength={160}
           placeholder={entityTypeMeta[entityType].summary}
           aria-invalid={Boolean(errors.title)}
-          className={cn(inputClass, errors.title && "border-white/40")}
+          className={cn(inputClass, errors.title && "border-border/40")}
         />
         {errors.title ? (
           <span className="text-xs text-foreground/80">{errors.title}</span>
@@ -344,7 +344,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           className={cn(
             inputClass,
             "h-auto py-3",
-            errors.note && "border-white/40",
+            errors.note && "border-border/40",
           )}
         />
         <span className="text-[0.6rem] text-muted-foreground">
@@ -382,10 +382,10 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             }
           }}
           className={cn(
-            "flex flex-col items-center gap-1.5 rounded-2xl border border-dashed px-4 py-5 text-center transition-all duration-300 hover:border-white/30 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
+            "flex flex-col items-center gap-1.5 rounded-2xl border border-dashed px-4 py-5 text-center transition-all duration-300 hover:border-border-strong/30 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none",
             dragging
-              ? "border-white/50 bg-white/10"
-              : "border-white/18 bg-white/3",
+              ? "border-border/50 bg-foreground/10"
+              : "border-border/18 bg-foreground/3",
           )}
         >
           <UploadCloud className="size-5 text-muted-foreground" aria-hidden />
@@ -483,15 +483,15 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             aria-label="Generate the whole Observation with AI"
             onClick={() => setGenerateWithAi(!generateWithAi)}
             className={cn(
-              "relative h-7 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none",
+              "relative h-7 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
               generateWithAi
-                ? "border-white/35 bg-white/25"
-                : "border-white/12 bg-white/5 hover:border-white/22",
+                ? "border-border/35 bg-foreground/25"
+                : "border-border/12 bg-foreground/5 hover:border-border-strong/22",
             )}
           >
             <span
               className={cn(
-                "absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-white shadow transition-all duration-300",
+                "absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-foreground shadow transition-all duration-300",
                 generateWithAi ? "left-6" : "left-1",
               )}
             />

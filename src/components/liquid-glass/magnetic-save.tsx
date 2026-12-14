@@ -96,29 +96,29 @@ export function MagneticSave({
         className={cn(
           "glass-raised glass-spec group relative flex h-14 w-full items-center gap-3 overflow-hidden rounded-full px-5",
           "transition-[transform,background-color,border-color,box-shadow,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          "hover:border-white/22 hover:shadow-[inset_0_1px_0_oklch(1_0_0_/_45%),0_30px_60px_-30px_oklch(1_0_0_/_45%)]",
-          "focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none",
+          "hover:border-border-strong/22 hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_30px_60px_-30px_var(--glass-highlight)]",
+          "focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
           "disabled:cursor-not-allowed disabled:opacity-60",
         )}
       >
         <span
           key={pulse}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_50%,oklch(1_0_0_/_30%),transparent_60%)] opacity-0"
+          className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_50%,var(--glass-highlight),transparent_60%)] opacity-0"
           style={{ animation: "fade-in 520ms ease-out reverse" }}
         />
         <span
           className={cn(
             "relative grid size-8 shrink-0 place-items-center rounded-full transition-all duration-500",
             isSaved
-              ? "bg-white text-neutral-900 shadow-[0_0_24px_-4px_oklch(1_0_0_/_70%)]"
-              : "bg-white/8 text-foreground/80",
+              ? "bg-foreground text-background shadow-[0_0_24px_-4px_var(--glass-highlight)]"
+              : "bg-foreground/8 text-foreground/80",
           )}
         >
           <Bookmark
             className={cn(
               "size-4 transition-transform duration-500 group-hover:-translate-y-0.5",
-              isSaved && "fill-neutral-900",
+              isSaved && "fill-background",
             )}
           />
         </span>

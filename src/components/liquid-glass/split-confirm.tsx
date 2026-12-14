@@ -133,7 +133,7 @@ export function SplitConfirm({
           disabled={phase !== "idle"}
           className={cn(
             "glass-raised glass-spec glass-edge-line sheen absolute inset-0 grid place-items-center rounded-full px-4 text-sm text-foreground",
-            "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-white/20",
+            "transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-border-strong/20",
             phase === "idle"
               ? "opacity-100"
               : "pointer-events-none scale-[0.94] opacity-0",
@@ -159,7 +159,7 @@ export function SplitConfirm({
             disabled={busy}
             className={cn(
               "glass flex-1 rounded-full text-sm text-foreground/85",
-              "transition-[transform,background-color,border-color] duration-300 hover:-translate-y-0.5 hover:border-white/16 hover:bg-white/8 disabled:opacity-50",
+              "transition-[transform,background-color,border-color] duration-300 hover:-translate-y-0.5 hover:border-border-strong/16 hover:bg-foreground/8 disabled:opacity-50",
               phase === "split" ? "translate-x-0" : "-translate-x-3",
             )}
           >
@@ -170,9 +170,9 @@ export function SplitConfirm({
             onClick={confirm}
             disabled={busy}
             className={cn(
-              "sheen flex-1 rounded-full border border-white/22 bg-white text-sm font-medium text-neutral-900",
-              "shadow-[inset_0_1px_0_oklch(1_0_0_/_80%),0_18px_40px_-16px_oklch(1_0_0_/_65%)]",
-              "transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-white/90 disabled:opacity-70",
+              "sheen flex-1 rounded-full border border-border/22 bg-foreground text-sm font-medium text-background",
+              "shadow-[inset_0_1px_0_var(--glass-highlight),0_18px_40px_-16px_var(--glass-highlight)]",
+              "transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-foreground/90 disabled:opacity-70",
               phase === "split" ? "translate-x-0" : "translate-x-3",
             )}
           >
@@ -189,7 +189,7 @@ export function SplitConfirm({
               : "pointer-events-none scale-95 opacity-0",
           )}
         >
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white text-neutral-900">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-background">
             <Check className="size-3" strokeWidth={3} />
           </span>
           <span className="truncate">{resultLabel}</span>

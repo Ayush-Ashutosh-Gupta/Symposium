@@ -24,12 +24,9 @@ function NavLinksInner() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "relative inline-flex min-h-11 items-center rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap uppercase transition-all duration-300 sm:min-h-0 sm:px-3 sm:text-xs",
-              "hideOnMobile" in link &&
-                link.hideOnMobile &&
-                "hidden sm:inline-flex",
               active
-                ? "bg-white/10 text-foreground shadow-[inset_0_1px_0_oklch(1_0_0_/_22%)]"
-                : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
+                ? "bg-foreground/10 text-foreground shadow-[inset_0_1px_0_var(--glass-highlight)]"
+                : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
             )}
           >
             {link.label}
@@ -46,12 +43,9 @@ function NavFallback() {
       {navLinks.map((link) => (
         <span
           key={link.href}
-          className={cn(
-            "inline-flex min-h-11 items-center rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase sm:min-h-0 sm:px-3 sm:text-xs",
-            "hideOnMobile" in link &&
-              link.hideOnMobile &&
-              "hidden sm:inline-flex",
-          )}
+          className={
+            "inline-flex min-h-11 items-center rounded-full px-2.5 py-1.5 text-[0.65rem] tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase sm:min-h-0 sm:px-3 sm:text-xs"
+          }
         >
           {link.label}
         </span>

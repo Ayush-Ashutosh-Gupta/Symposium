@@ -29,6 +29,7 @@ import {
 } from "@/lib/guest/store";
 import type { CreateEntityState } from "@/app/(app)/workspace/actions";
 import type { EntityType } from "@/lib/supabase/database.types";
+import type { ThemeId } from "@/lib/theme/presets";
 
 /**
  * Guest API (ADR 0007).
@@ -110,6 +111,7 @@ export type GuestApi = {
     displayName?: string;
     workspaceName?: string;
     aiConsentForPersonal?: boolean;
+    themeId?: ThemeId;
   }) => Promise<GuestActionState>;
   importRows: (
     rows: { entityType: string; title: string; note?: string }[],

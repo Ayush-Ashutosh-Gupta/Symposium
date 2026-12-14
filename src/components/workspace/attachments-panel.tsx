@@ -457,10 +457,10 @@ export function AttachmentsPanel({
         }}
         className={cn(
           "flex flex-col items-center gap-2 rounded-2xl border border-dashed px-4 py-6 text-center transition-all duration-300",
-          "hover:border-white/30 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
+          "hover:border-border-strong/30 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none",
           dragging
-            ? "border-white/50 bg-white/10"
-            : "border-white/18 bg-white/3",
+            ? "border-border/50 bg-foreground/10"
+            : "border-border/18 bg-foreground/3",
         )}
       >
         <UploadCloud className="size-6 text-muted-foreground" aria-hidden />
@@ -492,7 +492,7 @@ export function AttachmentsPanel({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="glass-raised sheen inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+          className="glass-raised sheen inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
         >
           <UploadCloud className="size-3.5" aria-hidden /> Pick files
         </button>
@@ -500,7 +500,7 @@ export function AttachmentsPanel({
           <button
             type="button"
             onClick={() => void startRecording()}
-            className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+            className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
           >
             <Mic className="size-3.5" aria-hidden /> Record voice note
           </button>
@@ -508,7 +508,7 @@ export function AttachmentsPanel({
           <button
             type="button"
             onClick={stopRecording}
-            className="glass-raised inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+            className="glass-raised inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
           >
             <Square className="size-3.5" aria-hidden /> Stop ·{" "}
             {formatDuration(recordSeconds)}
@@ -535,7 +535,7 @@ export function AttachmentsPanel({
               <button
                 type="button"
                 onClick={() => void retryFailed(item)}
-                className="glass-raised inline-flex min-h-11 shrink-0 items-center rounded-full px-3 py-1.5 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+                className="glass-raised inline-flex min-h-11 shrink-0 items-center rounded-full px-3 py-1.5 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
               >
                 Try again
               </button>
@@ -552,14 +552,14 @@ export function AttachmentsPanel({
                 {value}%
               </span>
               <div
-                className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"
                 role="progressbar"
                 aria-valuenow={value}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
                 <div
-                  className="h-full rounded-full bg-white/70 transition-all duration-300"
+                  className="h-full rounded-full bg-foreground/70 transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
                 />
               </div>
@@ -590,7 +590,7 @@ export function AttachmentsPanel({
                     type="button"
                     onClick={() => setOpenImage(attachment)}
                     aria-label={`Open ${attachment.name} full size`}
-                    className="focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+                    className="focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -662,7 +662,7 @@ export function AttachmentsPanel({
                   disabled={busy}
                   onClick={() => void removeAttachment(attachment)}
                   aria-label={`Remove ${attachment.name}`}
-                  className="glass-quiet shrink-0 rounded-full p-2 text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-50"
+                  className="glass-quiet shrink-0 rounded-full p-2 text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50"
                 >
                   <Trash2 className="size-3.5" aria-hidden />
                 </button>
@@ -677,7 +677,7 @@ export function AttachmentsPanel({
           role="dialog"
           aria-modal="true"
           aria-label={`${openImage.name} full size`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4"
           onClick={() => setOpenImage(null)}
           onWheel={(event) => {
             event.preventDefault();
@@ -697,7 +697,7 @@ export function AttachmentsPanel({
             type="button"
             onClick={() => setOpenImage(null)}
             aria-label="Close full size image"
-            className="glass-raised absolute top-4 right-4 rounded-full p-2.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+            className="glass-raised absolute top-4 right-4 rounded-full p-2.5 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
           >
             <X className="size-4" aria-hidden />
           </button>

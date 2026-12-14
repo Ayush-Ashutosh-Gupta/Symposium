@@ -76,6 +76,7 @@ export function buildDemoGuestState(): GuestState {
     const entity: GuestEntity = {
       id: crypto.randomUUID(),
       entityType,
+      origin: entityType === "self_observation" ? "self" : "manual",
       title,
       note,
       content: content as never,
