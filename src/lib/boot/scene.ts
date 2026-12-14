@@ -37,11 +37,11 @@ export const BOOT_TIMELINE = {
   wordLinksStartMs: 1640,
   wordLinkGrowMs: 140,
   /* The word holds for a beat before the overlay leaves. */
-  holdMs: 360,
-  leaveAtMs: 2050,
+  holdMs: 200,
+  leaveAtMs: 1890,
   leaveFadeMs: 230,
-  doneAtMs: 2270,
-  hardCapMs: 2540,
+  doneAtMs: 2110,
+  hardCapMs: 2380,
   reducedLeaveMs: 420,
   reducedDoneMs: 640,
   /** Longest the story waits for the page to become interactive. */

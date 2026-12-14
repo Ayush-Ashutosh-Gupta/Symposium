@@ -43,6 +43,6 @@ next-env.d.ts
 
 # local archive
 /symposium-aag.zip
-/freebuff-sites-build/
+/sites-build/
 /.open-next/
 /.wrangler/

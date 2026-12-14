@@ -59,6 +59,7 @@ export function SplitConfirm({
       '[role="dialog"], [role="alertdialog"]',
     ) as HTMLElement | null;
     const scope: HTMLElement = panel ?? root ?? document.body;
+    const isDialog = panel !== null;
     const focusables = () =>
       Array.from(
         scope.querySelectorAll<HTMLElement>(
@@ -67,14 +68,17 @@ export function SplitConfirm({
       ).filter(
         (el) => el.offsetParent !== null || el.getClientRects().length > 0,
       );
-    const first = focusables()[0];
-    first?.focus();
+    if (isDialog) {
+      const first = focusables()[0];
+      first?.focus();
+    }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onCancelRef.current?.();
         return;
       }
       if (event.key !== "Tab") return;
+      if (!isDialog) return;
       const list = focusables();
       if (!list.length) return;
       const active = document.activeElement as HTMLElement | null;

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AmbientBackground } from "@/components/experience/ambient-background";
-import { LoadingSequence } from "@/components/experience/loading-sequence";
+import { LoadingSequenceLazy } from "@/components/experience/loading-sequence-lazy";
 import { GuestProvider } from "@/components/guest/guest-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ThemeGuestBridge } from "@/components/theme/theme-guest-bridge";
@@ -52,7 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="relative flex min-h-full flex-col">
         <AmbientBackground />
-        <LoadingSequence />
+        <LoadingSequenceLazy />
         <ThemeProvider>
           <GuestProvider>
             <ThemeGuestBridge />

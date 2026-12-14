@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ModelChoice } from "@/lib/ai/catalog-pure";
 import {
   browserModelChoice,
@@ -22,14 +22,33 @@ function serverSnapshot(): string {
 /**
  * Free-model picker (Symposium-AI).
  *
- * The list is made on the server and cached there; this component only
- * draws it. Each choice carries a short key, never a model id, so no
- * provider name and no endpoint can appear on screen. The choice is
- * saved in this browser and used for the next draft. No choice means the
- * server default.
+ * The list is fetched in this browser from a server route (see
+ * `/api/ai-models`, cached an hour on the server), so the picker works
+ * no matter how the page was built. Each choice carries a short key,
+ * never a model id, so no provider name and no endpoint can appear on
+ * screen. The choice is saved in this browser and used for the next
+ * draft. No choice means the server default.
  */
-export function ModelPicker({ choices }: { choices: ModelChoice[] }) {
+export function ModelPicker({ choices: initial }: { choices?: ModelChoice[] }) {
+  const [fetched, setFetched] = useState<ModelChoice[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initial && initial.length > 0) return;
+    let off = false;
+    fetch("/api/ai-models", { headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (off || !data || !Array.isArray(data.choices)) return;
+        setFetched(data.choices as ModelChoice[]);
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [initial]);
+
+  const choices = initial && initial.length > 0 ? initial : (fetched ?? []);
 
   // The saved choice is in a cookie, so it is read outside React. The
   // server sees the same cookie and uses it for the next draft.
@@ -48,8 +67,7 @@ export function ModelPicker({ choices }: { choices: ModelChoice[] }) {
   if (choices.length === 0) {
     return (
       <p className="text-xs leading-relaxed text-muted-foreground">
-        The free model list is not ready right now. Drafts still work on the
-        standard model.
+        The free model list is loading. Drafts still work on the standard model.
       </p>
     );
   }
