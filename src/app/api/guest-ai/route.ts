@@ -6,7 +6,7 @@ import {
   draftComparison,
   draftExpansion,
   draftObservation,
-} from "@/lib/ai/litrouter";
+} from "@/lib/ai/service";
 
 /**
  * Guest AI drafts (ADR 0007).

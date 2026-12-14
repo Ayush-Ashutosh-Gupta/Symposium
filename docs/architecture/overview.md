@@ -89,7 +89,7 @@ Browser → proxy.ts (session refresh) → Server Component / Server Action / Ro
   it with the Supabase CLI after a schema change.
 - **Stage 2:** stored in its own column; lists return only `hasStage2`. The only
   way to see it is the reveal action (ADR 0004).
-- **AI:** `src/lib/ai/litrouter.ts` is the only caller, server-side only (ADR 0011). Drafts land in
+- **AI:** `src/lib/ai/service.ts` is the only caller, server-side only (ADR 0011). Drafts land in
   the editor, never straight into the database.
 
 ## Routes (M01)

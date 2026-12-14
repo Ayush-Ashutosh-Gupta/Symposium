@@ -21,7 +21,7 @@ export default function SignInPage() {
       </div>
 
       {configured ? null : (
-        <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-dashed border-white/15 p-4">
+        <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-dashed border-border/15 p-4">
           <p className="text-sm text-foreground/90">No Supabase project yet</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Add your project URL and publishable key to .env.local, restart the

@@ -17,7 +17,7 @@ import type { Stage2 } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 const labelClass =
   "font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase";
 
@@ -261,8 +261,8 @@ export function Stage2Panel({
           className={cn(
             "ml-auto rounded-full border px-2.5 py-1 font-mono text-[0.55rem] tracking-[0.16em] uppercase",
             isRevealed
-              ? "border-white/25 bg-white/12 text-foreground"
-              : "border-white/10 bg-white/4 text-muted-foreground",
+              ? "border-border/25 bg-foreground/12 text-foreground"
+              : "border-border/10 bg-foreground/4 text-muted-foreground",
           )}
         >
           {isRevealed ? "Revealed" : hasStage2 ? "Hidden" : "Empty"}
@@ -279,7 +279,7 @@ export function Stage2Panel({
           {genError ? (
             <div
               role="alert"
-              className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3"
+              className="flex flex-col gap-2 rounded-2xl border border-border/15 bg-foreground/5 px-4 py-3"
             >
               <p className="text-xs leading-relaxed text-foreground/85">
                 {genError}
@@ -288,7 +288,7 @@ export function Stage2Panel({
                 type="button"
                 disabled={genBusy}
                 onClick={() => void generateStage2()}
-                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
+                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
               >
                 <RotateCcw className="size-3.5" />
                 {genBusy ? "Trying again…" : "Try again"}
@@ -300,7 +300,7 @@ export function Stage2Panel({
               type="button"
               disabled={genBusy}
               onClick={() => void generateStage2()}
-              className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60"
+              className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60"
             >
               {genBusy ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -315,7 +315,7 @@ export function Stage2Panel({
               type="button"
               disabled={busy || !hasStage2}
               onClick={() => setConfirming(true)}
-              className="glass-raised sheen inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="glass-raised sheen inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -327,7 +327,7 @@ export function Stage2Panel({
             <button
               type="button"
               onClick={() => openEditor(shownStage2)}
-              className="glass-quiet inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+              className="glass-quiet inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
             >
               {hasStage2 ? "Edit Stage 2" : "Write Stage 2"}
             </button>
@@ -403,14 +403,14 @@ export function Stage2Panel({
             <button
               type="button"
               onClick={() => void doHide()}
-              className="glass-quiet inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+              className="glass-quiet inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
             >
               <EyeOff className="size-4" /> Hide Stage 2
             </button>
             <button
               type="button"
               onClick={() => openEditor(shownStage2)}
-              className="glass-quiet rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+              className="glass-quiet rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
             >
               Edit Stage 2
             </button>

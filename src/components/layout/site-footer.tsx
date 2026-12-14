@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { builderCredit, navLinks, siteConfig } from "@/config/site";
+import { studioCredit, navLinks, siteConfig } from "@/config/site";
 
 export function SiteFooter() {
   return (
@@ -22,7 +22,7 @@ export function SiteFooter() {
             </Link>
           ))}
           <span className="font-mono text-[0.6rem] tracking-[0.2em] uppercase">
-            {builderCredit}
+            {studioCredit}
           </span>
         </nav>
       </div>

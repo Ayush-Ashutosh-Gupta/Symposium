@@ -33,11 +33,11 @@ import { ChecklistRing } from "@/components/workspace/checklist-ring";
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 const labelClass =
   "font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase";
 const iconBtn =
-  "grid size-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none active:translate-y-0 disabled:opacity-50";
+  "grid size-8 shrink-0 place-items-center rounded-full border border-border/10 bg-foreground/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none active:translate-y-0 disabled:opacity-50";
 
 const promptIdeas = [
   "Why does the sky look blue?",
@@ -55,6 +55,82 @@ function formatDuration(totalSeconds: number) {
 }
 
 export function PlaygroundScreen() {
+  const { state } = useGuest();
+  const pg = state.playground;
+  const stats = useMemo(
+    () => ({
+      notes: pg.notes.length,
+      equations: pg.equations.length,
+      open: pg.checklist.filter((c) => !c.done).length,
+      done: pg.checklist.filter((c) => c.done).length,
+    }),
+    [pg],
+  );
+
+  return (
+    <>
+      <PlaygroundHero stats={stats} pg={pg} demo={state.demo === true} />
+      <PlaygroundPanels />
+    </>
+  );
+}
+
+function PlaygroundHero({
+  stats,
+  pg,
+  demo,
+}: {
+  stats: { notes: number; equations: number; open: number; done: number };
+  pg: { focusSessions: number; focusSeconds: number };
+  demo: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      {/* ---------- hero ---------- */}
+      <section className="glass glass-edge-line glass-spec relative overflow-hidden rounded-3xl p-6 sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 right-0 size-72 rounded-full bg-[radial-gradient(circle,var(--glass-highlight),transparent_65%)]"
+        />
+        <div className="relative flex flex-col gap-4">
+          <span className="inline-flex w-fit items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">
+            <Sparkles className="size-3.5" /> Playground · Guest lab
+          </span>
+          <h1 className="max-w-2xl text-3xl leading-tight font-medium tracking-tight text-balance sm:text-4xl">
+            Try everything. Nothing leaves this browser.
+          </h1>
+          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+            A full practice room for Symposium. Write notes, keep equations,
+            work a checklist, run a focus hourglass and draft with AI. Every
+            save lands in this browser cache only, so you can break things
+            freely and start again.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
+              {stats.notes} notes
+            </span>
+            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
+              {stats.equations} equations
+            </span>
+            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
+              {stats.open} open · {stats.done} done
+            </span>
+            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
+              {pg.focusSessions} focus · {formatDuration(pg.focusSeconds)}
+            </span>
+            {demo ? (
+              <span className="rounded-full border border-[var(--accent-signal)]/40 bg-[var(--accent-signal-soft)] px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] text-[var(--accent-signal)] uppercase">
+                Demo data
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function PlaygroundPanels() {
   const { apply, state } = useGuest();
   const guestApi = useMemo(() => createGuestApi(apply, state), [apply, state]);
   const [tab, setTab] = useState(0);
@@ -73,14 +149,11 @@ export function PlaygroundScreen() {
   const [draftBusy, setDraftBusy] = useState(false);
   const [focusDone, setFocusDone] = useState(false);
   const [clearing, setClearing] = useState(false);
-
-  // local notebook inputs
   const [noteText, setNoteText] = useState("");
   const [eqLabel, setEqLabel] = useState("");
   const [eqBody, setEqBody] = useState("");
   const [taskText, setTaskText] = useState("");
   const [aiText, setAiText] = useState("");
-
   const pg = state.playground;
   const stats = useMemo(
     () => ({
@@ -91,13 +164,11 @@ export function PlaygroundScreen() {
     }),
     [pg],
   );
-
   function notify(label: string) {
     setNotices((c) =>
       [{ id: `pg-${Date.now()}`, label, meta: "now" }, ...c].slice(0, 4),
     );
   }
-
   function runOp(
     op: Parameters<typeof applyPlaygroundNotebookOp>[1],
     message: string,
@@ -106,7 +177,6 @@ export function PlaygroundScreen() {
     if (result.ok) notify(message);
     else notify("That change was not saved.");
   }
-
   async function logFocus() {
     const result = apply((s) => logPlaygroundFocus(s, 1500));
     if (result.ok) {
@@ -115,7 +185,6 @@ export function PlaygroundScreen() {
       window.setTimeout(() => setFocusDone(false), 2400);
     } else notify("The session was not logged.");
   }
-
   async function saveDraftToWorkspace() {
     if (!obsDraft) {
       notify("Make a whole Observation first, then save it here.");
@@ -151,7 +220,6 @@ export function PlaygroundScreen() {
       setObsBusy(false);
     }
   }
-
   async function makeWholeObservation() {
     const title = obsTitle.trim() || pg.title.trim();
     if (!title) {
@@ -193,7 +261,6 @@ export function PlaygroundScreen() {
       setObsBusy(false);
     }
   }
-
   async function requestAiExpand() {
     const text = aiText.trim() || pg.notes.map((n) => n.text).join("\n\n");
     if (!text.trim()) {
@@ -246,47 +313,6 @@ export function PlaygroundScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* ---------- hero ---------- */}
-      <section className="glass glass-edge-line glass-spec relative overflow-hidden rounded-3xl p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-28 right-0 size-72 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_10%),transparent_65%)]"
-        />
-        <div className="relative flex flex-col gap-4">
-          <span className="inline-flex w-fit items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">
-            <Sparkles className="size-3.5" /> Playground · Guest lab
-          </span>
-          <h1 className="max-w-2xl text-3xl leading-tight font-medium tracking-tight text-balance sm:text-4xl">
-            Try everything. Nothing leaves this browser.
-          </h1>
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            A full practice room for Symposium. Write notes, keep equations,
-            work a checklist, run a focus hourglass and draft with AI. Every
-            save lands in this browser cache only, so you can break things
-            freely and start again.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
-              {stats.notes} notes
-            </span>
-            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
-              {stats.equations} equations
-            </span>
-            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
-              {stats.open} open · {stats.done} done
-            </span>
-            <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
-              {pg.focusSessions} focus · {formatDuration(pg.focusSeconds)}
-            </span>
-            {state.demo ? (
-              <span className="rounded-full border border-[var(--accent-signal)]/40 bg-[var(--accent-signal-soft)] px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] text-[var(--accent-signal)] uppercase">
-                Demo data
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
       <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
         {/* ---------- main lab ---------- */}
         <div className="flex min-w-0 flex-col gap-5">
@@ -311,7 +337,7 @@ export function PlaygroundScreen() {
             {tab === 0 ? (
               <div className="flex flex-col gap-3">
                 {pg.notes.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 px-4 py-10 text-center">
+                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border/12 px-4 py-10 text-center">
                     <NotebookPen className="size-5 text-muted-foreground" />
                     <p className="text-sm text-foreground/85">
                       No playground notes yet.
@@ -325,7 +351,7 @@ export function PlaygroundScreen() {
                           key={idea}
                           type="button"
                           onClick={() => setNoteText(idea)}
-                          className="glass-quiet rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+                          className="glass-quiet rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
                         >
                           {idea}
                         </button>
@@ -336,7 +362,7 @@ export function PlaygroundScreen() {
                   pg.notes.map((note) => (
                     <div
                       key={note.id}
-                      className="glass-quiet group flex items-start gap-2 rounded-2xl px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/16"
+                      className="glass-quiet group flex items-start gap-2 rounded-2xl px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/16"
                     >
                       <p className="flex-1 text-sm whitespace-pre-wrap">
                         {note.text}
@@ -403,7 +429,7 @@ export function PlaygroundScreen() {
                   Equations are stored as plain text, exactly as you type them.
                 </p>
                 {pg.equations.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 px-4 py-10 text-center">
+                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border/12 px-4 py-10 text-center">
                     <Sigma className="size-5 text-muted-foreground" />
                     <p className="text-sm text-foreground/85">
                       No equations yet.
@@ -416,7 +442,7 @@ export function PlaygroundScreen() {
                   pg.equations.map((eq) => (
                     <div
                       key={eq.id}
-                      className="glass-quiet group flex items-start gap-2 rounded-2xl px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/16"
+                      className="glass-quiet group flex items-start gap-2 rounded-2xl px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/16"
                     >
                       <div className="flex-1">
                         {eq.label ? (
@@ -505,7 +531,7 @@ export function PlaygroundScreen() {
                   </div>
                 ) : null}
                 {pg.checklist.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 px-4 py-10 text-center">
+                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border/12 px-4 py-10 text-center">
                     <Check className="size-5 text-muted-foreground" />
                     <p className="text-sm text-foreground/85">
                       Nothing to check yet.
@@ -518,7 +544,7 @@ export function PlaygroundScreen() {
                   pg.checklist.map((item) => (
                     <div
                       key={item.id}
-                      className="glass-quiet group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition-all duration-300 hover:border-white/16"
+                      className="glass-quiet group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition-all duration-300 hover:border-border-strong/16"
                     >
                       <button
                         type="button"
@@ -648,7 +674,7 @@ export function PlaygroundScreen() {
               type="button"
               disabled={draftBusy}
               onClick={() => void requestAiExpand()}
-              className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="glass-raised sheen inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {draftBusy ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -693,7 +719,7 @@ export function PlaygroundScreen() {
                   type="button"
                   disabled={obsBusy}
                   onClick={() => void makeWholeObservation()}
-                  className="glass-raised sheen inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60"
+                  className="glass-raised sheen inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60"
                 >
                   {obsBusy ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -706,7 +732,7 @@ export function PlaygroundScreen() {
                   type="button"
                   disabled={obsBusy || !obsDraft}
                   onClick={() => void saveDraftToWorkspace()}
-                  className="glass-quiet rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-60"
+                  className="glass-quiet rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-60"
                 >
                   Save to workspace
                 </button>
@@ -796,7 +822,7 @@ export function PlaygroundScreen() {
               type="button"
               disabled={focusDone}
               onClick={() => void logFocus()}
-              className="glass-quiet inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-70"
+              className="glass-quiet inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-70"
             >
               {focusDone ? "25 min logged" : "Log a 25-minute session"}
             </button>
@@ -844,7 +870,7 @@ export function PlaygroundScreen() {
               <button
                 type="button"
                 onClick={() => setClearing(true)}
-                className="glass-quiet w-full rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none"
+                className="glass-quiet w-full rounded-full px-4 py-2.5 text-sm text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
               >
                 Clear playground board
               </button>

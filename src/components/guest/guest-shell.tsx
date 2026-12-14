@@ -28,7 +28,7 @@ export function GuestBadge() {
     >
       <span
         aria-hidden="true"
-        className="size-1.5 rounded-full bg-white shadow-[0_0_8px_1px_oklch(1_0_0_/_60%)]"
+        className="size-1.5 rounded-full bg-foreground shadow-[0_0_8px_1px_var(--glass-highlight)]"
       />
       Guest
       <span className="font-mono text-[0.55rem] tracking-[0.14em] uppercase">

@@ -14,10 +14,11 @@ import {
   NotificationStack,
   type NotificationItem,
 } from "@/components/liquid-glass/notification-stack";
+import { ThemePicker } from "@/components/theme/theme-picker";
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 export type ProfileActivityRow = { label: string; when: string };
 
@@ -257,15 +258,15 @@ export function ProfileScreen({
                 setSaved(false);
               }}
               className={cn(
-                "relative h-11 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:h-7",
+                "relative h-11 w-12 shrink-0 rounded-full border transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:h-7",
                 consent
-                  ? "border-white/35 bg-white/25"
-                  : "border-white/12 bg-white/5 hover:border-white/22",
+                  ? "border-border/35 bg-foreground/25"
+                  : "border-border/12 bg-foreground/5 hover:border-border-strong/22",
               )}
             >
               <span
                 className={cn(
-                  "absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-white shadow transition-all duration-300",
+                  "absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-foreground shadow transition-all duration-300",
                   consent ? "left-6" : "left-1",
                 )}
               />
@@ -311,14 +312,14 @@ export function ProfileScreen({
               <button
                 type="button"
                 onClick={() => void showStorage()}
-                className="glass-quiet inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
+                className="glass-quiet inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0"
               >
                 Show storage used
               </button>
               <button
                 type="button"
                 onClick={() => downloadGuestJson()}
-                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
               >
                 <ArrowDownToLine className="size-3.5" /> Download guest JSON
               </button>
@@ -353,7 +354,7 @@ export function ProfileScreen({
                 <button
                   type="button"
                   onClick={() => setClearingGuest(true)}
-                  className="glass-quiet inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none sm:min-h-0"
+                  className="glass-quiet inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none sm:min-h-0"
                 >
                   {cleared ? "Cleared" : "Clear all guest data"}
                 </button>
@@ -398,13 +399,25 @@ export function ProfileScreen({
                 <button
                   type="button"
                   onClick={() => setStartingFresh(true)}
-                  className="glass-raised inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+                  className="glass-raised inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
                 >
                   Start fresh with empty data
                 </button>
               )}
             </section>
           ) : null}
+
+          <section className="glass-quiet flex flex-col gap-3 rounded-2xl p-4">
+            <h3 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+              Theme
+            </h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Pick a look. It applies at once and stays saved in this browser.
+              The sun and moon button in the top bar switches between light and
+              dark quickly.
+            </p>
+            <ThemePicker />
+          </section>
 
           <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">
             Activity

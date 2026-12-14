@@ -58,7 +58,7 @@ import {
   draftComparison,
   draftExpansion,
   draftObservation,
-} from "@/lib/ai/litrouter";
+} from "@/lib/ai/service";
 import type { Stage2 } from "@/lib/entities/content";
 
 export type CreateEntityState = {

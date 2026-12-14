@@ -163,7 +163,7 @@ export default function SetupPage() {
       <section className="glass glass-edge-line relative overflow-hidden rounded-3xl p-6">
         <div
           aria-hidden="true"
-          className="absolute -top-20 -right-10 size-56 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_9%),transparent_65%)]"
+          className="absolute -top-20 -right-10 size-56 rounded-full bg-[radial-gradient(circle,var(--glass-highlight),transparent_65%)]"
         />
         <div className="relative flex flex-col gap-4">
           <div className="flex items-center gap-2">
@@ -174,15 +174,15 @@ export default function SetupPage() {
             <span
               className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.6rem] tracking-[0.18em] uppercase ${
                 configured
-                  ? "border-white/25 bg-white/12 text-foreground"
-                  : "border-white/10 bg-white/4 text-muted-foreground"
+                  ? "border-border/25 bg-foreground/12 text-foreground"
+                  : "border-border/10 bg-foreground/4 text-muted-foreground"
               }`}
             >
               <span
                 className={`size-1.5 rounded-full ${
                   configured
-                    ? "bg-white shadow-[0_0_10px_2px_oklch(1_0_0_/_60%)]"
-                    : "bg-white/40"
+                    ? "bg-foreground shadow-[0_0_10px_2px_var(--glass-highlight)]"
+                    : "bg-foreground/40"
                 }`}
               />
               {configured ? "Configured" : "Not configured"}
@@ -274,9 +274,9 @@ export default function SetupPage() {
           {steps.map((step, index) => (
             <li
               key={step.title}
-              className="glass glass-spec lift group flex gap-4 rounded-2xl p-5 hover:border-white/16 sm:p-6"
+              className="glass glass-spec lift group flex gap-4 rounded-2xl p-5 hover:border-border-strong/16 sm:p-6"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 font-mono text-[0.65rem] text-muted-foreground transition-colors duration-400 group-hover:border-white/25 group-hover:text-foreground">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border/10 bg-foreground/5 font-mono text-[0.65rem] text-muted-foreground transition-colors duration-400 group-hover:border-border-strong/25 group-hover:text-foreground">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <div className="flex flex-col gap-2">
@@ -316,7 +316,7 @@ export default function SetupPage() {
         </div>
 
         <div className="glass relative overflow-hidden rounded-2xl">
-          <div className="flex items-center justify-between border-b border-white/8 px-4 py-2.5">
+          <div className="flex items-center justify-between border-b border-border/8 px-4 py-2.5">
             <span className="inline-flex items-center gap-2 font-mono text-[0.6rem] tracking-[0.2em] text-muted-foreground uppercase">
               <Terminal className="size-3.5" />
               .env.local
@@ -372,7 +372,7 @@ export default function SetupPage() {
           {safetyRules.map((rule) => (
             <div
               key={rule.title}
-              className="glass-quiet flex flex-col gap-1.5 rounded-2xl p-4 transition-colors duration-300 hover:border-white/16"
+              className="glass-quiet flex flex-col gap-1.5 rounded-2xl p-4 transition-colors duration-300 hover:border-border-strong/16"
             >
               <h3 className="inline-flex items-center gap-2 text-sm font-medium tracking-tight">
                 <ShieldCheck className="size-3.5 text-muted-foreground" />
@@ -408,7 +408,7 @@ export default function SetupPage() {
         </p>
         <Link
           href="/workspace"
-          className="glass-raised sheen group inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+          className="glass-raised sheen group inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         >
           Open the workspace as guest
           <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -427,7 +427,7 @@ export default function SetupPage() {
           {trouble.map((item) => (
             <div
               key={item.symptom}
-              className="glass-quiet flex flex-col gap-1.5 rounded-2xl p-4 transition-colors duration-300 hover:border-white/16"
+              className="glass-quiet flex flex-col gap-1.5 rounded-2xl p-4 transition-colors duration-300 hover:border-border-strong/16"
             >
               <h3 className="inline-flex items-center gap-2 text-sm font-medium tracking-tight">
                 <TriangleAlert className="size-3.5 text-muted-foreground" />

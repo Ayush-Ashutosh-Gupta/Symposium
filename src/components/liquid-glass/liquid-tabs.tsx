@@ -112,7 +112,7 @@ export function LiquidTabs({
         <span
           ref={dropRef}
           aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 left-0 rounded-full border border-white/25 bg-white/14 shadow-[inset_0_1px_0_oklch(1_0_0_/_65%),inset_0_-6px_14px_-8px_oklch(1_0_0_/_45%),0_12px_32px_-12px_oklch(1_0_0_/_55%)]"
+          className="absolute top-1.5 bottom-1.5 left-0 rounded-full border border-border/25 bg-foreground/14 shadow-[inset_0_1px_0_var(--glass-highlight),inset_0_-6px_14px_-8px_var(--glass-highlight),0_12px_32px_-12px_var(--glass-highlight)]"
           style={{
             width: box.width || 0,
             transform: `translateX(${box.left}px)`,

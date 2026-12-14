@@ -32,7 +32,7 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
       <div className="relative grid size-56 place-items-center">
         <div
           aria-hidden="true"
-          className="absolute inset-4 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_7%),transparent_68%)]"
+          className="absolute inset-4 rounded-full bg-[radial-gradient(circle,var(--glass-highlight),transparent_68%)]"
         />
         <svg
           viewBox="0 0 200 200"
@@ -42,9 +42,9 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
         >
           <defs>
             <linearGradient id="download-arc" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="oklch(1 0 0 / 35%)" />
-              <stop offset="55%" stopColor="oklch(1 0 0 / 90%)" />
-              <stop offset="100%" stopColor="oklch(1 0 0)" />
+              <stop offset="0%" stopColor="var(--glass-highlight)" />
+              <stop offset="55%" stopColor="var(--glass-highlight)" />
+              <stop offset="100%" stopColor="var(--foreground)" />
             </linearGradient>
           </defs>
           <circle
@@ -52,7 +52,7 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
             cy="100"
             r={RADIUS}
             fill="none"
-            stroke="oklch(1 0 0 / 8%)"
+            stroke="var(--glass-highlight)"
             strokeWidth="10"
           />
           <circle
@@ -60,7 +60,7 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
             cy="100"
             r={RADIUS}
             fill="none"
-            stroke="oklch(1 0 0 / 5%)"
+            stroke="var(--glass-highlight)"
             strokeWidth="18"
             strokeDasharray="1 7"
             strokeLinecap="round"
@@ -75,7 +75,7 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
             strokeLinecap="round"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={CIRCUMFERENCE * (1 - clamped)}
-            className="drop-shadow-[0_0_10px_oklch(1_0_0_/_55%)]"
+            className="drop-shadow-[0_0_10px_var(--glass-highlight)]"
           />
         </svg>
 
@@ -86,8 +86,8 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
         >
           <span
             className={cn(
-              "absolute top-1/2 left-1/2 size-3 rounded-full bg-white",
-              "shadow-[0_0_14px_4px_oklch(1_0_0_/_55%)]",
+              "absolute top-1/2 left-1/2 size-3 rounded-full bg-foreground",
+              "shadow-[0_0_14px_4px_var(--glass-highlight)]",
             )}
             style={{
               transform: `translate(-50%, -50%) translateY(-${RADIUS}px)`,
@@ -96,7 +96,7 @@ export function DownloadDial({ progress, label, detail, className }: Props) {
         </div>
 
         <div className="glass relative grid size-36 place-items-center rounded-full">
-          <div className="absolute inset-0 rounded-full bg-[radial-gradient(120%_90%_at_50%_0%,oklch(1_0_0_/_10%),transparent_60%)]" />
+          <div className="absolute inset-0 rounded-full bg-[radial-gradient(120%_90%_at_50%_0%,var(--glass-highlight),transparent_60%)]" />
           <div className="relative text-center">
             <p className="font-mono text-3xl tracking-tight text-foreground tabular-nums">
               {Math.round(clamped * 100)}

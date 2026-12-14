@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
-import { GuestGraph } from "@/components/guest/guest-screens";
-import { GraphScreen } from "@/components/graph/graph-screen";
+import { GuestCanvas } from "@/components/guest/guest-screens";
+import { CanvasScreen } from "@/components/canvas/canvas-screen";
 import { getSessionUser } from "@/lib/auth/session";
 import { listEntities } from "@/lib/entities/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = {
-  title: "Graph",
-  description: "Your knowledge graph, built from your own links.",
+  title: "Canvas",
+  description:
+    "Your observations on one canvas — the graph and the playground, together.",
 };
 
 export default async function GraphPage() {
-  if (!isSupabaseConfigured()) return <GuestGraph />;
+  if (!isSupabaseConfigured()) return <GuestCanvas />;
   const user = await getSessionUser();
-  if (!user) return <GuestGraph />;
+  if (!user) return <GuestCanvas />;
   const entities = await listEntities(user.id);
-  return <GraphScreen entities={entities.ok ? entities.data : []} />;
+  return <CanvasScreen entities={entities.ok ? entities.data : []} />;
 }

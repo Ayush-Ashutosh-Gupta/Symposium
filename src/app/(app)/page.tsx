@@ -15,15 +15,15 @@ export default function HomePage() {
       <section className="relative flex flex-col items-center gap-6 pt-4 text-center sm:pt-10">
         <span className="glass animate-rise inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[0.62rem] tracking-[0.26em] text-muted-foreground uppercase">
           <span className="relative flex size-1.5">
-            <span className="animate-soft-pulse absolute inset-0 rounded-full bg-white" />
-            <span className="relative size-1.5 rounded-full bg-white" />
+            <span className="animate-soft-pulse absolute inset-0 rounded-full bg-foreground" />
+            <span className="relative size-1.5 rounded-full bg-foreground" />
           </span>
           M00–M10 · All workspaces built
         </span>
 
         <h1 className="animate-rise max-w-3xl text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance delay-1 sm:text-6xl">
           Learning across{" "}
-          <span className="bg-gradient-to-b from-white via-white/80 to-white/25 bg-clip-text text-transparent">
+          <span className="bg-gradient-to-b from-foreground via-foreground/80 to-foreground/25 bg-clip-text text-transparent">
             dimensions
           </span>
         </h1>
@@ -35,7 +35,7 @@ export default function HomePage() {
         <div className="animate-rise flex flex-wrap items-center justify-center gap-3 delay-3">
           <Link
             href="/workspace"
-            className="glass-raised sheen group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-foreground transition-all duration-400 hover:-translate-y-0.5 hover:border-white/25"
+            className="glass-raised sheen group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-foreground transition-all duration-400 hover:-translate-y-0.5 hover:border-border-strong/25"
           >
             <Sparkles className="size-4" />
             Open the workspace
@@ -59,7 +59,7 @@ export default function HomePage() {
           {stats.map((stat) => (
             <div
               key={stat.label}
-              className="glass-quiet rounded-2xl px-3 py-3 transition-colors duration-400 hover:border-white/14"
+              className="glass-quiet rounded-2xl px-3 py-3 transition-colors duration-400 hover:border-border-strong/14"
             >
               <dt className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
                 {stat.label}
@@ -92,7 +92,7 @@ export default function HomePage() {
           {entities.map((entity, index) => (
             <li key={entity.key}>
               <article
-                className={`glass glass-spec glass-edge-line lift group animate-rise relative flex h-full flex-col gap-4 rounded-3xl p-6 hover:border-white/16 delay-${index + 1}`}
+                className={`glass glass-spec glass-edge-line lift group animate-rise relative flex h-full flex-col gap-4 rounded-3xl p-6 hover:border-border-strong/16 delay-${index + 1}`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground">
@@ -100,7 +100,7 @@ export default function HomePage() {
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`size-2 rounded-full ${entity.dotClassName} shadow-[0_0_12px_1px_oklch(1_0_0_/_35%)]`}
+                    className={`size-2 rounded-full ${entity.dotClassName} shadow-[0_0_12px_1px_var(--glass-highlight)]`}
                   />
                 </div>
                 <h3 className="text-base font-medium tracking-tight">
@@ -144,7 +144,7 @@ export default function HomePage() {
       <section className="glass relative overflow-hidden rounded-3xl p-6 sm:p-8">
         <div
           aria-hidden="true"
-          className="absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,oklch(1_0_0_/_8%),transparent_65%)]"
+          className="absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,var(--glass-highlight),transparent_65%)]"
         />
         <div className="relative flex flex-col gap-5">
           <div className="flex items-center gap-2">

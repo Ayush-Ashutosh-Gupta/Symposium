@@ -10,10 +10,10 @@ import { ChecklistRing } from "@/components/workspace/checklist-ring";
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-white/10 bg-white/4 px-3 text-sm transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
+  "h-10 w-full rounded-xl border border-border/10 bg-foreground/4 px-3 text-sm transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 const iconBtn =
-  "grid size-11 sm:size-7 shrink-0 place-items-center rounded-full border border-white/10 bg-white/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none disabled:opacity-50";
+  "grid size-11 sm:size-7 shrink-0 place-items-center rounded-full border border-border/10 bg-foreground/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-50";
 
 type Props = {
   entityId: string;
@@ -97,7 +97,7 @@ export function NotebookPanel({
           notebook.notes.map((note) => (
             <div
               key={note.id}
-              className="glass-quiet group flex items-start gap-2 rounded-xl px-3 py-2.5 transition-all duration-300 hover:border-white/16"
+              className="glass-quiet group flex items-start gap-2 rounded-xl px-3 py-2.5 transition-all duration-300 hover:border-border-strong/16"
             >
               <p className="flex-1 text-sm whitespace-pre-wrap">{note.text}</p>
               <button
@@ -175,7 +175,7 @@ export function NotebookPanel({
           notebook.equations.map((eq) => (
             <div
               key={eq.id}
-              className="glass-quiet group flex items-start gap-2 rounded-xl px-3 py-2.5 transition-all duration-300 hover:border-white/16"
+              className="glass-quiet group flex items-start gap-2 rounded-xl px-3 py-2.5 transition-all duration-300 hover:border-border-strong/16"
             >
               <div className="flex-1">
                 {eq.label ? (
@@ -269,7 +269,7 @@ export function NotebookPanel({
           notebook.checklist.map((item) => (
             <div
               key={item.id}
-              className="glass-quiet group flex items-center gap-2 rounded-xl px-3 py-2 transition-all duration-300 hover:border-white/16"
+              className="glass-quiet group flex items-center gap-2 rounded-xl px-3 py-2 transition-all duration-300 hover:border-border-strong/16"
             >
               <button
                 type="button"

@@ -119,9 +119,9 @@ function EfficiencyDiagram({
       <span className="w-24 shrink-0 text-right text-xs text-muted-foreground">
         {label}
       </span>
-      <div className="relative h-5 flex-1 overflow-hidden rounded-md border border-white/20 bg-white/4">
+      <div className="relative h-5 flex-1 overflow-hidden rounded-md border border-border/20 bg-foreground/4">
         <div
-          className="absolute inset-y-0 left-0 bg-white/55"
+          className="absolute inset-y-0 left-0 bg-foreground/55"
           style={{ width: `${value}%` }}
         />
         {showGap ? (
@@ -351,10 +351,10 @@ export function ComparisonPanel({
               onClick={() => setMode(option.value)}
               className={cn(
                 "inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-xs transition-all duration-300 sm:min-h-0",
-                "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:outline-none",
+                "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none",
                 mode === option.value
-                  ? "border-white/35 bg-white/16 text-foreground"
-                  : "border-white/12 bg-white/4 text-muted-foreground hover:border-white/22 hover:text-foreground/85",
+                  ? "border-border/35 bg-foreground/16 text-foreground"
+                  : "border-border/12 bg-foreground/4 text-muted-foreground hover:border-border-strong/22 hover:text-foreground/85",
               )}
             >
               {option.label}
@@ -374,7 +374,7 @@ export function ComparisonPanel({
             rows={4}
             maxLength={20000}
             placeholder="Write what you think happened, in your own words…"
-            className="rounded-xl border border-white/10 bg-white/4 px-3.5 py-3 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
+            className="rounded-xl border border-border/10 bg-foreground/4 px-3.5 py-3 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
           />
           <span className="text-[0.6rem] text-muted-foreground">
             {answerText.length}/20000 · quotes come from these words
@@ -393,7 +393,7 @@ export function ComparisonPanel({
           type="button"
           disabled={busy}
           onClick={() => void runComparison()}
-          className="glass-raised sheen inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          className="glass-raised sheen inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw
             className={cn("size-3.5", busy && "animate-spin")}
@@ -410,7 +410,7 @@ export function ComparisonPanel({
             type="button"
             disabled={busy}
             onClick={() => void runComparison()}
-            className="glass-quiet inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-white/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
+            className="glass-quiet inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60 sm:min-h-0"
           >
             Try again
           </button>
