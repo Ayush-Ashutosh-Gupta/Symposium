@@ -38,6 +38,7 @@ type Props = {
   loadError: string | null;
   guest?: GuestApi;
   guestMode?: boolean;
+  demo?: boolean;
 };
 
 export function WorkspaceScreen({
@@ -47,6 +48,7 @@ export function WorkspaceScreen({
   loadError,
   guest,
   guestMode,
+  demo,
 }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState(0);
@@ -105,6 +107,11 @@ export function WorkspaceScreen({
             {workspaceName ?? "Your workspace"}
           </h1>
           <p className="text-xs text-muted-foreground">{email}</p>
+          {demo ? (
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--accent-signal)]/40 bg-[var(--accent-signal-soft)] px-3 py-1 font-mono text-[0.55rem] tracking-[0.16em] text-[var(--accent-signal)] uppercase">
+              Demo data · a sample project to explore
+            </span>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-2">
@@ -181,8 +188,17 @@ export function WorkspaceScreen({
               {visible.map((entity) => (
                 <li
                   key={entity.id}
-                  className="glass-quiet group flex flex-col gap-2 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/16"
+                  className="glass-quiet group relative flex flex-col gap-2 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/16"
                 >
+                  {/* Generated content carries a thin accent bar. */}
+                  {(entity.entityType === "observation" ||
+                    entity.entityType === "connection") &&
+                  entity.hasStage2 ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-[var(--accent-signal)]"
+                    />
+                  ) : null}
                   <div className="flex items-center gap-2">
                     <span
                       aria-hidden="true"

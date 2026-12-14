@@ -6,6 +6,7 @@ import { Check, Loader2, Plus, Square, Trash2 } from "lucide-react";
 import { notebookAction } from "@/app/(app)/workspace/actions";
 import type { GuestApi } from "@/lib/guest/api";
 import type { Notebook } from "@/lib/entities/content";
+import { ChecklistRing } from "@/components/workspace/checklist-ring";
 import { cn } from "@/lib/utils";
 
 const inputClass =
@@ -250,9 +251,18 @@ export function NotebookPanel({
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
-          Checklist
-        </span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+            Checklist
+          </span>
+          {notebook.checklist.length > 0 ? (
+            <ChecklistRing
+              done={notebook.checklist.filter((i) => i.done).length}
+              total={notebook.checklist.length}
+              size={40}
+            />
+          ) : null}
+        </div>
         {notebook.checklist.length === 0 ? (
           <p className="text-xs text-muted-foreground">Nothing to check yet.</p>
         ) : (
@@ -273,10 +283,14 @@ export function NotebookPanel({
                     { kind: "checklist", op: "toggle", itemId: item.id },
                   )
                 }
-                className={iconBtn}
+                className={cn(
+                  iconBtn,
+                  item.done &&
+                    "border-[var(--accent-signal)]/50 text-[var(--accent-signal)]",
+                )}
               >
                 {item.done ? (
-                  <Check className="size-3.5" />
+                  <Check className="size-3.5 text-[var(--accent-signal)]" />
                 ) : (
                   <Square className="size-3.5" />
                 )}
