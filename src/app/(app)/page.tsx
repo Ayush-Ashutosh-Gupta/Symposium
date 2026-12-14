@@ -156,9 +156,9 @@ export default function HomePage() {
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             All milestones are in place: database and accounts, personal
             thinking, Observation and Connection workspaces, protected Stage 2,
-            Vireonix AI drafts, graph, notebook, profile, import and export.
-            Guest mode runs the same system in this browser only — open the
-            workspace or the playground to try it with no account.
+            AI drafts, graph, notebook, profile, import and export. Guest mode
+            runs the same system in this browser only — open the workspace or
+            the playground to try it with no account.
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.7rem] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">

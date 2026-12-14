@@ -74,7 +74,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## AI requirements
 
-- The AI provider is the Vireonix Keyless AI API. Do not add Groq or Exa.
+- The AI provider is LiteRouter only, called from the server (ADR 0011). Keys come from `LITEROUTER_KEYS`; the model is `LITEROUTER_MODEL`. Do not add another provider.
 - Do not invent endpoints, models or key requirements. Read the provider
   documentation, verify with a small request, then document it.
 - Validate AI output before saving it. Never fabricate sources or citations.
