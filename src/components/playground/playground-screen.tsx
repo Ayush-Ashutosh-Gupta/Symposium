@@ -29,6 +29,7 @@ import {
   type NotificationItem,
 } from "@/components/liquid-glass/notification-stack";
 import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
+import { ChecklistRing } from "@/components/workspace/checklist-ring";
 import { cn } from "@/lib/utils";
 
 const inputClass =
@@ -277,6 +278,11 @@ export function PlaygroundScreen() {
             <span className="glass-quiet rounded-full px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] uppercase">
               {pg.focusSessions} focus · {formatDuration(pg.focusSeconds)}
             </span>
+            {state.demo ? (
+              <span className="rounded-full border border-[var(--accent-signal)]/40 bg-[var(--accent-signal-soft)] px-3 py-1.5 font-mono text-[0.55rem] tracking-[0.16em] text-[var(--accent-signal)] uppercase">
+                Demo data
+              </span>
+            ) : null}
           </div>
         </div>
       </section>
@@ -485,6 +491,19 @@ export function PlaygroundScreen() {
 
             {tab === 2 ? (
               <div className="flex flex-col gap-3">
+                {pg.checklist.length > 0 ? (
+                  <div className="flex items-center gap-3">
+                    <ChecklistRing
+                      done={stats.done}
+                      total={pg.checklist.length}
+                      size={44}
+                    />
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {stats.done} of {pg.checklist.length} done. Completed
+                      ticks and the ring use the accent colour.
+                    </p>
+                  </div>
+                ) : null}
                 {pg.checklist.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 px-4 py-10 text-center">
                     <Check className="size-5 text-muted-foreground" />
@@ -515,10 +534,14 @@ export function PlaygroundScreen() {
                             item.done ? "Item reopened." : "Item done.",
                           )
                         }
-                        className={iconBtn}
+                        className={cn(
+                          iconBtn,
+                          item.done &&
+                            "border-[var(--accent-signal)]/50 text-[var(--accent-signal)]",
+                        )}
                       >
                         {item.done ? (
-                          <Check className="size-4" />
+                          <Check className="size-4 text-[var(--accent-signal)]" />
                         ) : (
                           <Square className="size-4" />
                         )}

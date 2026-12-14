@@ -16,6 +16,7 @@ import {
   type GuestResult,
   type GuestState,
 } from "@/lib/guest/store";
+import { buildDemoGuestState } from "@/lib/guest/demo";
 
 /** Browser-saved guest data (ADR 0007). Key is versioned with the schema. */
 export const GUEST_STORAGE_KEY = "symposium:guest:v1";
@@ -34,7 +35,10 @@ const GuestContext = createContext<GuestContextValue | null>(null);
 function readStored(): GuestState {
   try {
     const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
-    if (!raw) return emptyGuestState();
+    // Nothing stored yet: first open gets the demo workspace. Anything the
+    // user has saved (even an empty state they started fresh with) parses
+    // as-is and is never merged with or overwritten by the seed.
+    if (!raw) return buildDemoGuestState();
     return parseGuestState(JSON.parse(raw) as unknown);
   } catch {
     return emptyGuestState();
@@ -86,14 +90,16 @@ export function GuestProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => {
     const empty = emptyGuestState();
+    stateRef.current = empty;
     setState(empty);
     try {
-      window.localStorage.removeItem(GUEST_STORAGE_KEY);
-      setSaveError(false);
+      // Persist the empty state (do not just remove the key): removing it
+      // would re-seed the demo on the next open.
+      persist(empty);
     } catch {
       setSaveError(true);
     }
-  }, []);
+  }, [persist]);
 
   const storageEstimate = useCallback(async () => {
     try {

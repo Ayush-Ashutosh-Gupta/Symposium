@@ -3,7 +3,11 @@
 import { Suspense } from "react";
 import { useGuest } from "@/components/guest/guest-provider";
 import { useGuestApiMemo } from "@/components/guest/guest-screens-hooks";
-import { guestStudyStats, toEntityRecords } from "@/lib/guest/store";
+import {
+  guestStudyStats,
+  toEntityRecords,
+  type GuestState,
+} from "@/lib/guest/store";
 import { WorkspaceScreen } from "@/components/workspace/workspace-screen";
 import { DetailScreen } from "@/components/workspace/detail-screen";
 import { GraphScreen } from "@/components/graph/graph-screen";
@@ -19,6 +23,39 @@ function GuestSkeleton({ label }: { label: string }) {
   );
 }
 
+function guestProfileExtras(state: GuestState) {
+  const day = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const activity = [...state.entities]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 4)
+    .map((e) => ({
+      label: e.title,
+      when: day.format(new Date(e.createdAt)),
+    }));
+  // Level and streak are computed from real sessions, never invented:
+  // 1 level per 5 sessions, streak = consecutive recent study days.
+  const days = new Set(state.sessions.map((s) => s.createdAt.slice(0, 10)));
+  let streak = 0;
+  const cursor = new Date();
+  cursor.setHours(12, 0, 0, 0);
+  // Allow "today not yet studied" — start counting from yesterday then.
+  if (!days.has(cursor.toISOString().slice(0, 10)))
+    cursor.setDate(cursor.getDate() - 1);
+  while (days.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return {
+    level: Math.floor(state.sessions.length / 5) + 1,
+    streakDays: streak,
+    activity,
+  };
+}
+
 export function GuestWorkspace() {
   const { ready, state } = useGuest();
   const guest = useGuestApiMemo();
@@ -27,6 +64,7 @@ export function GuestWorkspace() {
     <WorkspaceScreen
       guest={guest}
       guestMode
+      demo={state.demo === true}
       email="Guest · this browser only"
       workspaceName={state.profile.workspaceName || null}
       entities={toEntityRecords(state)}
@@ -98,10 +136,16 @@ export function GuestProfile() {
   const { ready, state } = useGuest();
   const guest = useGuestApiMemo();
   if (!ready) return <GuestSkeleton label="Loading profile" />;
+  const extras = guestProfileExtras(state);
   return (
     <ProfileScreen
       guest={guest}
       guestMode
+      demo={state.demo === true}
+      subtitle={state.profile.subtitle || null}
+      level={state.sessions.length > 0 ? extras.level : null}
+      streakDays={extras.streakDays}
+      activity={extras.activity}
       email="Guest · this browser only"
       displayName={state.profile.displayName || null}
       workspaceName={state.profile.workspaceName || null}

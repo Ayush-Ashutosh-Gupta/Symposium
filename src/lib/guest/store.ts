@@ -76,9 +76,13 @@ export type GuestPlayground = {
 
 export type GuestState = {
   version: 1;
+  /** True only for the seeded demo workspace. Stored user data: false. */
+  demo?: boolean;
   profile: {
     displayName: string;
     workspaceName: string;
+    /** Demo-only line (class / branch). Empty for real users. */
+    subtitle?: string;
     aiConsentForPersonal: boolean;
   };
   entities: GuestEntity[];
@@ -92,6 +96,7 @@ export type GuestResult<T> =
 export function emptyGuestState(): GuestState {
   return {
     version: 1,
+    demo: false,
     profile: {
       displayName: "",
       workspaceName: "",
@@ -791,9 +796,11 @@ const storedStateSchema = z.object({
   profile: z.object({
     displayName: z.string().max(160).default(""),
     workspaceName: z.string().max(160).default(""),
+    subtitle: z.string().max(160).default(""),
     aiConsentForPersonal: z.boolean().default(false),
   }),
   entities: z.array(storedEntitySchema).max(500).default([]),
+  demo: z.boolean().default(false),
   sessions: z
     .array(
       z.object({
@@ -873,6 +880,7 @@ export function parseGuestState(raw: unknown): GuestState {
   const data = result.data;
   const parsed: GuestState = {
     version: 1,
+    demo: data.demo === true,
     profile: data.profile,
     sessions: data.sessions,
     playground: data.playground,

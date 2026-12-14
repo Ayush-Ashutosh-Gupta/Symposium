@@ -19,15 +19,28 @@ import { cn } from "@/lib/utils";
 const inputClass =
   "h-11 w-full rounded-xl border border-white/10 bg-white/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-white/18 focus:border-white/30 focus:bg-white/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25";
 
+export type ProfileActivityRow = { label: string; when: string };
+
 type Props = {
   email: string;
   displayName: string | null;
   workspaceName: string | null;
+  subtitle?: string | null;
+  demo?: boolean;
+  level?: number | null;
+  streakDays?: number | null;
+  activity?: ProfileActivityRow[];
   aiConsent: boolean;
   stats: { totalSeconds: number; sessions: number; weekSeconds: number } | null;
   guest?: GuestApi;
   guestMode?: boolean;
 };
+
+function initialsOf(name: string | null, email: string) {
+  const source = (name ?? "").trim() || email.split("@")[0] || "Y";
+  const parts = source.split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "Y") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "");
+}
 
 function formatDuration(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600);
@@ -40,6 +53,11 @@ export function ProfileScreen({
   email,
   displayName,
   workspaceName,
+  subtitle,
+  demo,
+  level,
+  streakDays,
+  activity,
   aiConsent,
   stats,
   guest,
@@ -60,6 +78,7 @@ export function ProfileScreen({
   }
 
   const [cleared, setCleared] = useState(false);
+  const [startingFresh, setStartingFresh] = useState(false);
   const [clearingGuest, setClearingGuest] = useState(false);
   const [storageNote, setStorageNote] = useState<string | null>(null);
   const guestCtx = useGuestOptional();
@@ -135,16 +154,40 @@ export function ProfileScreen({
   return (
     <div className="flex flex-col gap-6">
       <header className="glass glass-edge-line flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5 sm:p-6">
-        <div className="flex flex-col gap-1.5">
-          <span className="inline-flex items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">
-            <User className="size-3.5" /> Profile · M08
+        <div className="flex items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-[var(--accent-signal)] bg-[var(--accent-signal-soft)] font-mono text-sm tracking-widest text-[var(--accent-signal)] uppercase"
+          >
+            {initialsOf(displayName, email)}
           </span>
-          <h1 className="text-2xl font-medium tracking-tight">
-            {displayName ?? "Your profile"}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {guestMode ? "Guest profile · saved only in this browser" : email}
-          </p>
+          <div className="flex flex-col gap-1.5">
+            <span className="inline-flex items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">
+              <User className="size-3.5" /> Profile · M08
+            </span>
+            <h1 className="text-2xl font-medium tracking-tight">
+              {displayName ?? "Your profile"}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              {guestMode ? "Guest profile · saved only in this browser" : email}
+              {subtitle ? ` · ${subtitle}` : ""}
+            </p>
+            {demo ? (
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--accent-signal)]/40 bg-[var(--accent-signal-soft)] px-3 py-1 font-mono text-[0.55rem] tracking-[0.16em] text-[var(--accent-signal)] uppercase">
+                Demo data · Sample Student
+              </span>
+            ) : null}
+            {level != null ? (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono text-[var(--accent-signal)]">
+                  Level {level}
+                </span>
+                {streakDays != null && streakDays > 0
+                  ? ` · ${streakDays} day${streakDays === 1 ? "" : "s"} streak`
+                  : ""}
+              </p>
+            ) : null}
+          </div>
         </div>
         {stats ? (
           <div className="flex gap-2">
@@ -322,9 +365,69 @@ export function ProfileScreen({
             </section>
           ) : null}
 
+          {guestMode && demo && guestCtx ? (
+            <section className="glass-quiet flex flex-col gap-3 rounded-2xl p-4">
+              <h3 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                Demo workspace
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                This sample project lives only in this browser. Starting fresh
+                removes it and leaves a clean, empty workspace — your own
+                entries are never touched by the demo.
+              </p>
+              {startingFresh ? (
+                <SplitConfirm
+                  startAt="split"
+                  prompt="Remove the demo data and start with an empty workspace?"
+                  cancelLabel="Keep demo"
+                  confirmLabel="Start fresh"
+                  resultLabel="Fresh workspace ready"
+                  onCancel={() => setStartingFresh(false)}
+                  onConfirm={async () => {
+                    guestCtx.reset();
+                    setCleared(true);
+                    notify("Demo removed. Your workspace is empty and ready.");
+                    window.setTimeout(() => {
+                      setStartingFresh(false);
+                      setCleared(false);
+                    }, 900);
+                    router.refresh();
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStartingFresh(true)}
+                  className="glass-raised inline-flex min-h-11 w-fit items-center rounded-full px-3 py-1.5 text-[0.68rem] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none sm:min-h-0"
+                >
+                  Start fresh with empty data
+                </button>
+              )}
+            </section>
+          ) : null}
+
           <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">
             Activity
           </h2>
+          {activity && activity.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {activity.map((row, i) => (
+                <li
+                  key={`${row.label}-${i}`}
+                  className="glass-quiet flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full bg-[var(--accent-signal)]"
+                  />
+                  <span className="flex-1 text-foreground/85">{row.label}</span>
+                  <span className="font-mono text-[0.6rem] text-muted-foreground">
+                    {row.when}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <NotificationStack
             items={notices}
             onDismiss={(id) => setNotices((c) => c.filter((n) => n.id !== id))}

@@ -122,19 +122,35 @@ export function GraphScreen({ entities, guestMode }: Props) {
                 const mx = (a.x + b.x) / 2;
                 const my = (a.y + b.y) / 2;
                 const label = edge.shared.trim();
+                const lineAccent =
+                  selectedEdge === i || (active && selectedEdge === null);
                 return (
                   <g key={i}>
+                    {/* Soft accent wash under the active edge */}
+                    {lineAccent ? (
+                      <line
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke="var(--accent-signal)"
+                        strokeOpacity={0.14}
+                        strokeWidth={10}
+                        strokeLinecap="round"
+                        className="pointer-events-none"
+                      />
+                    ) : null}
                     <line
                       x1={a.x}
                       y1={a.y}
                       x2={b.x}
                       y2={b.y}
                       stroke={
-                        active || selectedEdge === i
-                          ? "oklch(1 0 0 / 70%)"
+                        lineAccent
+                          ? "var(--accent-signal)"
                           : "oklch(1 0 0 / 22%)"
                       }
-                      strokeWidth={active || selectedEdge === i ? 2 : 1.2}
+                      strokeWidth={lineAccent ? 2.2 : 1.2}
                       strokeDasharray={
                         edge.kind === "member" ? "5 5" : undefined
                       }
@@ -201,16 +217,23 @@ export function GraphScreen({ entities, guestMode }: Props) {
                     <circle
                       r={active ? 20 : 15}
                       fill={
-                        active ? "oklch(1 0 0 / 28%)" : "oklch(1 0 0 / 10%)"
+                        active
+                          ? "var(--accent-signal-soft)"
+                          : "oklch(1 0 0 / 10%)"
                       }
                       stroke={
-                        active ? "oklch(1 0 0 / 80%)" : "oklch(1 0 0 / 35%)"
+                        active ? "var(--accent-signal)" : "oklch(1 0 0 / 35%)"
                       }
                       strokeWidth={active ? 1.8 : 1.2}
                       onClick={() => setSelectedId(node.id)}
                       className="transition-all duration-300"
                     />
-                    <circle r={4.5} fill="oklch(1 0 0 / 90%)" />
+                    <circle
+                      r={4.5}
+                      fill={
+                        active ? "var(--accent-signal)" : "oklch(1 0 0 / 90%)"
+                      }
+                    />
                     <text
                       y={32}
                       textAnchor="middle"

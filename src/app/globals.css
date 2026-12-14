@@ -116,6 +116,13 @@
   --sidebar-accent: oklch(0.24 0 0);
   --sidebar-accent-foreground: oklch(0.97 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
+  /*
+   * Restrained accent (job 2), dark theme. Muted teal, luminous on
+   * near-black glass. No colour in navigation or the page background.
+   */
+  --accent-signal: oklch(0.74 0.08 190);
+  --accent-signal-soft: oklch(0.74 0.08 190 / 16%);
+  --accent-signal-track: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.75 0 0);
 }
 
@@ -159,6 +166,18 @@
   --entity-connection: oklch(0.68 0 0);
   --entity-self-string: oklch(0.54 0 0);
 
+  /*
+   * Restrained accent (job 2). One muted teal signal hue, low saturation,
+   * used only where it carries meaning: the selected graph node/edges,
+   * a thin bar beside generated observations, completed checklist ticks
+   * and ring, and the profile avatar ring / level / activity dots.
+   * Dark values are luminous on near-black glass; light values are darker
+   * for contrast on white. Base stays monochrome glass everywhere else.
+   */
+  --accent-signal: oklch(0.62 0.07 190);
+  --accent-signal-soft: oklch(0.62 0.07 190 / 14%);
+  --accent-signal-track: oklch(1 0 0 / 12%);
+
   /* Glass surfaces. */
   --glass-highlight: oklch(1 0 0 / 13%);
   --glass-edge: oklch(1 0 0 / 9%);
@@ -172,6 +191,8 @@
   --color-entity-self-observation: var(--entity-self-observation);
   --color-entity-connection: var(--entity-connection);
   --color-entity-self-string: var(--entity-self-string);
+  --color-accent-signal: var(--accent-signal);
+  --color-accent-signal-soft: var(--accent-signal-soft);
 }
 
 @layer components {
