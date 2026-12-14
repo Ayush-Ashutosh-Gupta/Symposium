@@ -376,18 +376,17 @@ export function saveTheme(id: ThemeId): void {
   }
 }
 
-/** Apply a preset to the page root. Client only. */
+/**
+ * Apply a preset to the page root. Client only.
+ *
+ * The token values live in globals.css, one block per preset, keyed by
+ * the data-theme attribute. Switching is then one attribute write and a
+ * style recalculation the browser already optimises, instead of setting
+ * 51 custom properties from JavaScript on every change.
+ */
 export function applyTheme(id: ThemeId): void {
   const preset = getPreset(id);
   const root = document.documentElement;
-  const vars = themeCssVariables(preset);
-  for (const [name, value] of Object.entries(vars)) {
-    if (name === "--color-scheme") {
-      root.style.colorScheme = value;
-    } else {
-      root.style.setProperty(name, value);
-    }
-  }
   root.dataset.theme = id;
   root.classList.toggle("dark", preset.mode === "dark");
   root.classList.toggle("light", preset.mode === "light");

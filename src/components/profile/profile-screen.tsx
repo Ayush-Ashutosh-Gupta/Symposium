@@ -14,6 +14,7 @@ import {
   NotificationStack,
   type NotificationItem,
 } from "@/components/liquid-glass/notification-stack";
+import { PatternPicker } from "@/components/theme/pattern-picker";
 import { ThemePicker } from "@/components/theme/theme-picker";
 import { cn } from "@/lib/utils";
 
@@ -417,6 +418,16 @@ export function ProfileScreen({
               dark quickly.
             </p>
             <ThemePicker />
+            <div className="mt-1 flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+              <h4 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                Background
+              </h4>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Grid draws fine lines. Dotted draws small even dots. Both use
+                the colours of the theme you picked.
+              </p>
+              <PatternPicker />
+            </div>
           </section>
 
           <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">
