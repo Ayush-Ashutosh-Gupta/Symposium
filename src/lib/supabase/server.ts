@@ -17,7 +17,13 @@ export async function getSupabaseServerClient(): Promise<SupabaseClient<Database
   const env = readSupabaseEnv();
   if (!isSupabaseConfigured(env)) return null;
 
-  const cookieStore = await cookies();
+  // Static builds have no request cookies. Treat that as signed out.
+  let cookieStore: Awaited<ReturnType<typeof cookies>>;
+  try {
+    cookieStore = await cookies();
+  } catch {
+    return null;
+  }
 
   return createServerClient<Database>(env.url, env.anonKey, {
     cookies: {

@@ -9,7 +9,9 @@ import { exportEntities } from "@/lib/entities/queries";
  * Security repeats the check in the database.
  */
 export async function GET() {
-  const user = await getSessionUser();
+  // On the static site there is no server session to read. Say so plainly
+  // instead of failing the build; guest export runs in the browser.
+  const user = await getSessionUser().catch(() => null);
   if (!user) {
     return Response.json(
       { error: "Sign in to export your entries." },
