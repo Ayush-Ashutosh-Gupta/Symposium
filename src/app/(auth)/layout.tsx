@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { siteConfig } from "@/config/site";
+import { builderCredit, siteConfig } from "@/config/site";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -19,6 +19,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <main className="mx-auto flex w-full max-w-md flex-1 items-center px-4 pb-16">
         {children}
       </main>
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
+        <p className="text-center font-mono text-[0.6rem] tracking-[0.2em] text-muted-foreground uppercase">
+          {builderCredit}
+        </p>
+      </footer>
     </div>
   );
 }
