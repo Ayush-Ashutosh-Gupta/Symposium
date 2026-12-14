@@ -1,8 +1,11 @@
 /**
  * Symposium-AI key rotation (in memory only).
  *
- * Keys come from the server-only environment variable `AI_KEYS`,
- * comma-separated, at most 5 are used. When a key is told to slow down
+ * Keys come from five server-only settings, `LiteRouter_1` to
+ * `LiteRouter_5`, in that order. Any subset works: missing names are
+ * skipped and the rest still pool. When none of the five is set, the old
+ * `AI_KEYS` (comma-separated) and `AI_KEY` names still work. At most 5
+ * keys are used. When a key is told to slow down
  * (HTTP 429) or the service errors (HTTP 500), that key cools down for the
  * time the service asks for (Retry-After), or 60 seconds by default, and
  * the next key is tried. The same key is never picked twice in a row.
@@ -16,6 +19,18 @@
 
 export const MAX_KEYS = 5;
 export const DEFAULT_COOLDOWN_MS = 60_000;
+
+/** The five pooled settings, in the order they are used. Never renamed. */
+export const POOL_ENV_NAMES = [
+  "LiteRouter_1",
+  "LiteRouter_2",
+  "LiteRouter_3",
+  "LiteRouter_4",
+  "LiteRouter_5",
+] as const;
+
+/** Older names, still read when none of the five is set. */
+const LEGACY_ENV_NAMES = ["AI_KEYS", "AI_KEY"] as const;
 
 /** Read and clean the configured keys: trim, drop empties, cap at 5. */
 export function parseKeys(raw: string | undefined): string[] {
@@ -109,9 +124,28 @@ export function resetKeyPool(): void {
   keyPool.cooldownUntil = [];
 }
 
+/**
+ * The pooled keys from an environment map: the five named settings in
+ * order, else the old names. Missing names are skipped, never an error.
+ */
+export function readEnvKeys(env: Record<string, string | undefined>): string[] {
+  const named: string[] = [];
+  for (const name of POOL_ENV_NAMES) {
+    const value = env[name]?.trim();
+    if (value) named.push(value);
+  }
+  const pooled = parseKeys(named.join(","));
+  if (pooled.length > 0) return pooled;
+  for (const name of LEGACY_ENV_NAMES) {
+    const legacy = parseKeys(env[name]);
+    if (legacy.length > 0) return legacy;
+  }
+  return [];
+}
+
 /** Keys currently configured on the server. Never sent to the browser. */
 export function readKeys(): string[] {
-  return parseKeys(process.env.AI_KEYS);
+  return readEnvKeys(process.env as Record<string, string | undefined>);
 }
 
 /**

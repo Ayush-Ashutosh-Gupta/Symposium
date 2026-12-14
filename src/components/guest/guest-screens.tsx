@@ -149,7 +149,11 @@ export function GuestCanvas() {
   );
 }
 
-export function GuestProfile() {
+export function GuestProfile({
+  modelOptions = [],
+}: {
+  modelOptions?: { key: string; label: string }[];
+} = {}) {
   const { ready, state } = useGuest();
   const guest = useGuestApiMemo();
   if (!ready) return <GuestSkeleton label="Loading profile" />;
@@ -168,6 +172,7 @@ export function GuestProfile() {
       workspaceName={state.profile.workspaceName || null}
       aiConsent={state.profile.aiConsentForPersonal}
       stats={guestStudyStats(state)}
+      modelOptions={modelOptions}
     />
   );
 }

@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { getSessionUser } from "@/lib/auth/session";
+import { modelIdForKey } from "@/lib/ai/catalog";
+import { MODEL_COOKIE, parseModelKey } from "@/lib/ai/model-choice";
 import {
   toFieldErrors,
   firstError,
@@ -60,6 +63,12 @@ import {
   draftObservation,
 } from "@/lib/ai/service";
 import type { Stage2 } from "@/lib/entities/content";
+
+/** The model picked in this browser, resolved on the server. */
+async function chosenModelId(): Promise<string> {
+  const jar = await cookies();
+  return modelIdForKey(parseModelKey(jar.get(MODEL_COOKIE)?.value));
+}
 
 export type CreateEntityState = {
   status: "idle" | "saved" | "error";
@@ -209,6 +218,7 @@ export async function createEntityAction(input: {
       note: parsed.data.note,
       relatedTitles: existing.ok ? existing.data.map((e) => e.title) : [],
       context: input.attachmentContextText,
+      model: await chosenModelId(),
     });
     if (draft.ok) {
       const saved = await saveWholeObservation(
@@ -562,6 +572,7 @@ export async function aiDraftAction(
       note: entity.data.note ?? "",
       relatedTitles: all.ok ? all.data.map((e) => e.title) : [],
       context,
+      model: await chosenModelId(),
     });
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data, message: draft.data.partial };
@@ -572,6 +583,7 @@ export async function aiDraftAction(
     const draft = await draftStage1(
       entity.data.title,
       await attachmentContext(user.id, entityId),
+      await chosenModelId(),
     );
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data };
@@ -582,6 +594,7 @@ export async function aiDraftAction(
     const draft = await draftStage2(
       entity.data.title,
       await attachmentContext(user.id, entityId),
+      await chosenModelId(),
     );
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data };
@@ -603,7 +616,7 @@ export async function aiDraftAction(
         ok: false,
         message: "Write some text first, then ask AI to expand it.",
       };
-    const draft = await draftExpansion(text);
+    const draft = await draftExpansion(text, await chosenModelId());
     if (!draft.ok) return { ok: false, message: draft.message };
     return { ok: true, draft: draft.data };
   }
@@ -700,6 +713,7 @@ export async function compareAction(input: {
     recordText,
     answerText: effectiveAnswer,
     source: input.source,
+    model: await chosenModelId(),
   });
   if (!drafted.ok) return { ok: false, message: drafted.message };
   const saved = await saveComparison(

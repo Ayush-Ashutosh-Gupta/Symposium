@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { ModelChoice } from "@/lib/ai/catalog-pure";
+import {
+  MODEL_COOKIE,
+  parseModelKey,
+  readCookie,
+  saveModelChoice,
+} from "@/lib/ai/model-choice";
+
+/**
+ * Free-model picker (Symposium-AI).
+ *
+ * The list is made on the server and cached there; this component only
+ * draws it. Each choice carries a short key, never a model id, so no
+ * provider name and no endpoint can appear on screen. The choice is
+ * saved in this browser and used for the next draft. No choice means the
+ * server default.
+ */
+export function ModelPicker({ choices }: { choices: ModelChoice[] }) {
+  const [key, setKey] = useState("");
+
+  // The saved choice is in a cookie, so it is read after the page is up.
+  // The server sees the same cookie and uses it for the next draft.
+  useEffect(() => {
+    setKey(parseModelKey(readCookie(document.cookie, MODEL_COOKIE)));
+  }, []);
+
+  function choose(next: string) {
+    saveModelChoice(next);
+    setKey(parseModelKey(next));
+  }
+
+  if (choices.length === 0) {
+    return (
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        The free model list is not ready right now. Drafts still work on the
+        standard model.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        htmlFor="ai-model"
+        className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase"
+      >
+        Model
+      </label>
+      <div className="relative">
+        <select
+          id="ai-model"
+          value={key}
+          onChange={(event) => choose(event.target.value)}
+          className="h-11 w-full appearance-none rounded-xl border border-border/10 bg-foreground/4 px-3.5 pr-9 text-sm text-foreground transition-colors duration-300 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+        >
+          <option value="">Automatic</option>
+          {choices.map((choice) => (
+            <option key={choice.key} value={choice.key}>
+              {choice.label}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground"
+        >
+          ▾
+        </span>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Free models only. Your choice is saved in this browser and used for your
+        next draft. Automatic uses the standard model.
+      </p>
+    </div>
+  );
+}
