@@ -149,6 +149,12 @@ These are product requirements, not preferences:
 3. The database is the source of truth for authorization. Frontend checks are
    for experience only.
 
+## Hosted setup (Netlify)
+
+On Netlify, set the five server variables `LiteRouter_1`, `LiteRouter_2`,
+`LiteRouter_3`, `LiteRouter_4` and `LiteRouter_5` as site environment variables
+before you deploy, so the hosted build can make AI drafts.
+
 ## Credits
 
 AAG Studios - AAG AI Maniac Builder

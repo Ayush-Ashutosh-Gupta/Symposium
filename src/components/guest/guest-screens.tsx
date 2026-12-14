@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import dynamic from "next/dynamic";
 import { useGuest } from "@/components/guest/guest-provider";
 import { useGuestApiMemo } from "@/components/guest/guest-screens-hooks";
 import {
@@ -12,8 +13,23 @@ import {
 import { WorkspaceScreen } from "@/components/workspace/workspace-screen";
 import { DetailScreen } from "@/components/workspace/detail-screen";
 import { CanvasScreen } from "@/components/canvas/canvas-screen";
-import { PlaygroundPanels } from "@/components/playground/playground-screen";
 import { ProfileScreen } from "@/components/profile/profile-screen";
+
+/*
+ * The practice board (about 900 lines) only belongs to the canvas
+ * screen. Loading it apart keeps its code out of the first paint of
+ * every other page, which all share this module; the canvas shows
+ * the same quiet skeleton while the board chunk arrives.
+ */
+const PlaygroundPanels = dynamic(
+  () =>
+    import("@/components/playground/playground-screen").then((m) => ({
+      default: m.PlaygroundPanels,
+    })),
+  {
+    loading: () => <GuestSkeleton label="Loading practice board" />,
+  },
+);
 
 function GuestSkeleton({ label }: { label: string }) {
   return (

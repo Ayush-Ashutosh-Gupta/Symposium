@@ -502,6 +502,7 @@ export function CanvasScreen({
     };
   };
 
+  const flushTimerRef = useRef<number | null>(null);
   const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey) event.preventDefault();
     const el = viewportRef.current;
@@ -521,7 +522,15 @@ export function CanvasScreen({
       tx: mx - worldX * nextScale,
       ty: my - worldY * nextScale,
     });
-    setTransform({ ...transformRef.current });
+    // Syncing state on every wheel event re-renders every card and link
+    // string per tick. The DOM already shows the zoom; state only has
+    // to catch up once the wheel rests, and once on unmount.
+    if (flushTimerRef.current === null) {
+      flushTimerRef.current = window.setTimeout(() => {
+        flushTimerRef.current = null;
+        setTransform({ ...transformRef.current });
+      }, 120);
+    }
   };
 
   const selectedCard = selectedId
