@@ -5,7 +5,7 @@ import {
   stage2DraftSchema,
 } from "@/lib/ai/schemas";
 
-describe("AI draft schemas (M04, ADR 0006)", () => {
+describe("AI draft schemas (M04, ADR 0011)", () => {
   it("accepts a Stage 1 draft with defaults for missing fields", () => {
     const parsed = stage1DraftSchema.safeParse({ hook: "A hook" });
     expect(parsed.success).toBe(true);

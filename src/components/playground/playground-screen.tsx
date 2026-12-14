@@ -603,7 +603,7 @@ export function PlaygroundScreen() {
                 AI lab — draft only
               </h2>
               <span className="ml-auto font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
-                Vireonix · no key
+                The app AI
               </span>
             </header>
             <p className="text-xs leading-relaxed text-muted-foreground">

@@ -31,8 +31,8 @@ What you can do:
   full editor, links, tags, sources and notebook.
 - Read Stage 1 in the editor; reveal Stage 2 only through the protected
   reveal action (per entry, recorded, hideable).
-- Draft Stage 1, Stage 2 and text expansions with the Vireonix Keyless AI
-  (no key). Drafts land in the editor only. Personal entries need your AI
+- Draft Stage 1, Stage 2 and text expansions with the app's server-side AI.
+  Drafts land in the editor only. Personal entries need your AI
   consent in `/profile` plus a confirmation in the editor.
 - See your knowledge graph at `/graph`, built only from your own links.
 - Keep notes, equations and a checklist on every entry.

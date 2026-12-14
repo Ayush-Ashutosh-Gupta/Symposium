@@ -747,6 +747,8 @@ export function guestExport(state: GuestState) {
   return {
     format: "symposium-guest-export",
     version: 1,
+    app: "Symposium",
+    by: "AAG Studios - AAG AI Maniac Builder",
     exportedAt: new Date().toISOString(),
     profile: state.profile,
     entities: toEntityRecords(state).map((record) => {

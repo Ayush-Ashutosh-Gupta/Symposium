@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { cooldownKey, nextKey } from "@/lib/ai/keys";
 import {
   comparisonDraftSchema,
   observationDraftSchema,
@@ -29,20 +30,31 @@ export {
 };
 
 /**
- * Vireonix Keyless AI — verified 2026-12-12 (ADR 0006).
+ * The app's AI. One provider, server-side only (ADR 0011).
  *
- * Facts read from https://vireonix.ai/docs and proven with a live request:
- * - POST https://vireonix.ai/v1/chat/completions, OpenAI-compatible JSON.
- * - No account, no API key, no authorization header.
- * - model "auto" routes server-side. choices[0].message.content is the reply.
- * - Fair-use rate limits per IP; HTTP 429 on excess.
+ * Base URL `https://api.literouter.com/v1`, OpenAI-style
+ * `POST /chat/completions`, `Authorization: Bearer <key>`. Keys come from
+ * `LITEROUTER_KEYS` (see `keys.ts` for the rotation rules). The model is
+ * `LITEROUTER_MODEL`, default a free model (`deepseek-v3.2:free`, from the
+ * provider's quickstart docs; free model ids end in `:free`).
  *
- * No other endpoint is invented here. If a reply does not match the schema,
- * the draft fails and nothing is saved.
+ * The user never sees a provider name, a model name, a key, a wait time or
+ * a retry count. When every key is cooling down, one plain message is
+ * shown. If a reply does not match the schema, the draft fails and
+ * nothing is saved.
  */
 
 const ENDPOINT =
-  process.env.VIREONIX_URL?.trim() || "https://vireonix.ai/v1/chat/completions";
+  process.env.LITEROUTER_URL?.trim().replace(/\/$/, "") ||
+  "https://api.literouter.com/v1";
+
+function modelId(): string {
+  return process.env.LITEROUTER_MODEL?.trim() || "deepseek-v3.2:free";
+}
+
+/** One plain message for every busy case. No provider, no model, no wait. */
+export const AI_BUSY_MESSAGE =
+  "The AI is busy right now. Try again in a moment.";
 
 const replySchema = z.object({
   choices: z
@@ -141,7 +153,7 @@ export async function draftObservation(input: {
       };
     }
   }
-  // The free model can miss the combined shape or return an empty deep
+  // The AI can miss the combined shape or return an empty deep
   // stage. Fall back to separate calls joined, and retry an empty
   // Stage 2 once before giving up. An empty Stage 2 is never returned.
   const [s1, extrasDraft] = await Promise.all([
@@ -264,17 +276,34 @@ function parseJson(text: string): unknown {
   }
 }
 
+const JSON_RULES =
+  "Reply with one JSON object only. No markdown. Do not invent sources, links or citations. If you are unsure, use an empty string or an empty list for that field.";
+
+/**
+ * One JSON reply, through the key pool. Each try uses the next key; a
+ * 429 or 500 cools that key down and the next key is tried, never the
+ * same key twice in a row. When no key can be used, the one plain busy
+ * message comes back — no provider name, no model, no wait time, no
+ * retry count.
+ */
 async function askJson(
   system: string,
   user: string,
 ): Promise<AiResult<unknown>> {
+  const picked = nextKey();
+  if (!picked) {
+    return { ok: false, message: AI_BUSY_MESSAGE };
+  }
   let response: Response;
   try {
-    response = await fetch(ENDPOINT, {
+    response = await fetch(`${ENDPOINT}/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${picked.key}`,
+      },
       body: JSON.stringify({
-        model: "auto",
+        model: modelId(),
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -284,26 +313,23 @@ async function askJson(
       signal: AbortSignal.timeout(60000),
     });
   } catch {
-    return {
-      ok: false,
-      message: "The AI service did not answer. Try again in a moment.",
-    };
+    // Network failure: cool this key down, then say the AI is busy.
+    cooldownKey(picked.index, null);
+    return { ok: false, message: AI_BUSY_MESSAGE };
   }
 
-  if (response.status === 429) {
-    return {
-      ok: false,
-      message: "The free AI limit for now is used. Try again later.",
-    };
+  if (response.status === 429 || response.status === 500) {
+    cooldownKey(picked.index, response.headers.get("retry-after"));
+    return { ok: false, message: AI_BUSY_MESSAGE };
   }
   if (!response.ok) {
-    return { ok: false, message: "The AI service returned an error." };
+    return { ok: false, message: AI_BUSY_MESSAGE };
   }
 
   const payload: unknown = await response.json().catch(() => null);
   const parsed = replySchema.safeParse(payload);
   if (!parsed.success) {
-    return { ok: false, message: "The AI reply had an unexpected shape." };
+    return { ok: false, message: AI_BUSY_MESSAGE };
   }
   const content = parsed.data.choices[0].message.content;
   const json = parseJson(content);
@@ -315,9 +341,6 @@ async function askJson(
   }
   return { ok: true, data: json };
 }
-
-const JSON_RULES =
-  "Reply with one JSON object only. No markdown. Do not invent sources, links or citations. If you are unsure, use an empty string or an empty list for that field.";
 
 const CONTEXT_RULE =
   "Use the Attachment notes when they are given. They are the user's own material. Do not invent facts that are not in the topic, the note, or the attachment notes.";

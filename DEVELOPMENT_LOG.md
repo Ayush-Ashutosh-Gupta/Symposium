@@ -109,7 +109,7 @@ Mobile (390px) screenshots confirm the glass layout holds.
 - **M03 Observation and Connection workspaces:** Stage 1 fields, Sources,
   and Stage 2 in its own column. Reveal is one server action, per entity,
   persistent and hideable (ADR 0004); list pages never carry a Stage 2 body.
-- **M04 Vireonix AI:** verified keyless OpenAI-compatible endpoint
+- **M04 AI:** server-side drafts, one provider only (ADR 0011)
   (ADR 0006). Stage 1, Stage 2 and expansion drafts are Zod-validated,
   land in the editor only, and personal content needs profile consent plus
   editor confirmation. A live one-word request returned OK.

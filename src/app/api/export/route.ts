@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/lib/auth/session";
+import { builderCredit, siteConfig } from "@/config/site";
 import { exportEntities } from "@/lib/entities/queries";
 
 /**
@@ -23,6 +24,8 @@ export async function GET() {
 
   const body = JSON.stringify(
     {
+      app: siteConfig.name,
+      by: builderCredit,
       exportedAt: new Date().toISOString(),
       count: result.data.length,
       entities: result.data,
