@@ -10,6 +10,13 @@ import {
   type ReactNode,
 } from "react";
 import {
+  applyPattern,
+  DEFAULT_PATTERN,
+  readSavedPattern,
+  savePattern,
+  type BackgroundPattern,
+} from "@/lib/theme/pattern";
+import {
   applyTheme,
   DEFAULT_THEME,
   getPreset,
@@ -22,14 +29,18 @@ import {
 type ThemeContextValue = {
   theme: ThemeId;
   mode: "light" | "dark";
+  pattern: BackgroundPattern;
   setTheme: (id: ThemeId) => void;
   toggleMode: () => void;
+  setPattern: (pattern: BackgroundPattern) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
+  const [pattern, setPatternState] =
+    useState<BackgroundPattern>(DEFAULT_PATTERN);
 
   // The inline script in the root layout has already applied the saved
   // theme before first paint. Read it in a microtask so controls show the
@@ -46,7 +57,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         applyTheme(saved);
         setThemeState(saved);
       }
+      const painted = document.documentElement.dataset.pattern;
+      const savedPattern =
+        (painted as BackgroundPattern | undefined) ?? readSavedPattern();
+      if (savedPattern === "dots") setPatternState("dots");
     });
+  }, []);
+
+  const setPattern = useCallback((next: BackgroundPattern) => {
+    applyPattern(next);
+    savePattern(next);
+    setPatternState(next);
   }, []);
 
   const setTheme = useCallback((id: ThemeId) => {
@@ -68,8 +89,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, mode: getPreset(theme).mode, setTheme, toggleMode }),
-    [theme, setTheme, toggleMode],
+    () => ({
+      theme,
+      mode: getPreset(theme).mode,
+      pattern,
+      setTheme,
+      toggleMode,
+      setPattern,
+    }),
+    [theme, pattern, setTheme, toggleMode, setPattern],
   );
 
   return (
