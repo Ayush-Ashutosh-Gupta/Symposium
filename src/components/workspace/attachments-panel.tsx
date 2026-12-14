@@ -98,6 +98,46 @@ export function AttachmentsPanel({
     { id: string; name: string; file: File }[]
   >([]);
   const [openImage, setOpenImage] = useState<Attachment | null>(null);
+  const imageCloseRef = useRef<() => void>(() => setOpenImage(null));
+  const imageOpenRef = useRef(false);
+  useEffect(() => {
+    imageCloseRef.current = () => setOpenImage(null);
+  });
+
+  // Image viewer: Escape closes, page scroll locks behind it, and Back
+  // closes it (history entry pushed on open, popped on any close).
+  useEffect(() => {
+    if (!openImage) return;
+    if (!imageOpenRef.current) {
+      imageOpenRef.current = true;
+      window.history.pushState({ imageViewer: true }, "");
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        imageCloseRef.current();
+        if (
+          history.state &&
+          typeof history.state === "object" &&
+          (history.state as { imageViewer?: boolean }).imageViewer
+        ) {
+          window.history.back();
+        }
+      }
+    }
+    function onPop() {
+      imageCloseRef.current();
+    }
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("popstate", onPop);
+      document.body.style.overflow = prevOverflow;
+      imageOpenRef.current = false;
+    };
+  }, [openImage]);
   const [durations, setDurations] = useState<Record<string, number>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -639,6 +679,13 @@ export function AttachmentsPanel({
           aria-label={`${openImage.name} full size`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setOpenImage(null)}
+          onWheel={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onTouchMove={(event) => {
+            if (event.target === event.currentTarget) event.preventDefault();
+          }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

@@ -28,6 +28,15 @@ export function GraphScreen({ entities, guestMode }: Props) {
     [entities],
   );
 
+  // Selection derived state, computed once per selection (not per render).
+  const selectedEdges = useMemo(() => {
+    const sel = graph.nodes.find((n) => n.id === selectedId) ?? null;
+    if (!sel) return [];
+    return graph.edges.filter(
+      (e) => e.sourceId === sel.id || e.targetId === sel.id,
+    );
+  }, [graph, selectedId]);
+
   const positions = useMemo(() => {
     const map = new Map<string, { x: number; y: number }>();
     const count = graph.nodes.length;
@@ -48,11 +57,6 @@ export function GraphScreen({ entities, guestMode }: Props) {
   }, [graph.nodes]);
 
   const selected = graph.nodes.find((n) => n.id === selectedId) ?? null;
-  const selectedEdges = selected
-    ? graph.edges.filter(
-        (e) => e.sourceId === selected.id || e.targetId === selected.id,
-      )
-    : [];
 
   return (
     <div className="flex flex-col gap-5">

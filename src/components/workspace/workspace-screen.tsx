@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, LogOut, Trash2, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
@@ -55,6 +55,35 @@ export function WorkspaceScreen({
   const [query, setQuery] = useState("");
   const [notices, setNotices] = useState<NotificationItem[]>([]);
   const [pendingDelete, setPendingDelete] = useState<EntityRecord | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const deleteCloseRef = useRef<() => void>(() => setPendingDelete(null));
+  const deletePushedRef = useRef(false);
+  useEffect(() => {
+    deleteCloseRef.current = () => setPendingDelete(null);
+  });
+
+  // Lock page scroll behind the delete dialog (wheel/touch scroll) and push a
+  // history entry so Back closes the dialog instead of leaving the app,
+  // which is what the modal behavior spec requires. Escape handled by
+  // SplitConfirm (onCancel wires here), which also pops the entry.
+  useEffect(() => {
+    if (!pendingDelete) return;
+    if (!deletePushedRef.current) {
+      deletePushedRef.current = true;
+      window.history.pushState({ deleteDialog: true }, "");
+    }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onPop() {
+      deleteCloseRef.current();
+    }
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      document.body.style.overflow = prev;
+      deletePushedRef.current = false;
+    };
+  }, [pendingDelete]);
 
   const activeType: EntityType = entityTypes[tab];
   const visible = useMemo(() => {
@@ -72,6 +101,18 @@ export function WorkspaceScreen({
       return title.includes(q) || note.includes(q) || tags.includes(q);
     });
   }, [entities, activeType, query]);
+
+  const counts = useMemo(() => {
+    const c = {
+      observation: 0,
+      self_observation: 0,
+      connection: 0,
+      self_string: 0,
+    } as Record<string, number>;
+    for (const e of entities) c[e.entityType] = (c[e.entityType] ?? 0) + 1;
+    return c;
+  }, [entities]);
+  void counts;
 
   function notify(label: string) {
     setNotices((current) =>
@@ -307,6 +348,17 @@ export function WorkspaceScreen({
           onClick={(event) => {
             if (event.target === event.currentTarget) setPendingDelete(null);
           }}
+          onWheel={(event) => {
+            // Keep the page behind the modal still while the dialog is open.
+            // Wheel events do not bubble from the page here, so stop them at
+            // the dialog and prevent scroll chaining to the document.
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onTouchMove={(event) => {
+            if (event.target === event.currentTarget) event.preventDefault();
+          }}
+          ref={dialogRef}
         >
           <div className="glass-raised glass-edge-line w-full max-w-md rounded-3xl p-6">
             <p className="mb-4 text-xs leading-relaxed text-muted-foreground">
@@ -318,7 +370,16 @@ export function WorkspaceScreen({
               cancelLabel="Keep"
               confirmLabel="Delete"
               resultLabel="Entry deleted"
-              onCancel={() => setPendingDelete(null)}
+              onCancel={() => {
+                setPendingDelete(null);
+                if (
+                  history.state &&
+                  typeof history.state === "object" &&
+                  (history.state as { deleteDialog?: boolean }).deleteDialog
+                ) {
+                  window.history.back();
+                }
+              }}
               onConfirm={async () => {
                 const result = guest
                   ? await guest.deleteEntity(pendingDelete.id)
