@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +41,61 @@ export function SplitConfirm({
 }: SplitConfirmProps) {
   const [phase, setPhase] = useState<Phase>(startAt);
   const [busy, setBusy] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const lastFocusRef = useRef<Element | null>(null);
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
+
+  // Keep focus inside the confirm panel while it is open, and restore focus
+  // on close. This matches role="dialog" expectations and keeps Tab from
+  // wandering behind the modal.
+  useEffect(() => {
+    if (startAt !== "split") return;
+    lastFocusRef.current = document.activeElement;
+    const root = rootRef.current;
+    const panel = root?.closest(
+      '[role="dialog"], [role="alertdialog"]',
+    ) as HTMLElement | null;
+    const scope: HTMLElement = panel ?? root ?? document.body;
+    const focusables = () =>
+      Array.from(
+        scope.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+      );
+    const first = focusables()[0];
+    first?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCancelRef.current?.();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (!list.length) return;
+      const active = document.activeElement as HTMLElement | null;
+      const idx = active ? list.indexOf(active) : -1;
+      if (event.shiftKey) {
+        if (idx <= 0) {
+          event.preventDefault();
+          list[list.length - 1].focus();
+        }
+      } else if (idx === list.length - 1 || idx === -1) {
+        event.preventDefault();
+        list[0].focus();
+      }
+    }
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      const prev = lastFocusRef.current as HTMLElement | null;
+      if (prev && typeof prev.focus === "function") prev.focus();
+    };
+  }, [startAt]);
 
   useEffect(() => {
     if (phase !== "done") return;
@@ -59,7 +114,7 @@ export function SplitConfirm({
   }
 
   return (
-    <div className="flex flex-col items-center gap-5">
+    <div ref={rootRef} className="flex flex-col items-center gap-5">
       <p
         className={cn(
           "text-center text-[0.65rem] tracking-[0.3em] uppercase transition-colors duration-500",
