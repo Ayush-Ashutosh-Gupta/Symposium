@@ -25,13 +25,15 @@ type Phase = "idle" | "split" | "done";
  *
  * Without a `startAt` of "split" it opens as a single capsule, which is useful
  * as a demo. Real screens open it already split, next to the item at risk.
+ * The idle capsule is hidden from assistive tech in the split phase, and its
+ * button is disabled, so keyboard and screen-reader users cannot reach it.
  */
 export function SplitConfirm({
-  prompt = "Confirm deploy?",
-  idleLabel = "Deploy to production",
+  prompt = "Confirm?",
+  idleLabel = "Review",
   cancelLabel = "Cancel",
   confirmLabel = "Confirm",
-  resultLabel = "Build shipped",
+  resultLabel = "Done",
   startAt = "idle",
   hint,
   onConfirm,
@@ -70,6 +72,8 @@ export function SplitConfirm({
       <div className="relative h-16 w-full max-w-[340px]">
         <button
           type="button"
+          aria-hidden={phase !== "idle"}
+          tabIndex={phase === "idle" ? 0 : -1}
           onClick={() => setPhase("split")}
           disabled={phase !== "idle"}
           className={cn(

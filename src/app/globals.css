@@ -174,8 +174,8 @@
    * Dark values are luminous on near-black glass; light values are darker
    * for contrast on white. Base stays monochrome glass everywhere else.
    */
-  --accent-signal: oklch(0.62 0.07 190);
-  --accent-signal-soft: oklch(0.62 0.07 190 / 14%);
+  --accent-signal: oklch(0.46 0.06 190);
+  --accent-signal-soft: oklch(0.46 0.06 190 / 14%);
   --accent-signal-track: oklch(1 0 0 / 12%);
 
   /* Glass surfaces. */
