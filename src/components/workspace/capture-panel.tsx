@@ -5,6 +5,8 @@ import { UploadCloud } from "lucide-react";
 import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
 import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import { createEntityAction } from "@/app/(app)/workspace/actions";
+import { draftObservation } from "@/lib/ai/service";
+import { resolveModelId } from "@/lib/ai/model-store";
 import type { GuestApi } from "@/lib/guest/api";
 import { entityTypeMeta, entityTypes } from "@/lib/entities/format";
 import {
@@ -13,7 +15,6 @@ import {
   type FieldErrors,
 } from "@/lib/entities/validation";
 import type { EntityType } from "@/lib/supabase/database.types";
-import type { Stage2 } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
 import {
   attachmentError,
@@ -143,44 +144,25 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
         let aiWarning: string | undefined;
         if (entityType === "observation" && generateWithAi) {
           try {
-            const response = await fetch("/api/guest-ai", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                entityId: "00000000-0000-4000-8000-000000000000",
-                target: "observation",
-                consent: true,
-                title,
-                text: note,
-                entityType,
-                aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
-                relatedTitles: guest.stats.entities.map((e) => e.title),
-                context: attachmentTextForContext(
-                  staged.map((s) => s.attachment),
-                ),
-              }),
+            const context = attachmentTextForContext(
+              staged.map((s) => s.attachment),
+            );
+            const r = await draftObservation({
+              title,
+              note,
+              relatedTitles: guest.stats.entities.map((e) => e.title),
+              context,
+              model: resolveModelId(),
             });
-            const data = (await response.json().catch(() => ({}))) as {
-              ok: boolean;
-              message?: string;
-              draft?: {
-                stage1?: unknown;
-                stage2?: Stage2;
-                tags?: string[];
-                summary?: string;
-                selfString?: { title: string; interpretation: string };
-                relatedTitles?: { title: string; shared?: string }[];
-              };
-            };
-            if (data.ok && data.draft) {
-              stage1 = data.draft.stage1;
-              stage2 = data.draft.stage2;
-              aiWarning = data.message;
+            if (r.ok && r.data) {
+              stage1 = r.data.stage1;
+              stage2 = r.data.stage2;
+              aiWarning = r.data.partial;
               extras = {
-                tags: data.draft.tags,
-                summary: data.draft.summary,
-                selfString: data.draft.selfString,
-                relatedTitles: data.draft.relatedTitles,
+                tags: r.data.tags,
+                summary: r.data.summary,
+                selfString: r.data.selfString,
+                relatedTitles: r.data.relatedTitles,
               };
             } else {
               aiWarning =
@@ -222,7 +204,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           entityType,
           title,
           note,
-          generateWithAi: entityType === "observation" && generateWithAi,
+          generateWithAi: false,
           attachmentContextText: attachmentTextForContext(
             staged.map((s) => s.attachment),
           ),
@@ -241,6 +223,52 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
               attachment: item.attachment,
               fileBase64: base64,
             });
+          }
+          if (entityType === "observation" && generateWithAi) {
+            setAiBusy(true);
+            try {
+              const context = attachmentTextForContext(
+                staged.map((s) => s.attachment),
+              );
+              const r = await draftObservation({
+                title,
+                note,
+                relatedTitles: [],
+                context,
+                model: resolveModelId(),
+              });
+              if (r.ok && r.data) {
+                const {
+                  saveStage1Action,
+                  saveStage2Action,
+                  saveObservationExtrasAction,
+                } = await import("@/app/(app)/workspace/actions");
+                await saveStage1Action({
+                  id: result.entityId,
+                  stage1: r.data.stage1,
+                });
+                await saveStage2Action({
+                  id: result.entityId,
+                  stage2: r.data.stage2,
+                });
+                await saveObservationExtrasAction({
+                  id: result.entityId,
+                  tags: r.data.tags,
+                  summary: r.data.summary,
+                  selfString: r.data.selfString,
+                  relatedTitles: r.data.relatedTitles,
+                });
+                result.aiWarning = r.data.partial;
+              } else {
+                result.aiWarning =
+                  "The entry was saved without AI text. Open it and use Generate whole Observation, or write it yourself.";
+              }
+            } catch {
+              result.aiWarning =
+                "The entry was saved without AI text. Open it and use Generate whole Observation, or write it yourself.";
+            } finally {
+              setAiBusy(false);
+            }
           }
         }
         setAiBusy(false);

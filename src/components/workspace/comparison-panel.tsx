@@ -4,6 +4,8 @@ import { useState } from "react";
 import { GitCompareArrows, RefreshCw } from "lucide-react";
 import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import { compareAction } from "@/app/(app)/workspace/actions";
+import { draftComparison } from "@/lib/ai/service";
+import { resolveModelId } from "@/lib/ai/model-store";
 import type { Comparison } from "@/lib/entities/comparison";
 import type { Stage2 } from "@/lib/entities/content";
 import type { GuestApi } from "@/lib/guest/api";
@@ -247,43 +249,30 @@ export function ComparisonPanel({
     setError(null);
     try {
       if (guest) {
-        const response = await fetch("/api/guest-ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId,
-            target: "comparison",
-            consent: true,
-            title,
-            text: effective,
-            recordText: stage2Text,
-            source,
-            entityType: "observation",
-            aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
-          }),
+        const r = await draftComparison({
+          title,
+          recordText: stage2Text,
+          answerText: effective,
+          source,
+          model: resolveModelId(),
         });
-        const data = (await response.json().catch(() => ({}))) as {
-          ok: boolean;
-          message?: string;
-          comparison?: Comparison;
-        };
-        if (!data.ok || !data.comparison) {
+        if (!r.ok) {
           const message =
-            data.message ?? "The comparison did not complete. Try again.";
+            r.message ?? "The comparison did not complete. Try again.";
           setError(message);
           onError?.(message);
           return;
         }
         const saved = await guest.saveComparison({
           id: entityId,
-          comparison: data.comparison,
+          comparison: r.data,
           answerText: effective,
         });
         if (!saved.ok) {
           setError(saved.message ?? "The comparison was not saved.");
           return;
         }
-        setComparison(data.comparison);
+        setComparison(r.data);
         onDone?.("Comparison saved.");
         return;
       }
@@ -291,6 +280,7 @@ export function ComparisonPanel({
         id: entityId,
         source,
         answerText: source === "typed" ? typed : undefined,
+        model: resolveModelId(),
       });
       if (!result.ok) {
         setError(result.message);

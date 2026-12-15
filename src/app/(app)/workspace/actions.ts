@@ -1,10 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { getSessionUser } from "@/lib/auth/session";
-import { modelIdForKey } from "@/lib/ai/catalog";
-import { MODEL_COOKIE, parseModelKey } from "@/lib/ai/model-choice";
 import {
   toFieldErrors,
   firstError,
@@ -19,7 +16,6 @@ import {
   studySessionSchema,
   profileSchema,
   settingsSchema,
-  aiDraftSchema,
   type FieldErrors,
 } from "@/lib/entities/validation";
 import {
@@ -36,39 +32,19 @@ import {
   updateNotebook,
   logStudySession,
   getEntity,
-  getProfile,
   removeAttachment,
   saveComparison,
   updateProfile,
   updateSettings,
-  listEntities,
-  saveWholeObservation,
 } from "@/lib/entities/queries";
 import { z } from "zod";
 import { parseNotebook, stage2CompletenessError } from "@/lib/entities/domain";
 import { stage2Schema } from "@/lib/entities/content";
-import {
-  attachmentSchema,
-  attachmentTextForContext,
-  cleanAttachments,
-  type Attachment,
-} from "@/lib/entities/attachments";
+import { attachmentSchema, type Attachment } from "@/lib/entities/attachments";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { ATTACHMENTS_BUCKET, attachmentPath } from "@/lib/entities/queries";
-import {
-  draftStage1,
-  draftStage2,
-  draftComparison,
-  draftExpansion,
-  draftObservation,
-} from "@/lib/ai/service";
 import type { Stage2 } from "@/lib/entities/content";
-
-/** The model picked in this browser, resolved on the server. */
-async function chosenModelId(): Promise<string> {
-  const jar = await cookies();
-  return modelIdForKey(parseModelKey(jar.get(MODEL_COOKIE)?.value));
-}
+import { draftComparison } from "@/lib/ai/service";
 
 export type CreateEntityState = {
   status: "idle" | "saved" | "error";
@@ -93,26 +69,6 @@ export type AttachmentState =
 
 function failAction(message: string): { ok: false; message: string } {
   return { ok: false, message };
-}
-
-/** Text read from an entry's attachments, for the AI step (ADR 0009). */
-async function attachmentContext(
-  userId: string,
-  entityId: string,
-): Promise<string> {
-  const entity = await getEntity(userId, entityId);
-  if (!entity.ok) return "";
-  const content = entity.data.content as Record<string, unknown>;
-  const raw = content.attachments;
-  const research =
-    typeof content.researchNotes === "string"
-      ? content.researchNotes.trim()
-      : "";
-  const attachmentText = attachmentTextForContext(cleanAttachments(raw));
-  return [attachmentText, research ? `[Research notes]\n${research}` : ""]
-    .filter(Boolean)
-    .join("\n\n")
-    .slice(0, 24000);
 }
 
 /**
@@ -211,39 +167,6 @@ export async function createEntityAction(input: {
   const result = await createEntity(user.id, parsed.data);
   if (!result.ok) return { status: "error", message: result.message };
   let aiWarning: string | undefined;
-  if (parsed.data.generateWithAi && parsed.data.entityType === "observation") {
-    const existing = await listEntities(user.id);
-    const draft = await draftObservation({
-      title: parsed.data.title,
-      note: parsed.data.note,
-      relatedTitles: existing.ok ? existing.data.map((e) => e.title) : [],
-      context: input.attachmentContextText,
-      model: await chosenModelId(),
-    });
-    if (draft.ok) {
-      const saved = await saveWholeObservation(
-        user.id,
-        result.data.id,
-        draft.data.stage1,
-        draft.data.stage2,
-      );
-      if (!saved.ok) {
-        aiWarning = "The entry was saved, but the AI text was not stored.";
-      } else {
-        const extras = await saveObservationExtras(user.id, result.data.id, {
-          tags: draft.data.tags,
-          summary: draft.data.summary,
-          selfString: draft.data.selfString,
-          relatedTitles: draft.data.relatedTitles,
-        });
-        if (!extras.ok) aiWarning = extras.message;
-        else if (draft.data.partial) aiWarning = draft.data.partial;
-      }
-    } else {
-      aiWarning =
-        "The entry was saved without AI text. Open it and use Generate whole Observation, or write it yourself.";
-    }
-  }
   revalidatePath("/workspace");
   revalidatePath("/graph");
   return { status: "saved", entityId: result.data.id, aiWarning };
@@ -530,108 +453,6 @@ export async function saveObservationExtrasAction(input: {
   return { ok: true };
 }
 
-export async function aiDraftAction(
-  input: unknown,
-): Promise<ActionState & { draft?: unknown }> {
-  const user = await requireUser();
-  if (!user)
-    return { ok: false, message: "Your session ended. Sign in again." };
-  const parsed = aiDraftSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: firstError(parsed.error) };
-  const { entityId, target, consent } = parsed.data;
-
-  const entity = await getEntity(user.id, entityId);
-  if (!entity.ok) return { ok: false, message: entity.message };
-
-  const personal =
-    entity.data.entityType === "self_observation" ||
-    entity.data.entityType === "self_string";
-  if (personal) {
-    const profile = await getProfile(user.id, user.email);
-    const allowed =
-      profile.ok && profile.data.settings.aiConsentForPersonal && consent;
-    if (!allowed) {
-      return {
-        ok: false,
-        message:
-          "Personal entries are never sent to AI without your consent. Turn on AI consent in Profile and confirm it here.",
-      };
-    }
-  }
-
-  if (target === "observation") {
-    if (entity.data.entityType !== "observation")
-      return {
-        ok: false,
-        message: "A whole Observation is for Observations only.",
-      };
-    const all = await listEntities(user.id);
-    const context = await attachmentContext(user.id, entityId);
-    const draft = await draftObservation({
-      title: entity.data.title,
-      note: entity.data.note ?? "",
-      relatedTitles: all.ok ? all.data.map((e) => e.title) : [],
-      context,
-      model: await chosenModelId(),
-    });
-    if (!draft.ok) return { ok: false, message: draft.message };
-    return { ok: true, draft: draft.data, message: draft.data.partial };
-  }
-  if (target === "stage1") {
-    if (entity.data.entityType !== "observation")
-      return { ok: false, message: "Stage 1 is for Observations." };
-    const draft = await draftStage1(
-      entity.data.title,
-      await attachmentContext(user.id, entityId),
-      await chosenModelId(),
-    );
-    if (!draft.ok) return { ok: false, message: draft.message };
-    return { ok: true, draft: draft.data };
-  }
-  if (target === "stage2") {
-    if (entity.data.entityType !== "observation")
-      return { ok: false, message: "Stage 2 is for Observations." };
-    const draft = await draftStage2(
-      entity.data.title,
-      await attachmentContext(user.id, entityId),
-      await chosenModelId(),
-    );
-    if (!draft.ok) return { ok: false, message: draft.message };
-    return { ok: true, draft: draft.data };
-  }
-  if (target === "expand") {
-    const content = entity.data.content as {
-      body?: string;
-      interpretation?: string;
-      explanation?: string;
-    };
-    const text =
-      content.body ||
-      content.interpretation ||
-      content.explanation ||
-      entity.data.note ||
-      "";
-    if (!text.trim())
-      return {
-        ok: false,
-        message: "Write some text first, then ask AI to expand it.",
-      };
-    const draft = await draftExpansion(text, await chosenModelId());
-    if (!draft.ok) return { ok: false, message: draft.message };
-    return { ok: true, draft: draft.data };
-  }
-  // connections: suggest related entries from the user's own list (no AI text is saved)
-  const all = await listEntities(user.id);
-  if (!all.ok) return { ok: false, message: all.message };
-  const others = all.data.filter(
-    (e) => e.id !== entityId && e.entityType === "observation",
-  );
-  return {
-    ok: true,
-    draft: { candidates: others.map((e) => ({ id: e.id, title: e.title })) },
-  };
-}
-
 export type ComparisonActionState =
   | { ok: true; comparison: import("@/lib/entities/comparison").Comparison }
   | { ok: false; message: string };
@@ -645,6 +466,7 @@ export async function compareAction(input: {
   id: string;
   source: "typed" | "stage2";
   answerText?: string;
+  model?: string;
 }): Promise<ComparisonActionState> {
   const user = await requireUser();
   if (!user) return { ok: false, message: "You need an account for that." };
@@ -713,7 +535,7 @@ export async function compareAction(input: {
     recordText,
     answerText: effectiveAnswer,
     source: input.source,
-    model: await chosenModelId(),
+    model: input.model,
   });
   if (!drafted.ok) return { ok: false, message: drafted.message };
   const saved = await saveComparison(

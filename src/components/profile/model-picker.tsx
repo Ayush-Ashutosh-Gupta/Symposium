@@ -1,73 +1,57 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import type { ModelChoice } from "@/lib/ai/catalog-pure";
+import { useEffect, useState } from "react";
+import { buildCatalog, type ModelEntry } from "@/lib/ai/catalog-pure";
 import {
-  browserModelChoice,
-  parseModelKey,
-  saveModelChoice,
-} from "@/lib/ai/model-choice";
+  ensureKiloModels,
+  getSelectedModelId,
+  setSelectedModelId,
+} from "@/lib/ai/model-store";
 
-// The cookie is outside React. subscribe does nothing because nothing in
-// the app notifies it; the value is read again on each render, and the
-// picker's own write gives the new value with a re-render.
-function subscribe(): () => void {
-  return () => undefined;
-}
+const AUTOMATIC_ID = "kilo-auto/free";
 
-function serverSnapshot(): string {
-  return "";
-}
-
-/**
- * Free-model picker (Symposium-AI).
- *
- * The list is fetched in this browser from a server route (see
- * `/api/ai-models`, cached an hour on the server), so the picker works
- * no matter how the page was built. Each choice carries a short key,
- * never a model id, so no provider name and no endpoint can appear on
- * screen. The choice is saved in this browser and used for the next
- * draft. No choice means the server default.
- */
-export function ModelPicker({ choices: initial }: { choices?: ModelChoice[] }) {
-  const [fetched, setFetched] = useState<ModelChoice[] | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+export function ModelPicker() {
+  const [models, setModels] = useState<ModelEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<string>("");
 
   useEffect(() => {
-    if (initial && initial.length > 0) return;
     let off = false;
-    fetch("/api/ai-models", { headers: { Accept: "application/json" } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (off || !data || !Array.isArray(data.choices)) return;
-        setFetched(data.choices as ModelChoice[]);
-      })
-      .catch(() => undefined);
+    (async () => {
+      const raw = await ensureKiloModels();
+      if (off) return;
+      const payload =
+        raw && typeof raw === "object" && "data" in (raw as object)
+          ? (raw as { data: unknown }).data
+          : raw;
+      const entries = buildCatalog(
+        Array.isArray(payload) ? payload : payload,
+      ).filter((e) => e.id !== AUTOMATIC_ID);
+      setModels(entries);
+      setSelected(getSelectedModelId());
+      setLoading(false);
+    })();
     return () => {
       off = true;
     };
-  }, [initial]);
-
-  const choices = initial && initial.length > 0 ? initial : (fetched ?? []);
-
-  // The saved choice is in a cookie, so it is read outside React. The
-  // server sees the same cookie and uses it for the next draft.
-  const savedKey = useSyncExternalStore(
-    subscribe,
-    browserModelChoice,
-    serverSnapshot,
-  );
-  const key = picked ?? savedKey;
+  }, []);
 
   function choose(next: string) {
-    saveModelChoice(next);
-    setPicked(parseModelKey(next));
+    if (next === AUTOMATIC_ID || next === "") {
+      setSelectedModelId("");
+      setSelected("");
+    } else {
+      setSelectedModelId(next);
+      setSelected(next);
+    }
   }
 
-  if (choices.length === 0) {
+  const value = selected || AUTOMATIC_ID;
+
+  if (loading) {
     return (
       <p className="text-xs leading-relaxed text-muted-foreground">
-        The free model list is loading. Drafts still work on the standard model.
+        Loading the free model list…
       </p>
     );
   }
@@ -83,14 +67,14 @@ export function ModelPicker({ choices: initial }: { choices?: ModelChoice[] }) {
       <div className="relative">
         <select
           id="ai-model"
-          value={key}
+          value={value}
           onChange={(event) => choose(event.target.value)}
           className="h-11 w-full appearance-none rounded-xl border border-border/10 bg-foreground/4 px-3.5 pr-9 text-sm text-foreground transition-colors duration-300 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
         >
-          <option value="">Automatic</option>
-          {choices.map((choice) => (
-            <option key={choice.key} value={choice.key}>
-              {choice.label}
+          <option value={AUTOMATIC_ID}>Automatic (default)</option>
+          {models.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.label} — Free
             </option>
           ))}
         </select>
@@ -103,7 +87,8 @@ export function ModelPicker({ choices: initial }: { choices?: ModelChoice[] }) {
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         Free models only. Your choice is saved in this browser and used for your
-        next draft. Automatic uses the standard model.
+        next draft. Free models may log prompts — do not put private personal
+        data in them. Automatic is the default.
       </p>
     </div>
   );
