@@ -15,10 +15,12 @@ const DOT_SPACING_PHONE = 20;
 const GRID_SPACING_DESKTOP = 88;
 const GRID_SPACING_PHONE = 64;
 const DOT_RADIUS_BASE = 1.25;
-const DOT_INFLUENCE_RADIUS = 150;
-const DOT_DISPLACEMENT = 8;
-const GRID_INFLUENCE_RADIUS = 190;
-const GRID_DISPLACEMENT = 22;
+const DOT_INFLUENCE_RADIUS = 165;
+const DOT_DISPLACEMENT = 18;
+const DOT_RADIUS_GROWTH = 3.4;
+const DOT_HALO_GROWTH = 12;
+const GRID_INFLUENCE_RADIUS = 205;
+const GRID_DISPLACEMENT = 30;
 
 function clampTheme(value: string | undefined): ThemeId {
   return (value as ThemeId) || "graphite-dark";
@@ -46,12 +48,24 @@ function pickColorFromWeights(
 function influence(distance: number, radius: number): number {
   if (distance >= radius) return 0;
   const normalised = distance / radius;
-  return Math.exp(-normalised * normalised * 3.2);
+  return Math.exp(-normalised * normalised * 2.8);
 }
+
+type PointerState = { x: number; y: number; active: boolean };
 
 export function AmbientBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pointerRef = useRef({ x: -10000, y: -10000, active: false });
+  const targetRef = useRef<PointerState>({
+    x: -10000,
+    y: -10000,
+    active: false,
+  });
+  const pointerRef = useRef<PointerState>({
+    x: -10000,
+    y: -10000,
+    active: false,
+  });
+  const hasPointerRef = useRef(false);
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 });
   const mixRef = useRef<BackgroundMix | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -90,16 +104,53 @@ export function AmbientBackground() {
 
     resize();
 
-    const onPointerMove = (event: PointerEvent) => {
-      pointerRef.current = {
-        x: event.clientX,
-        y: event.clientY,
-        active: true,
-      };
+    const coordinatesFromEvent = (event: Event): [number, number] | null => {
+      if (
+        "touches" in event &&
+        Array.isArray((event as TouchEvent).touches) &&
+        (event as TouchEvent).touches.length > 0
+      ) {
+        const touch = (event as TouchEvent).touches[0];
+        return [touch.clientX, touch.clientY];
+      }
+      if (
+        "changedTouches" in event &&
+        Array.isArray((event as TouchEvent).changedTouches) &&
+        (event as TouchEvent).changedTouches.length > 0
+      ) {
+        const touch = (event as TouchEvent).changedTouches[0];
+        return [touch.clientX, touch.clientY];
+      }
+      const mouseEvent = event as MouseEvent;
+      if (
+        Number.isFinite(mouseEvent.clientX) &&
+        Number.isFinite(mouseEvent.clientY)
+      ) {
+        return [mouseEvent.clientX, mouseEvent.clientY];
+      }
+      return null;
     };
-    const onPointerLeave = () => {
-      pointerRef.current.active = false;
+
+    const updatePointer = (x: number, y: number) => {
+      targetRef.current = { x, y, active: true };
+      if (!hasPointerRef.current) {
+        pointerRef.current = { x, y, active: true };
+        hasPointerRef.current = true;
+      }
     };
+
+    const onPointerMove = (event: Event) => {
+      const coordinates = coordinatesFromEvent(event);
+      if (!coordinates) return;
+      updatePointer(coordinates[0], coordinates[1]);
+    };
+
+    const onScroll = () => {
+      if (!hasPointerRef.current) return;
+      const current = targetRef.current;
+      updatePointer(current.x, current.y);
+    };
+
     const onVisibilityChange = () => {
       runningRef.current = !document.hidden;
       if (runningRef.current && rafRef.current === null) {
@@ -115,10 +166,19 @@ export function AmbientBackground() {
       attributeFilter: ["data-theme"],
     });
 
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerMove, { passive: true });
-    window.addEventListener("pointerleave", onPointerLeave, { passive: true });
-    window.addEventListener("blur", onPointerLeave);
+    const moveEvents = [
+      "pointermove",
+      "pointerenter",
+      "pointerdown",
+      "mousemove",
+      "touchstart",
+      "touchmove",
+      "drag",
+    ];
+    for (const eventName of moveEvents) {
+      window.addEventListener(eventName, onPointerMove, { passive: true });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("storage", onMixChange);
     window.addEventListener("symposium:background-mix", onMixChange);
@@ -142,18 +202,26 @@ export function AmbientBackground() {
           let x = baseX;
           let y = baseY;
           let radius = DOT_RADIUS_BASE;
+          const color = pickColorFromWeights(mix.dots, dotWeights, index);
           if (pointer.active && !reducedMotion) {
             const dx = pointer.x - baseX;
             const dy = pointer.y - baseY;
             const distance = Math.hypot(dx, dy);
             const amount = influence(distance, DOT_INFLUENCE_RADIUS);
-            if (distance > 0.001) {
+            if (distance > 0.001 && amount > 0) {
               x += (dx / distance) * amount * DOT_DISPLACEMENT;
               y += (dy / distance) * amount * DOT_DISPLACEMENT;
+              radius += amount * DOT_RADIUS_GROWTH;
+              ctx.save();
+              ctx.globalAlpha = amount * 0.34;
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.arc(x, y, radius + amount * DOT_HALO_GROWTH, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
             }
-            radius += amount * 1.6;
           }
-          ctx.fillStyle = pickColorFromWeights(mix.dots, dotWeights, index);
+          ctx.fillStyle = color;
           ctx.beginPath();
           ctx.arc(x, y, radius, 0, Math.PI * 2);
           ctx.fill();
@@ -223,6 +291,17 @@ export function AmbientBackground() {
       if (!runningRef.current) return;
       const { width, height } = sizeRef.current;
       if (width === 0 || height === 0) return;
+
+      const target = targetRef.current;
+      const smoothed = pointerRef.current;
+      if (target.active) {
+        smoothed.active = true;
+        smoothed.x += (target.x - smoothed.x) * 0.24;
+        smoothed.y += (target.y - smoothed.y) * 0.24;
+      } else {
+        smoothed.active = false;
+      }
+
       const pattern =
         document.documentElement.dataset.pattern === "dots" ? "dots" : "grid";
       const mix =
@@ -236,7 +315,6 @@ export function AmbientBackground() {
     }
 
     if (reducedMotion) {
-      // Draw one still frame and stop.
       const { width, height } = sizeRef.current;
       const pattern =
         document.documentElement.dataset.pattern === "dots" ? "dots" : "grid";
@@ -255,10 +333,10 @@ export function AmbientBackground() {
     return () => {
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerdown", onPointerMove);
-      window.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("blur", onPointerLeave);
+      for (const eventName of moveEvents) {
+        window.removeEventListener(eventName, onPointerMove);
+      }
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("storage", onMixChange);
       window.removeEventListener("symposium:background-mix", onMixChange);

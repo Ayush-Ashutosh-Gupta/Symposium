@@ -477,6 +477,8 @@
   .boot-string {
     stroke: var(--graph-edge-faint);
     stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     opacity: 0;
     clip-path: inset(-6px 100% -6px -6px);
     animation: boot-string-grow var(--boot-grow-ms, 190ms) var(--ease-out-soft)
@@ -530,6 +532,9 @@
   .boot-wordmark-link {
     stroke: var(--graph-label);
     stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 5px var(--graph-label));
     opacity: 0;
     clip-path: inset(-6px 100% -6px -6px);
     animation: boot-link-draw var(--boot-link-grow-ms, 140ms)
@@ -560,6 +565,7 @@
   }
   .boot-orb.wave-0 {
     fill: var(--graph-node-dot);
+    filter: drop-shadow(0 0 8px var(--graph-node-dot));
   }
   /* Depth: near orbs hold a crisp rim, far orbs sit back. */
   .boot-orb.wave-1 {
