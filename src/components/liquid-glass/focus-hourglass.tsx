@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const DEFAULT_DURATION_SECONDS = 25 * 60;
 const MIN_DURATION_SECONDS = 60;
-const MAX_DURATION_SECONDS = 3 * 60 * 60;
+const MAX_DURATION_SECONDS = 24 * 60 * 60;
 const STORAGE_KEY = "symposium:focus-duration:v1";
 const PARTICLE_COUNT = 210;
 const CANVAS_WIDTH = 160;
@@ -433,7 +433,7 @@ export function FocusHourglass({
             <input
               type="number"
               min={0}
-              max={3}
+              max={24}
               value={hours}
               onChange={(event) => {
                 const nextHours = Number(event.target.value);
