@@ -8,11 +8,8 @@ const DEFAULT_DURATION_SECONDS = 25 * 60;
 const MIN_DURATION_SECONDS = 60;
 const MAX_DURATION_SECONDS = 24 * 60 * 60;
 const STORAGE_KEY = "symposium:focus-duration:v1";
-const PARTICLE_COUNT = 210;
 const CANVAS_WIDTH = 160;
 const CANVAS_HEIGHT = 222;
-const MAX_DPR = 2;
-const TRANSIT_WINDOW = 0.035;
 
 function clampDuration(value: number) {
   if (!Number.isFinite(value)) return DEFAULT_DURATION_SECONDS;
@@ -30,24 +27,6 @@ function formatTime(totalSeconds: number) {
     return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   }
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-type Particle = {
-  topX: number;
-  topY: number;
-  bottomX: number;
-  bottomY: number;
-  threshold: number;
-};
-
-function makeParticles(): Particle[] {
-  return Array.from({ length: PARTICLE_COUNT }, (_, index) => ({
-    topX: 34 + Math.random() * 92,
-    topY: 18 + Math.random() * 78,
-    bottomX: 34 + Math.random() * 92,
-    bottomY: 136 + Math.random() * 72,
-    threshold: (index + Math.random()) / PARTICLE_COUNT,
-  }));
 }
 
 export function FocusHourglass({
@@ -79,10 +58,6 @@ export function FocusHourglass({
   const [running, setRunning] = useState(false);
   const remainingRef = useRef(savedInitialDuration);
   const durationRef = useRef(savedInitialDuration);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawRef = useRef<(() => void) | null>(null);
-  const particlesRef = useRef<Particle[]>(makeParticles());
-  const sandColorRef = useRef("#ffffff");
   const [reducedMotion] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -128,115 +103,17 @@ export function FocusHourglass({
   const streaming =
     running && progress > 0.001 && progress < 0.999 && !reducedMotion;
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const ctx = context;
-
-    const refreshColor = () => {
-      sandColorRef.current =
-        getComputedStyle(document.documentElement)
-          .getPropertyValue("--foreground")
-          .trim() || "#ffffff";
-    };
-    refreshColor();
-    const themeObserver = new MutationObserver(refreshColor);
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "class"],
-    });
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      canvas.width = Math.round(CANVAS_WIDTH * dpr);
-      canvas.height = Math.round(CANVAS_HEIGHT * dpr);
-      canvas.style.width = `${CANVAS_WIDTH}px`;
-      canvas.style.height = `${CANVAS_HEIGHT}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-
-    const drawFrame = () => {
-      const currentProgress = Math.min(
-        1,
-        Math.max(
-          0,
-          1 - remainingRef.current / Math.max(1, durationRef.current),
-        ),
-      );
-      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      ctx.fillStyle = sandColorRef.current;
-      ctx.globalAlpha = 0.78;
-      for (const particle of particlesRef.current) {
-        let x = particle.topX;
-        let y = particle.topY;
-        if (currentProgress >= particle.threshold + TRANSIT_WINDOW) {
-          x = particle.bottomX;
-          y = particle.bottomY;
-        } else if (currentProgress > particle.threshold) {
-          const local = (currentProgress - particle.threshold) / TRANSIT_WINDOW;
-          const eased = local * local * (3 - 2 * local);
-          x =
-            local < 0.5
-              ? particle.topX + (80 - particle.topX) * (local * 2)
-              : 80 + (particle.bottomX - 80) * ((local - 0.5) * 2);
-          y = particle.topY + (particle.bottomY - particle.topY) * eased;
-        }
-        ctx.beginPath();
-        ctx.arc(x, y, 1.35, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    };
-    drawRef.current = drawFrame;
-
-    if (reducedMotion || !running) {
-      drawFrame();
-      themeObserver.disconnect();
-      return () => {
-        themeObserver.disconnect();
-      };
-    }
-
-    let rafId = 0;
-    const frame = () => {
-      drawFrame();
-      rafId = window.requestAnimationFrame(frame);
-    };
-    const stop = () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    };
-    const start = () => {
-      if (!rafId && !document.hidden)
-        rafId = window.requestAnimationFrame(frame);
-    };
-    const onVisibilityChange = () => {
-      if (document.hidden) stop();
-      else start();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    start();
-
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      themeObserver.disconnect();
-      drawRef.current = null;
-    };
-  }, [running, reducedMotion]);
-
-  useEffect(() => {
-    if (running) return;
-    drawRef.current?.();
-  }, [running, remainingSeconds, durationSeconds, reducedMotion]);
-
   return (
     <div className="flex flex-col items-center gap-6">
+      <style>{`
+        @keyframes symposium-grain-fall {
+          0% { transform: translateY(0); opacity: 0; }
+          12% { opacity: 1; }
+          88% { opacity: 1; }
+          100% { transform: translateY(30px); opacity: 0; }
+        }
+        .focus-grain { animation: symposium-grain-fall 0.85s linear infinite; transform-box: fill-box; transform-origin: center; }
+      `}</style>
       <div className="text-center">
         <p className="text-[0.65rem] tracking-[0.34em] text-muted-foreground uppercase">
           {running
@@ -251,11 +128,6 @@ export function FocusHourglass({
       </div>
 
       <div className="relative">
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10"
-        />
         <div
           aria-hidden="true"
           className="absolute inset-x-2 top-1/3 bottom-1/4 rounded-[50%] bg-[radial-gradient(ellipse,var(--glass-highlight),transparent_70%)]"
@@ -274,12 +146,10 @@ export function FocusHourglass({
             </linearGradient>
             <linearGradient id="hourglass-rim" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="var(--glass-highlight)" />
-              <stop offset="45%" stopColor="var(--glass-highlight)" />
               <stop offset="100%" stopColor="var(--glass-highlight)" />
             </linearGradient>
             <linearGradient id="hourglass-stream" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--glass-highlight)" />
-              <stop offset="30%" stopColor="var(--glass-highlight)" />
               <stop offset="100%" stopColor="var(--glass-highlight)" />
             </linearGradient>
             <radialGradient id="hourglass-glow">
@@ -317,6 +187,7 @@ export function FocusHourglass({
               width="116"
               height="86"
               fill="var(--glass-highlight)"
+              opacity="0.12"
             />
           </g>
           <g clipPath="url(#hourglass-bottom)">
@@ -339,6 +210,22 @@ export function FocusHourglass({
             />
           </g>
 
+          {streaming && (
+            <g>
+              {[78, 80, 82].map((cx, i) => (
+                <circle
+                  key={cx}
+                  cx={cx}
+                  cy="98"
+                  r="1.6"
+                  fill="var(--foreground)"
+                  className="focus-grain"
+                  style={{ animationDelay: `${i * 0.28}s` }}
+                />
+              ))}
+            </g>
+          )}
+
           <rect
             x="78"
             y="98"
@@ -348,7 +235,7 @@ export function FocusHourglass({
             fill="url(#hourglass-stream)"
             className={cn(
               "transition-opacity duration-500",
-              streaming ? "opacity-100" : "opacity-0",
+              streaming ? "opacity-60" : "opacity-0",
             )}
           />
 
@@ -358,7 +245,7 @@ export function FocusHourglass({
             width="116"
             height="86"
             rx="24"
-            fill="var(--glass-highlight)"
+            fill="transparent"
             stroke="url(#hourglass-rim)"
             strokeWidth="1.4"
           />
@@ -368,7 +255,7 @@ export function FocusHourglass({
             width="116"
             height="86"
             rx="24"
-            fill="var(--glass-highlight)"
+            fill="transparent"
             stroke="url(#hourglass-rim)"
             strokeWidth="1.4"
           />

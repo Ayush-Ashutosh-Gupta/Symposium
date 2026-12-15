@@ -53,6 +53,8 @@ function influence(distance: number, radius: number): number {
 
 type PointerState = { x: number; y: number; active: boolean };
 
+type DotData = { x: number; y: number; color: string };
+
 export function AmbientBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetRef = useRef<PointerState>({
@@ -70,6 +72,9 @@ export function AmbientBackground() {
   const mixRef = useRef<BackgroundMix | null>(null);
   const rafRef = useRef<number | null>(null);
   const runningRef = useRef(true);
+  const reducedMotionRef = useRef(false);
+  const dotsRef = useRef<DotData[]>([]);
+  const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -90,6 +95,53 @@ export function AmbientBackground() {
 
     refreshMix();
 
+    const buildBase = () => {
+      const { width, height, dpr } = sizeRef.current;
+      if (width === 0 || height === 0) return;
+      const mix =
+        mixRef.current ??
+        defaultBackgroundMix(
+          clampTheme(document.documentElement.dataset.theme),
+        );
+      const phone = width < 640;
+      const spacing = phone ? DOT_SPACING_PHONE : DOT_SPACING_DESKTOP;
+      const cols = Math.ceil(width / spacing) + 1;
+      const rows = Math.ceil(height / spacing) + 1;
+      const dotWeights = entryWeights(mix.dots);
+
+      const dots: DotData[] = [];
+      let index = 0;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const baseX = col * spacing;
+          const baseY = row * spacing;
+          dots.push({
+            x: baseX,
+            y: baseY,
+            color: pickColorFromWeights(mix.dots, dotWeights, index),
+          });
+          index += 1;
+        }
+      }
+      dotsRef.current = dots;
+
+      const offscreen = document.createElement("canvas");
+      offscreen.width = Math.round(width * dpr);
+      offscreen.height = Math.round(height * dpr);
+      const octx = offscreen.getContext("2d");
+      if (octx) {
+        octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        octx.clearRect(0, 0, width, height);
+        for (const dot of dots) {
+          octx.fillStyle = dot.color;
+          octx.beginPath();
+          octx.arc(dot.x, dot.y, DOT_RADIUS_BASE, 0, Math.PI * 2);
+          octx.fill();
+        }
+      }
+      baseCanvasRef.current = offscreen;
+    };
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
       const width = Math.max(1, window.innerWidth);
@@ -100,6 +152,7 @@ export function AmbientBackground() {
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       sizeRef.current = { width, height, dpr };
+      buildBase();
     };
 
     resize();
@@ -145,21 +198,25 @@ export function AmbientBackground() {
       updatePointer(coordinates[0], coordinates[1]);
     };
 
-    const onScroll = () => {
-      if (!hasPointerRef.current) return;
-      const current = targetRef.current;
-      updatePointer(current.x, current.y);
-    };
-
     const onVisibilityChange = () => {
       runningRef.current = !document.hidden;
-      if (runningRef.current && rafRef.current === null) {
+      if (
+        runningRef.current &&
+        rafRef.current === null &&
+        !reducedMotionRef.current
+      ) {
         rafRef.current = window.requestAnimationFrame(frame);
       }
     };
-    const onMixChange = () => refreshMix();
+    const onMixChange = () => {
+      refreshMix();
+      buildBase();
+    };
     const themeObserver = new MutationObserver(() => {
-      if (!readSavedBackgroundMix()) refreshMix();
+      if (!readSavedBackgroundMix()) {
+        refreshMix();
+        buildBase();
+      }
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -178,73 +235,21 @@ export function AmbientBackground() {
     for (const eventName of moveEvents) {
       window.addEventListener(eventName, onPointerMove, { passive: true });
     }
-    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("storage", onMixChange);
     window.addEventListener("symposium:background-mix", onMixChange);
     window.addEventListener("resize", resize);
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reducedMotionRef.current = motionQuery.matches;
     const reducedMotion = motionQuery.matches;
 
-    function drawDots(width: number, height: number, mix: BackgroundMix) {
-      const phone = width < 640;
-      const spacing = phone ? DOT_SPACING_PHONE : DOT_SPACING_DESKTOP;
-      const cols = Math.ceil(width / spacing) + 1;
-      const rows = Math.ceil(height / spacing) + 1;
-      const pointer = pointerRef.current;
-      const dotWeights = entryWeights(mix.dots);
-      let index = 0;
-      for (let row = 0; row < rows; row += 1) {
-        for (let col = 0; col < cols; col += 1) {
-          const baseX = col * spacing;
-          const baseY = row * spacing;
-          let x = baseX;
-          let y = baseY;
-          let radius = DOT_RADIUS_BASE;
-          const color = pickColorFromWeights(mix.dots, dotWeights, index);
-          if (pointer.active && !reducedMotion) {
-            const dx = pointer.x - baseX;
-            const dy = pointer.y - baseY;
-            const distance = Math.hypot(dx, dy);
-            const amount = influence(distance, DOT_INFLUENCE_RADIUS);
-            if (distance > 0.001 && amount > 0) {
-              x += (dx / distance) * amount * DOT_DISPLACEMENT;
-              y += (dy / distance) * amount * DOT_DISPLACEMENT;
-              radius += amount * DOT_RADIUS_GROWTH;
-              ctx.save();
-              ctx.globalAlpha = amount * 0.34;
-              ctx.fillStyle = color;
-              ctx.beginPath();
-              ctx.arc(x, y, radius + amount * DOT_HALO_GROWTH, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            }
-          }
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(x, y, radius, 0, Math.PI * 2);
-          ctx.fill();
-          index += 1;
-        }
-      }
-    }
-
-    function displacePoint(x: number, y: number): { x: number; y: number } {
-      const pointer = pointerRef.current;
-      if (!pointer.active || reducedMotion) return { x, y };
-      const dx = x - pointer.x;
-      const dy = y - pointer.y;
-      const distance = Math.hypot(dx, dy);
-      const amount = influence(distance, GRID_INFLUENCE_RADIUS);
-      if (distance < 0.001 || amount <= 0) return { x, y };
-      return {
-        x: x - (dx / distance) * amount * GRID_DISPLACEMENT,
-        y: y - (dy / distance) * amount * GRID_DISPLACEMENT,
-      };
-    }
-
-    function drawGrid(width: number, height: number, mix: BackgroundMix) {
+    function drawGrid(
+      width: number,
+      height: number,
+      mix: BackgroundMix,
+      pointer: PointerState,
+    ) {
       const phone = width < 640;
       const spacing = phone ? GRID_SPACING_PHONE : GRID_SPACING_DESKTOP;
       const verticalCount = Math.ceil(width / spacing) + 1;
@@ -260,9 +265,20 @@ export function AmbientBackground() {
         ctx.beginPath();
         for (let step = 0; step <= ySteps; step += 1) {
           const y = (step / ySteps) * height;
-          const point = displacePoint(baseX, y);
-          if (step === 0) ctx.moveTo(point.x, point.y);
-          else ctx.lineTo(point.x, point.y);
+          let x = baseX;
+          let yy = y;
+          if (pointer.active && !reducedMotion) {
+            const dx = baseX - pointer.x;
+            const dy = y - pointer.y;
+            const distance = Math.hypot(dx, dy);
+            const amount = influence(distance, GRID_INFLUENCE_RADIUS);
+            if (distance > 0.001 && amount > 0) {
+              x = baseX + (dx / distance) * amount * GRID_DISPLACEMENT;
+              yy = y + (dy / distance) * amount * GRID_DISPLACEMENT;
+            }
+          }
+          if (step === 0) ctx.moveTo(x, yy);
+          else ctx.lineTo(x, yy);
         }
         ctx.stroke();
       }
@@ -278,9 +294,20 @@ export function AmbientBackground() {
         ctx.beginPath();
         for (let step = 0; step <= xSteps; step += 1) {
           const x = (step / xSteps) * width;
-          const point = displacePoint(x, baseY);
-          if (step === 0) ctx.moveTo(point.x, point.y);
-          else ctx.lineTo(point.x, point.y);
+          let xx = x;
+          let y = baseY;
+          if (pointer.active && !reducedMotion) {
+            const dx = x - pointer.x;
+            const dy = baseY - pointer.y;
+            const distance = Math.hypot(dx, dy);
+            const amount = influence(distance, GRID_INFLUENCE_RADIUS);
+            if (distance > 0.001 && amount > 0) {
+              xx = x + (dx / distance) * amount * GRID_DISPLACEMENT;
+              y = baseY + (dy / distance) * amount * GRID_DISPLACEMENT;
+            }
+          }
+          if (step === 0) ctx.moveTo(xx, y);
+          else ctx.lineTo(xx, y);
         }
         ctx.stroke();
       }
@@ -309,9 +336,45 @@ export function AmbientBackground() {
         defaultBackgroundMix(
           clampTheme(document.documentElement.dataset.theme),
         );
+
       ctx.clearRect(0, 0, width, height);
-      if (pattern === "dots") drawDots(width, height, mix);
-      else drawGrid(width, height, mix);
+
+      if (pattern === "dots") {
+        const base = baseCanvasRef.current;
+        if (base) ctx.drawImage(base, 0, 0);
+        if (smoothed.active && !reducedMotion) {
+          for (const dot of dotsRef.current) {
+            const dx = dot.x - smoothed.x;
+            const dy = dot.y - smoothed.y;
+            const distance = Math.hypot(dx, dy);
+            const amount = influence(distance, DOT_INFLUENCE_RADIUS);
+            if (distance < 0.001 || amount <= 0) continue;
+            // erase the resting dot
+            ctx.globalCompositeOperation = "destination-out";
+            ctx.beginPath();
+            ctx.arc(dot.x, dot.y, DOT_RADIUS_BASE + 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalCompositeOperation = "source-over";
+            // draw pushed-away dot
+            const x = dot.x + (dx / distance) * amount * DOT_DISPLACEMENT;
+            const y = dot.y + (dy / distance) * amount * DOT_DISPLACEMENT;
+            const radius = DOT_RADIUS_BASE + amount * DOT_RADIUS_GROWTH;
+            ctx.save();
+            ctx.globalAlpha = amount * 0.34;
+            ctx.fillStyle = dot.color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius + amount * DOT_HALO_GROWTH, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = dot.color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        drawGrid(width, height, mix, smoothed);
+      }
     }
 
     if (reducedMotion) {
@@ -324,8 +387,12 @@ export function AmbientBackground() {
           clampTheme(document.documentElement.dataset.theme),
         );
       ctx.clearRect(0, 0, width, height);
-      if (pattern === "dots") drawDots(width, height, mix);
-      else drawGrid(width, height, mix);
+      if (pattern === "dots") {
+        const base = baseCanvasRef.current;
+        if (base) ctx.drawImage(base, 0, 0);
+      } else {
+        drawGrid(width, height, mix, { x: -10000, y: -10000, active: false });
+      }
     } else {
       rafRef.current = window.requestAnimationFrame(frame);
     }
@@ -336,7 +403,6 @@ export function AmbientBackground() {
       for (const eventName of moveEvents) {
         window.removeEventListener(eventName, onPointerMove);
       }
-      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("storage", onMixChange);
       window.removeEventListener("symposium:background-mix", onMixChange);

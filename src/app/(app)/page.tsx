@@ -1,178 +1,166 @@
 import Link from "next/link";
-import { ArrowUpRight, Layers, ShieldCheck, Sparkles } from "lucide-react";
-import { entities, siteConfig } from "@/config/site";
+import { ArrowUpRight } from "lucide-react";
+import { HomeStatus } from "@/components/home/home-status";
+import { getSessionUser } from "@/lib/auth/session";
+import {
+  getProfile,
+  getWorkspace,
+  listEntities,
+  studyStats,
+} from "@/lib/entities/queries";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-const stats = [
-  { label: "Core entities", value: "04" },
-  { label: "Modes", value: "Account + guest" },
-  { label: "Milestone", value: "M10" },
-];
+export const metadata = {
+  title: "Home",
+};
 
-export default function HomePage() {
+function formatSeconds(seconds: number) {
+  if (seconds < 60) return `${seconds}s`;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+export default async function HomePage() {
+  if (!isSupabaseConfigured()) {
+    return <SignedOutHome />;
+  }
+  const user = await getSessionUser();
+  if (!user) {
+    return <SignedOutHome />;
+  }
+
+  const [profile, workspace, stats, entities] = await Promise.all([
+    getProfile(user.id, user.email),
+    getWorkspace(user.id),
+    studyStats(user.id),
+    listEntities(user.id),
+  ]);
+
+  const name =
+    profile.ok && profile.data.displayName
+      ? profile.data.displayName
+      : user.email.split("@")[0];
+  const recent = entities.ok ? entities.data.slice(0, 5) : [];
+  const study = stats.ok ? stats.data : null;
+
   return (
-    <div className="flex flex-col gap-16 sm:gap-20">
-      {/* Hero */}
-      <section className="relative flex flex-col items-center gap-6 pt-4 text-center sm:pt-10">
-        <span className="glass animate-rise inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[0.62rem] tracking-[0.26em] text-muted-foreground uppercase">
-          <span className="relative flex size-1.5">
-            <span className="animate-soft-pulse absolute inset-0 rounded-full bg-foreground" />
-            <span className="relative size-1.5 rounded-full bg-foreground" />
-          </span>
-          M00–M10 · All workspaces built
-        </span>
-
-        <h1 className="animate-rise max-w-3xl text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance delay-1 sm:text-6xl">
-          Learning across{" "}
-          <span className="bg-gradient-to-b from-foreground via-foreground/80 to-foreground/25 bg-clip-text text-transparent">
-            dimensions
-          </span>
-        </h1>
-
-        <p className="animate-rise max-w-xl text-sm leading-relaxed text-muted-foreground delay-2 sm:text-base">
-          {siteConfig.description}
+    <div className="flex flex-col gap-6">
+      <section className="glass rounded-3xl p-6 sm:p-8">
+        <p className="font-mono text-[0.6rem] tracking-[0.28em] text-muted-foreground uppercase">
+          Home
         </p>
+        <h1 className="mt-2 text-2xl font-medium tracking-tight sm:text-3xl">
+          Hello, {name}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {workspace.ok && workspace.data
+            ? workspace.data.name
+            : "Your workspace"}
+        </p>
+      </section>
 
-        <div className="animate-rise flex flex-wrap items-center justify-center gap-3 delay-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="glass rounded-3xl p-5">
+          <p className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground uppercase">
+            Today&apos;s focus
+          </p>
+          {study ? (
+            <div className="mt-3 flex flex-col gap-1 text-sm">
+              <p className="text-foreground">
+                This week: {formatSeconds(study.weekSeconds)}
+              </p>
+              <p className="text-muted-foreground">
+                Total: {formatSeconds(study.totalSeconds)} across{" "}
+                {study.sessions} {study.sessions === 1 ? "session" : "sessions"}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No sessions logged yet.
+            </p>
+          )}
+        </div>
+
+        <div className="glass rounded-3xl p-5">
+          <p className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground uppercase">
+            Quick actions
+          </p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Link
+              href="/workspace"
+              className="inline-flex items-center gap-2 text-sm text-foreground hover:text-muted-foreground"
+            >
+              Study companion <ArrowUpRight className="size-3.5" />
+            </Link>
+            <Link
+              href="/graph"
+              className="inline-flex items-center gap-2 text-sm text-foreground hover:text-muted-foreground"
+            >
+              Observations <ArrowUpRight className="size-3.5" />
+            </Link>
+            <Link
+              href="/playground"
+              className="inline-flex items-center gap-2 text-sm text-foreground hover:text-muted-foreground"
+            >
+              Focus timer <ArrowUpRight className="size-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <HomeStatus />
+      </section>
+
+      <section className="glass rounded-3xl p-5">
+        <p className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground uppercase">
+          Recent
+        </p>
+        {recent.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No observations yet. Open the workspace to start.
+          </p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2">
+            {recent.map((entity) => (
+              <li key={entity.id} className="text-sm text-foreground">
+                {entity.title}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SignedOutHome() {
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="glass rounded-3xl p-6 sm:p-8">
+        <p className="font-mono text-[0.6rem] tracking-[0.28em] text-muted-foreground uppercase">
+          Home
+        </p>
+        <h1 className="mt-2 text-2xl font-medium tracking-tight sm:text-3xl">
+          Sign in to open your home
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Your workspace, observations and focus sessions live here once you
+          sign in.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
           <Link
-            href="/workspace"
-            className="glass-raised sheen group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-foreground transition-all duration-400 hover:-translate-y-0.5 hover:border-border-strong/25"
+            href="/sign-in"
+            className="glass-raised inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-foreground"
           >
-            <Sparkles className="size-4" />
-            Open the workspace
-            <ArrowUpRight className="size-4 transition-transform duration-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </Link>
-          <Link
-            href="/playground"
-            className="glass inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-muted-foreground transition-all duration-400 hover:-translate-y-0.5 hover:text-foreground"
-          >
-            Continue as guest
+            Sign in <ArrowUpRight className="size-3.5" />
           </Link>
           <Link
             href="/setup"
-            className="glass inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-muted-foreground transition-all duration-400 hover:-translate-y-0.5 hover:text-foreground"
+            className="glass inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-muted-foreground"
           >
-            Connect Supabase
+            Set up Supabase <ArrowUpRight className="size-3.5" />
           </Link>
-        </div>
-
-        <dl className="animate-rise mt-4 grid w-full max-w-lg grid-cols-3 gap-2 delay-4">
-          {stats.map((stat) => (
-            <div
-              key={stat.label}
-              className="glass-quiet rounded-2xl px-3 py-3 transition-colors duration-400 hover:border-border-strong/14"
-            >
-              <dt className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
-                {stat.label}
-              </dt>
-              <dd className="mt-1 font-mono text-lg text-foreground tabular-nums">
-                {stat.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {/* Entities */}
-      <section className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-col gap-2">
-            <span className="font-mono text-[0.6rem] tracking-[0.28em] text-muted-foreground uppercase">
-              01 — Entities
-            </span>
-            <h2 className="text-xl font-medium tracking-tight sm:text-2xl">
-              Four kinds of knowledge
-            </h2>
-          </div>
-          <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-            Each entity keeps its own workspace, identity and reveal state.
-          </p>
-        </div>
-
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {entities.map((entity, index) => (
-            <li key={entity.key}>
-              <article
-                className={`glass glass-spec glass-edge-line lift group animate-rise relative flex h-full flex-col gap-4 rounded-3xl p-6 hover:border-border-strong/16 delay-${index + 1}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground">
-                    {entity.index}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`size-2 rounded-full ${entity.dotClassName} shadow-[0_0_12px_1px_var(--glass-highlight)]`}
-                  />
-                </div>
-                <h3 className="text-base font-medium tracking-tight">
-                  {entity.name}
-                </h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {entity.summary}
-                </p>
-                <span
-                  aria-hidden="true"
-                  className="mt-auto inline-flex items-center gap-1 text-[0.6rem] tracking-[0.22em] text-muted-foreground/70 uppercase transition-colors duration-400 group-hover:text-foreground"
-                >
-                  Open in workspace
-                  <ArrowUpRight className="size-3 transition-transform duration-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </span>
-              </article>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* How it works */}
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <span className="font-mono text-[0.6rem] tracking-[0.28em] text-muted-foreground uppercase">
-            02 — How it works
-          </span>
-          <h2 className="text-xl font-medium tracking-tight sm:text-2xl">
-            Type a topic. AI does the heavy lifting.
-          </h2>
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            Give an Observation a title and AI fills Stage 1 and Stage 2 in one
-            step, adds tags and a summary, links entries it finds related, and
-            suggests a Self-String. Everything stays editable — change it, hide
-            it, or delete it. Stage 2 stays hidden until you reveal it.
-          </p>
-        </div>
-      </section>
-
-      {/* Status */}
-      <section className="glass relative overflow-hidden rounded-3xl p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,var(--glass-highlight),transparent_65%)]"
-        />
-        <div className="relative flex flex-col gap-5">
-          <div className="flex items-center gap-2">
-            <Layers className="size-4 text-muted-foreground" />
-            <h2 className="text-sm font-medium tracking-tight">
-              Project status
-            </h2>
-          </div>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            All milestones are in place: database and accounts, personal
-            thinking, Observation and Connection workspaces, protected Stage 2,
-            AI drafts, graph, notebook, profile, import and export. Guest mode
-            runs the same system in this browser only — open the workspace or
-            the playground to try it with no account.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.7rem] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5" />
-              Stage 2 stays on the server
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="size-3.5" />
-              Personal thinking works without AI
-            </span>
-            <span className="font-mono tracking-[0.18em] uppercase">
-              No mock data
-            </span>
-          </div>
         </div>
       </section>
     </div>
