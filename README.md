@@ -1,81 +1,113 @@
-# Symposium — Learning Across Dimensions
+# Symposium
 
-Symposium is a personal knowledge ecosystem. It helps a person capture, understand,
-investigate and connect knowledge across different dimensions.
+**Learning across dimensions**
 
-It is not only a note-taking app, a research app or a mind map. It combines these
-into one connected knowledge environment built on four entities:
+Symposium is a study space for students in grades 6-12 and university programs.
+Each person sets their institute, class and syllabus at sign-up, and the app
+adapts subjects and levels to match. It is a personal knowledge ecosystem: it
+helps a person capture, understand, investigate and connect knowledge across
+different dimensions. It is not only a note-taking app, a research app or a mind
+map. It combines these into one connected knowledge environment built on four
+entities: Observation, Self-Observation, Connection and Self-String.
 
-| Entity               | Purpose                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Observation**      | Formal knowledge to understand and develop. Stage 1 gives a heuristic introduction. Stage 2 gives the deep investigation. |
-| **Self-Observation** | Your own thinking: ideas, questions, theories, intuitions. Works without AI and stays private by default.                 |
-| **Connection**       | A first-class analytical relationship between Observations, with its own workspace and reveal state.                      |
-| **Self-String**      | A personal relationship between ideas, as you interpret it.                                                               |
+## Preview
 
-## Status
+Live preview: https://symposium-5ecelv-preview.freebuff.site
 
-Milestone **M00 — Project foundation** is complete, and **M01 — Database and
-authentication** is in place: a shared entity schema, Row Level Security, email
-and password accounts, and a personal workspace at `/workspace`.
+## Features
 
-The repository holds a Next.js application with a monochrome liquid-glass design
-system, a first-load sequence and six interactive glass primitives at `/ui`.
+- **AI study companion.** Symposium-AI drafts Stage 1 and Stage 2 content,
+  tags, summaries and links from a title. Drafts land in the editor only and
+  never overwrite saved content. Personal entries need AI consent in Profile
+  plus confirmation in the editor.
+- **Syllabus and subject setup.** Each account sets its institute, class and
+  syllabus at sign-up. Subjects and levels adapt to that choice.
+- **Observations web and Playground.** `/graph` shows your observations as a
+  draggable canvas with links, orphans and hubs. `/playground` is a guest lab
+  for notes, equations, checklists, AI drafts and focus sessions, all kept in
+  this browser.
+- **Focus timer with a settable duration.** Default 25 minutes. Set any custom
+  duration in hours and minutes; the value is remembered like other settings.
+  Reset returns it to 25 minutes. Real small dots fall through the hourglass
+  neck and pile up as time passes.
+- **Six theme presets.** Porcelain Light, Frost Glass, Sand Stone, Graphite
+  Dark, Midnight Ink and Slate Teal. Each is a complete palette.
+- **Liquid-glass interface.** Six interactive primitives: Notification Stack,
+  Focus Hourglass, Liquid Tabs, Split Confirm, Live Download and Magnetic Save.
+- **Dotted and grid backgrounds.** Choose between fine grid lines or even dots,
+  both painted in theme colours. The colour mixer in Profile sets the colours
+  and weights for each pattern, live.
+- **Light and dark themes.** A quick switch in the top bar toggles between light
+  and dark. Presets carry their own mode.
+- **Per-user data isolation.** Every table uses Row Level Security keyed on the
+  signed-in user. Cross-user reads, writes and deletes are refused and tested.
 
-All milestones M00-M10 are built. Each one is logged in `DEVELOPMENT_LOG.md`;
-the plan lives in `PRODUCT_REQUIREMENTS.md`.
+## Tech stack
 
-What you can do:
+| Layer         | Technology                                |
+| ------------- | ----------------------------------------- |
+| Framework     | Next.js 16 (App Router)                   |
+| UI            | React 19, TypeScript (strict)             |
+| Styling       | Tailwind CSS v4, shadcn/ui (Base UI)      |
+| Data and auth | Supabase (PostgreSQL, Row Level Security) |
+| Hosting       | OpenNext on Cloudflare Workers            |
+| Testing       | Vitest                                    |
+| Validation    | Zod                                       |
+| Quality       | ESLint, Prettier                          |
 
-- Capture and edit all four entities in `/workspace`; open any entry for its
-  full editor, links, tags, sources and notebook.
-- Read Stage 1 in the editor; reveal Stage 2 only through the protected
-  reveal action (per entry, recorded, hideable).
-- Draft Stage 1, Stage 2 and text expansions with the app's server-side AI.
-  Drafts land in the editor only. Personal entries need your AI
-  consent in `/profile` plus a confirmation in the editor.
-- See your knowledge graph at `/graph`, built only from your own links.
-- Keep notes, equations and a checklist on every entry.
-- Set your profile and workspace name at `/profile`; study time is logged
-  from focus sessions.
-- Export everything as JSON, or import your own export back.
+## Project structure
 
-The app still runs with no database values: protected screens show the setup
-state instead of crashing.
+```
+src/
+├── app/                # App Router pages and route handlers
+│   ├── (app)/          # Application shell pages
+│   ├── (auth)/         # Sign in and sign up
+│   └── api/            # Route handlers (export, ai-models, guest-ai)
+├── components/         # Shared UI and feature screens
+│   ├── canvas/         # Observations web
+│   ├── guest/          # Guest mode provider and screens
+│   ├── layout/         # App shell, header, footer, nav
+│   ├── liquid-glass/   # Six glass primitives
+│   ├── playground/     # Playground screen
+│   ├── profile/        # Profile, theme and model pickers
+│   ├── theme/          # Theme, pattern and colour mix pickers
+│   └── ui/             # shadcn/ui components
+├── config/             # Site identity and entity descriptors
+├── hooks/              # Pointer tracking, spring values
+├── lib/                # Domain, data access, auth, Supabase, AI, guest
+└── proxy.ts            # Session refresh
+supabase/
+└── migrations/         # Identity, entities, Stage 2 and sessions
+scripts/
+├── patch-opennext.mjs  # OpenNext manifest patch
+└── check-rls.mjs       # Cross-user isolation test
+docs/                   # Architecture, decisions, setup
+tests/                  # Vitest suites
+```
 
-## Requirements
+## Environment variables
 
-- Node.js 22 or newer
-- npm 10 or newer
+Set these by name only. Never commit real values.
 
-## Setup
+| Variable                        | Scope       | Purpose                           |
+| ------------------------------- | ----------- | --------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Public      | Supabase project URL              |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public      | Supabase publishable (anon) key   |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server only | Used by `npm run test:rls`        |
+| `AI_KEYS`                       | Server only | Comma-separated Symposium-AI keys |
+| `AI_URL`                        | Server only | Symposium-AI endpoint base URL    |
+| `AI_MODEL`                      | Server only | Symposium-AI model                |
+
+## Getting started
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
-
-### Connect your own Supabase project
-
-There is no shared database. Each deployment uses its own Supabase project:
-
-1. Create a project at <https://supabase.com/dashboard>.
-2. Copy **Project URL** and the **publishable (anon) key** from Project Settings →
-   API.
-3. Run `cp .env.example .env.local` and paste both values.
-4. Restart the development server.
-5. Apply the three migrations in `supabase/migrations` (dashboard SQL editor, or
-   `npx supabase db push`).
-6. Open <http://localhost:3000/setup> and check that the status reads
-   **Configured**.
-7. Create an account at `/sign-up`.
-
-The full walkthrough, including the security rules, is in
-[docs/setup/supabase.md](docs/setup/supabase.md). The app runs without Supabase;
-only the database features wait for it. M00 checks configuration only, M01 adds
-the client, tables and Row Level Security.
+Open http://localhost:3000. To use database features, connect your own Supabase
+project: copy `.env.example` to `.env.local`, fill in the two public values,
+apply the migrations in `supabase/migrations`, then open `/setup`.
 
 ## Scripts
 
@@ -91,70 +123,31 @@ the client, tables and Row Level Security.
 | `npm run format`       | Format with Prettier                     |
 | `npm run format:check` | Check formatting without writing         |
 
-## Architecture
+## Deployment
 
-- **Next.js 16** App Router, **React 19**, **TypeScript** (strict).
-- **Tailwind CSS v4** with shadcn/ui components (Base UI primitives).
-- **Design system:** monochrome and dark by default, glass surfaces (`.glass`,
-  `.glass-raised`, `.glass-quiet`), pointer-tracked specular light, spring motion.
-  See [ADR 0002](docs/decisions/0002-monochrome-liquid-glass.md).
-- Presentation and product constants start in `src/config`, shared UI in
-  `src/components`.
+The app builds with Next.js and deploys through OpenNext to Cloudflare Workers.
+`npm install` runs `scripts/patch-opennext.mjs` as a postinstall step; it disables
+manifest value factoring in `@opennextjs/cloudflare`, which caused a runtime
+`ReferenceError`. The hosted build also sets `NEXT_MINIMAL=1`. CI runs lint,
+typecheck, tests, format check and build on every push.
 
-```
-src/
-├── app/
-│   ├── (app)/           # Pages that use the application shell
-│   │   ├── page.tsx     # Home: hero, entities, primitives, status
-│   │   ├── ui/          # Interface lab: the six glass primitives
-│   │   └── setup/       # Supabase setup walkthrough and status
-│   ├── globals.css      # Tailwind, shadcn tokens, glass system, motion
-│   └── layout.tsx       # Root layout, metadata, ambient light, boot sequence
-├── components/
-│   ├── experience/      # First-load sequence, ambient background
-│   ├── layout/          # AppShell, glass header, footer, nav
-│   ├── liquid-glass/    # Notification Stack, Focus Hourglass, Liquid Tabs,
-│   │                    # Split Confirm, Live Download, Magnetic Save
-│   ├── setup/           # Setup helpers (copy button)
-│   └── ui/              # shadcn/ui components
-├── config/              # Site identity, entity tones, nav, primitives
-├── hooks/               # Pointer tracking, spring values
-└── lib/                 # Utilities (cn), Supabase environment check
-docs/
-├── architecture/        # How the system is built
-├── decisions/           # Architecture decision records
-└── setup/               # Supabase walkthrough
-docker, CI and other tooling arrive with the milestones that need them
-.github/workflows/ci.yml # Lint, typecheck, format and build on every push
-```
+## Performance
 
-More detail: [docs/architecture/overview.md](docs/architecture/overview.md).
+- One canvas and one animation frame loop render the focus dots. Drawing runs
+  only while a session is running and pauses when the tab is hidden.
+- The observations web writes pan, zoom and drag moves straight to the DOM
+  during a gesture, then syncs state once on release.
+- Animations respect `prefers-reduced-motion`.
+- Glass surfaces avoid heavy live blur on weak devices.
 
-## Documentation
+## Mobile use
 
-- [AGENTS.md](AGENTS.md) — rules for anyone (human or AI) changing this code
-- [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) — product vision, entities, milestones
-- [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) — milestone history and decisions
-- [docs/decisions](docs/decisions) — architecture decision records
-- [docs/setup/supabase.md](docs/setup/supabase.md) — connect your own Supabase project
-
-## Security and privacy rules
-
-These are product requirements, not preferences:
-
-1. Stage 2 content is protected by the backend. It must never be sent to a
-   browser that is not authorized to see it.
-2. Personal thinking (Self-Observations, Self-Strings, notes) is never sent to an
-   AI service without explicit user consent.
-3. The database is the source of truth for authorization. Frontend checks are
-   for experience only.
-
-## Hosted setup (Netlify)
-
-On Netlify, set the five server variables `LiteRouter_1`, `LiteRouter_2`,
-`LiteRouter_3`, `LiteRouter_4` and `LiteRouter_5` as site environment variables
-before you deploy, so the hosted build can make AI drafts.
+The layout is responsive with touch-sized targets. The observations web supports
+drag, pan, pinch and wheel zoom. The focus timer and playground work on phone
+sizes, and drawing pauses when the tab is hidden to save battery.
 
 ## Credits
 
 AAG Studios - AAG AI Maniac Builder
+
+See [LICENSE](LICENSE) for the full license text.
