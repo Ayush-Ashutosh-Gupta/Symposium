@@ -190,3 +190,21 @@ describe("L routing", () => {
     expect(chip.x).toBeLessThan(24 + 324);
   });
 });
+
+describe("many strings", () => {
+  it("places 10 cards without overlap", () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `s${i}`);
+    const placed = layoutCards(ids, {});
+    const all = [...placed.entries()].map(([id, p]) => ({ id, ...p }));
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        expect(
+          rectsOverlap(
+            { x: all[i].x, y: all[i].y, w: CARD_W, h: CARD_H },
+            { x: all[j].x, y: all[j].y, w: CARD_W, h: CARD_H },
+          ),
+        ).toBe(false);
+      }
+    }
+  });
+});

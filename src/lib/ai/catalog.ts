@@ -1,6 +1,5 @@
 import "server-only";
 
-import { cacheLife } from "next/cache";
 import { aiBaseUrl, defaultModelId } from "@/lib/ai/config";
 import {
   buildCatalog,
@@ -44,8 +43,6 @@ async function fetchCatalog(): Promise<ModelEntry[]> {
 
 /** What the profile page shows: keys and clean labels only. Never throws. */
 export async function modelChoices(): Promise<ModelChoice[]> {
-  "use cache";
-  cacheLife({ revalidate: 3600 });
   return publicChoices(await fetchCatalog());
 }
 
@@ -54,8 +51,6 @@ export async function modelChoices(): Promise<ModelChoice[]> {
  * a removed model never breaks a draft.
  */
 export async function modelIdForKey(key: string): Promise<string> {
-  "use cache";
-  cacheLife({ revalidate: 3600 });
   if (!key) return defaultModelId();
   const entries = await fetchCatalog();
   return resolveEntry(entries, key) || defaultModelId();

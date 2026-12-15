@@ -78,26 +78,26 @@ const CanvasCardView = memo(function CanvasCardView({
       aria-label={`${card.title}. ${card.typeLabel}. ${card.linkCount} links.`}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-[0.55rem] tracking-[0.18em] text-muted-foreground">
+        <span className="font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground">
           {card.typeLabel}
         </span>
         <span
           className={cn(
-            "font-mono text-[0.55rem] tracking-[0.18em]",
+            "font-mono text-[0.65rem] tracking-[0.18em]",
             active ? "text-[var(--accent-signal)]" : "text-muted-foreground",
           )}
         >
           {card.origin}
         </span>
       </div>
-      <h3 className="line-clamp-2 text-[0.95rem] leading-snug font-medium text-foreground">
+      <h3 className="line-clamp-2 text-base leading-snug font-medium text-foreground">
         {card.title}
       </h3>
       <div className="mt-auto flex items-baseline justify-between gap-3">
-        <span className="rounded-full border border-[var(--glass-edge)] px-2 py-0.5 font-mono text-[0.55rem] tracking-[0.14em] text-muted-foreground">
+        <span className="rounded-full border border-[var(--glass-edge)] px-2 py-0.5 font-mono text-[0.65rem] tracking-[0.14em] text-muted-foreground">
           {card.subject}
         </span>
-        <span className="text-[0.65rem] text-muted-foreground">
+        <span className="text-[0.75rem] text-muted-foreground">
           {card.linkCount} {card.linkCount === 1 ? "link" : "links"}
         </span>
       </div>
@@ -152,6 +152,7 @@ export function CanvasScreen({
     }
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showObservations, setShowObservations] = useState(false);
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
   const [transform, setTransform] = useState({ scale: 1, tx: 0, ty: 0 });
   const [localPositions, setLocalPositions] = useState<SavedLayout>(() => {
@@ -282,15 +283,29 @@ export function CanvasScreen({
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedId, selectedLink]);
 
-  // Fit once the viewport has a size; then leave the camera alone.
+  // Fit once the viewport has a size; then re-fit when the viewport size
+  // changes (rotation, keyboard, browser bar) or when cards are added.
   const fittedRef = useRef(false);
+  const lastSizeRef = useRef({ w: 0, h: 0 });
+  const lastIdsRef = useRef(0);
+  useEffect(() => {
+    if (ids.length !== lastIdsRef.current) {
+      fittedRef.current = false;
+      lastIdsRef.current = ids.length;
+    }
+  }, [ids.length]);
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const measure = () => {
       const rect = el.getBoundingClientRect();
-      if (!fittedRef.current && rect.width > 0 && ids.length > 0) {
+      if (rect.width <= 0 || rect.height <= 0 || ids.length === 0) return;
+      const sizeChanged =
+        Math.abs(rect.width - lastSizeRef.current.w) > 8 ||
+        Math.abs(rect.height - lastSizeRef.current.h) > 8;
+      if (!fittedRef.current || sizeChanged) {
         fittedRef.current = true;
+        lastSizeRef.current = { w: rect.width, h: rect.height };
         setTransform(fitTransform(bounds, { w: rect.width, h: rect.height }));
       }
     };
@@ -503,6 +518,14 @@ export function CanvasScreen({
   };
 
   const flushTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (flushTimerRef.current !== null) {
+        window.clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+    };
+  }, []);
   const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey) event.preventDefault();
     const el = viewportRef.current;
@@ -561,7 +584,7 @@ export function CanvasScreen({
     <div className="flex flex-col gap-5">
       <section className="glass glass-edge-line flex flex-col gap-2 rounded-3xl p-5 sm:p-6">
         <span className="inline-flex items-center gap-2 font-mono text-[0.55rem] tracking-[0.28em] text-muted-foreground uppercase">
-          <Network className="size-3.5" /> Canvas · Graph and Playground
+          <Network className="size-3.5" /> Playground · Graph and Playground
         </span>
         <h1 className="text-2xl font-medium tracking-tight">
           Your observations, on one canvas
@@ -574,7 +597,7 @@ export function CanvasScreen({
         <div
           className="mt-2 flex w-fit flex-wrap items-center gap-1.5"
           role="tablist"
-          aria-label="Canvas or list"
+          aria-label="Playground or list"
         >
           {(["canvas", "list"] as const).map((mode) => (
             <button
@@ -595,7 +618,7 @@ export function CanvasScreen({
               ) : (
                 <List className="size-3.5" />
               )}
-              {mode === "canvas" ? "Canvas" : "List"}
+              {mode === "canvas" ? "Playground" : "List"}
             </button>
           ))}
           {view === "canvas" ? (
@@ -607,12 +630,22 @@ export function CanvasScreen({
               <Maximize className="size-3.5" /> Fit
             </button>
           ) : null}
+          <button
+            type="button"
+            onClick={() => setShowObservations(true)}
+            className="glass-raised inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-foreground transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
+            aria-label="Open observations panel"
+          >
+            Observations
+          </button>
         </div>
       </section>
 
       {entities.length === 0 ? (
         <section className="glass flex flex-col items-center gap-3 rounded-3xl px-5 py-12 text-center">
-          <p className="text-sm text-foreground/85">Your canvas is empty.</p>
+          <p className="text-sm text-foreground/85">
+            Your playground is empty.
+          </p>
           <p className="max-w-xs text-xs text-muted-foreground">
             {guestMode
               ? "Still in guest mode. Capture and link two entries and you will see cards here."
@@ -690,9 +723,9 @@ export function CanvasScreen({
             <div
               ref={viewportRef}
               data-canvas-viewport="true"
-              className="relative h-[70svh] min-h-[420px] w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
+              className="relative h-[75dvh] min-h-[460px] w-full cursor-grab touch-none overflow-hidden overscroll-contain select-none active:cursor-grabbing"
               role="application"
-              aria-label={`Canvas with ${model.cards.length} cards and ${model.links.length} links. Drag a card to move it, drag the background to pan, pinch or scroll to zoom.`}
+              aria-label={`Playground with ${model.cards.length} cards and ${model.links.length} links. Drag a card to move it, drag the background to pan, pinch or scroll to zoom.`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -781,11 +814,11 @@ export function CanvasScreen({
                           }}
                         >
                           <rect
-                            x={-22}
-                            y={-10}
-                            width={44}
-                            height={20}
-                            rx={10}
+                            x={-26}
+                            y={-11}
+                            width={52}
+                            height={22}
+                            rx={11}
                             fill="var(--card)"
                             stroke={
                               active
@@ -796,8 +829,8 @@ export function CanvasScreen({
                           />
                           <text
                             textAnchor="middle"
-                            dy={3.5}
-                            fontSize="9"
+                            dy={4}
+                            fontSize="11"
                             fill={
                               active
                                 ? "var(--accent-signal)"
@@ -850,7 +883,7 @@ export function CanvasScreen({
                     type="button"
                     aria-label="Close card detail"
                     onClick={() => setSelectedId(null)}
-                    className="glass-quiet grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
+                    className="glass-quiet grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
                   >
                     <X className="size-3.5" />
                   </button>
@@ -1003,6 +1036,69 @@ export function CanvasScreen({
       )}
 
       {children}
+
+      {showObservations ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Observations"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowObservations(false);
+          }}
+        >
+          <div className="glass-raised glass-edge-line flex max-h-[80dvh] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-3xl p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-medium tracking-tight">
+                Observations
+              </h2>
+              <button
+                type="button"
+                aria-label="Close observations"
+                onClick={() => setShowObservations(false)}
+                className="glass-quiet grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Tap an observation to open it. Its text appears below.
+            </p>
+            {entities.filter((e) => e.entityType === "observation").length ===
+            0 ? (
+              <p className="text-sm text-muted-foreground">
+                No observations yet.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {entities
+                  .filter((e) => e.entityType === "observation")
+                  .map((e) => (
+                    <li
+                      key={e.id}
+                      className="glass-quiet flex flex-col gap-2 rounded-2xl p-4"
+                    >
+                      <h3 className="text-sm font-medium text-foreground">
+                        {e.title}
+                      </h3>
+                      {e.note ? (
+                        <p className="text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                          {e.note}
+                        </p>
+                      ) : null}
+                      <Link
+                        href={`/workspace/${e.id}`}
+                        className="glass-raised inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
+                      >
+                        Open observation <ArrowUpRight className="size-3.5" />
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

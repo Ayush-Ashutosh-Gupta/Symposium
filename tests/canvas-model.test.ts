@@ -144,6 +144,28 @@ describe("buildCanvasModel", () => {
     expect(model.links).toEqual([]);
   });
 });
+// Multiple strings render as cards without crashing or duplicating.
+describe("multiple strings", () => {
+  for (const count of [1, 2, 5, 10]) {
+    it(`builds a model with ${count} self-strings`, () => {
+      const entities = Array.from({ length: count }, (_, i) =>
+        record({
+          id: `s${i}`,
+          entityType: "self_string",
+          title: `String ${i}`,
+          createdAt: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00.000Z`,
+        }),
+      );
+      const model = buildCanvasModel(entities);
+      expect(model.cards).toHaveLength(count);
+      expect(model.links).toBeDefined();
+      for (const card of model.cards) {
+        expect(Number.isFinite(card.linkCount)).toBe(true);
+      }
+    });
+  }
+});
+
 // Canvas detail escape contract (run 2): the open card detail must
 // close on Escape, the same as pressing its close button.
 describe("canvas card detail escape", () => {
@@ -152,5 +174,14 @@ describe("canvas card detail escape", () => {
     expect(src).toContain('event.key === "Escape"');
     expect(src).toContain("setSelectedId(null)");
     expect(src).toContain("setSelectedLink(null)");
+  });
+});
+
+describe("canvas view mode switching", () => {
+  it("keeps a switchView function and resets selection on Escape", () => {
+    const src = readFileSync("src/components/canvas/canvas-screen.tsx", "utf8");
+    expect(src).toContain("const switchView");
+    expect(src).toContain('event.key === "Escape"');
+    expect(src).toContain("setSelectedId(null)");
   });
 });

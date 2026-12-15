@@ -37,7 +37,7 @@ const inputClass =
 const labelClass =
   "font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase";
 const iconBtn =
-  "grid size-8 shrink-0 place-items-center rounded-full border border-border/10 bg-foreground/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none active:translate-y-0 disabled:opacity-50";
+  "grid size-11 shrink-0 place-items-center rounded-full border border-border/10 bg-foreground/4 text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none active:translate-y-0 disabled:opacity-50";
 
 const promptIdeas = [
   "Why does the sky look blue?",
@@ -376,10 +376,7 @@ export function PlaygroundPanels() {
                             "Note deleted.",
                           )
                         }
-                        className={cn(
-                          iconBtn,
-                          "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                        )}
+                        className={cn(iconBtn)}
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -463,10 +460,7 @@ export function PlaygroundPanels() {
                             "Equation deleted.",
                           )
                         }
-                        className={cn(
-                          iconBtn,
-                          "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                        )}
+                        className={cn(iconBtn)}
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -593,10 +587,7 @@ export function PlaygroundPanels() {
                             "Item deleted.",
                           )
                         }
-                        className={cn(
-                          iconBtn,
-                          "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                        )}
+                        className={cn(iconBtn)}
                       >
                         <Trash2 className="size-3.5" />
                       </button>
