@@ -16,6 +16,7 @@ import {
 } from "@/components/liquid-glass/notification-stack";
 import { ModelPicker } from "@/components/profile/model-picker";
 import { PatternPicker } from "@/components/theme/pattern-picker";
+import { BackgroundMixPicker } from "@/components/theme/background-mix-picker";
 import { ThemePicker } from "@/components/theme/theme-picker";
 import type { ModelChoice } from "@/lib/ai/catalog-pure";
 import { cn } from "@/lib/utils";
@@ -432,6 +433,16 @@ export function ProfileScreen({
                 the colours of the theme you picked.
               </p>
               <PatternPicker />
+              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+                <h4 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                  Background colours
+                </h4>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Choose the colours of the dotted and grid backgrounds, and how
+                  much of each. The mix updates live.
+                </p>
+                <BackgroundMixPicker />
+              </div>
             </div>
           </section>
 

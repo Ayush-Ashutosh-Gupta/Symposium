@@ -526,35 +526,38 @@ export function CanvasScreen({
       }
     };
   }, []);
-  const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (event.ctrlKey || event.metaKey) event.preventDefault();
+  useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const mx = event.clientX - rect.left;
-    const my = event.clientY - rect.top;
-    const t = transformRef.current;
-    const factor = Math.exp(
-      -Math.max(-400, Math.min(400, event.deltaY)) * 0.0012,
-    );
-    const nextScale = Math.min(2.5, Math.max(0.12, t.scale * factor));
-    const worldX = (mx - t.tx) / t.scale;
-    const worldY = (my - t.ty) / t.scale;
-    paintTransform({
-      scale: nextScale,
-      tx: mx - worldX * nextScale,
-      ty: my - worldY * nextScale,
-    });
-    // Syncing state on every wheel event re-renders every card and link
-    // string per tick. The DOM already shows the zoom; state only has
-    // to catch up once the wheel rests, and once on unmount.
-    if (flushTimerRef.current === null) {
-      flushTimerRef.current = window.setTimeout(() => {
-        flushTimerRef.current = null;
-        setTransform({ ...transformRef.current });
-      }, 120);
-    }
-  };
+    const handleWheel = (event: WheelEvent) => {
+      // Zoom only while the cursor is over the observations web; elsewhere
+      // the page keeps its normal scroll.
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      const t = transformRef.current;
+      const factor = Math.exp(
+        -Math.max(-400, Math.min(400, event.deltaY)) * 0.0012,
+      );
+      const nextScale = Math.min(2.5, Math.max(0.12, t.scale * factor));
+      const worldX = (mx - t.tx) / t.scale;
+      const worldY = (my - t.ty) / t.scale;
+      paintTransform({
+        scale: nextScale,
+        tx: mx - worldX * nextScale,
+        ty: my - worldY * nextScale,
+      });
+      if (flushTimerRef.current === null) {
+        flushTimerRef.current = window.setTimeout(() => {
+          flushTimerRef.current = null;
+          setTransform({ ...transformRef.current });
+        }, 120);
+      }
+    };
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [paintTransform]);
 
   const selectedCard = selectedId
     ? (model.cards.find((c) => c.id === selectedId) ?? null)
@@ -730,7 +733,6 @@ export function CanvasScreen({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              onWheel={onWheel}
               onDoubleClick={(event) => {
                 const cardEl = (
                   event.target as HTMLElement
