@@ -146,6 +146,53 @@ export function saveBackgroundMix(mix: BackgroundMix): void {
   }
 }
 
+export const BACKGROUND_COLOUR_PALETTE = [
+  "#111111",
+  "#3a3a3a",
+  "#7a7a7a",
+  "#ffffff",
+  "#ef4444",
+  "#f97316",
+  "#f59e0b",
+  "#eab308",
+  "#84cc16",
+  "#22c55e",
+  "#10b981",
+  "#14b8a6",
+  "#06b6d4",
+  "#0ea5e9",
+  "#3b82f6",
+  "#6366f1",
+  "#8b5cf6",
+  "#a855f7",
+  "#d946ef",
+  "#ec4899",
+  "#f43f5e",
+  "#78716c",
+  "#a16207",
+  "#164e63",
+];
+
+export function isHexColour(value: string): boolean {
+  return /^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(value.trim());
+}
+
+export function normalizeHexColour(value: string): string | null {
+  const trimmed = value.trim();
+  if (!isHexColour(trimmed)) return null;
+  let hex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+  if (hex.length === 3) {
+    hex = hex
+      .split("")
+      .map((part) => part + part)
+      .join("");
+  }
+  return `#${hex.toLowerCase()}`;
+}
+
+export const isValidHexColor = isHexColour;
+export const normalizeHexColor = normalizeHexColour;
+
 export function readBackgroundMix(themeId: ThemeId): BackgroundMix {
   return readSavedBackgroundMix() ?? defaultBackgroundMix(themeId);
 }

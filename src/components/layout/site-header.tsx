@@ -1,6 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
 import { NavLinks } from "@/components/layout/nav-links";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { BrandName } from "@/components/brand/brand-name";
 import { siteConfig } from "@/config/site";
 
 export function SiteHeader() {
@@ -13,12 +15,15 @@ export function SiteHeader() {
             className="group flex w-fit items-center gap-2.5 rounded-full px-1 py-1 sm:min-h-0"
             aria-label={siteConfig.name}
           >
-            <span className="relative grid size-7 place-items-center rounded-full border border-border/15 bg-foreground/8 transition-all duration-500 group-hover:border-border-strong/30 group-hover:bg-foreground/12">
-              <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_20%,var(--glass-highlight),transparent_60%)]" />
-              <span className="relative size-1.5 rounded-full bg-foreground shadow-[0_0_10px_2px_var(--glass-highlight)]" />
-            </span>
+            <Image
+              src="/favicon.ico"
+              alt=""
+              width={20}
+              height={20}
+              className="size-5 shrink-0 rounded-full"
+            />
             <span className="hidden text-xs font-medium tracking-[0.26em] text-foreground uppercase sm:inline">
-              {siteConfig.name}
+              <BrandName />
             </span>
           </Link>
 
