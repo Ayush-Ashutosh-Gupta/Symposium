@@ -68,7 +68,7 @@ export const entities: EntityDescriptor[] = [
 export const navLinks = [
   { href: "/", label: "Home" },
   { href: "/workspace", label: "Workspace" },
-  { href: "/playground", label: "Canvas" },
+  { href: "/playground", label: "Playground" },
   { href: "/profile", label: "Profile" },
   { href: "/setup", label: "Setup" },
 ] as const;

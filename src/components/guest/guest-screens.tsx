@@ -146,7 +146,7 @@ export function GuestDetail({ id }: { id: string }) {
 
 export function GuestCanvas() {
   const { apply, ready, state } = useGuest();
-  if (!ready) return <GuestSkeleton label="Loading canvas" />;
+  if (!ready) return <GuestSkeleton label="Loading playground" />;
   const origins = new Map(
     state.entities.map((e) => [e.id, e.origin ?? ("manual" as string)]),
   );

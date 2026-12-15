@@ -6,9 +6,9 @@ import { listEntities } from "@/lib/entities/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = {
-  title: "Canvas",
+  title: "Playground",
   description:
-    "Your observations on one canvas — the graph and the playground, together.",
+    "Your observations on one playground — the graph and the playground, together.",
 };
 
 export default async function PlaygroundPage() {
