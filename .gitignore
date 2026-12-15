@@ -46,3 +46,10 @@ next-env.d.ts
 /sites-build/
 /.open-next/
 /.wrangler/
+
+# freebuff build output
+/.open-next/
+/.wrangler/
+/freebuff-sites-build/
+/freebuff.open-next.config.ts
+/freebuff.wrangler.jsonc
