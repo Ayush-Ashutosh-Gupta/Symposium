@@ -107,7 +107,7 @@ export function AmbientBackground() {
     const coordinatesFromEvent = (event: Event): [number, number] | null => {
       if (
         "touches" in event &&
-        Array.isArray((event as TouchEvent).touches) &&
+        (event as TouchEvent).touches &&
         (event as TouchEvent).touches.length > 0
       ) {
         const touch = (event as TouchEvent).touches[0];
@@ -115,7 +115,7 @@ export function AmbientBackground() {
       }
       if (
         "changedTouches" in event &&
-        Array.isArray((event as TouchEvent).changedTouches) &&
+        (event as TouchEvent).changedTouches &&
         (event as TouchEvent).changedTouches.length > 0
       ) {
         const touch = (event as TouchEvent).changedTouches[0];
