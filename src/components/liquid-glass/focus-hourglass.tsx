@@ -201,19 +201,29 @@ export function FocusHourglass({
     }
 
     let rafId = 0;
-    const onVisibilityChange = () => {
-      if (document.hidden) return;
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
     const frame = () => {
-      if (!document.hidden) drawFrame();
+      drawFrame();
       rafId = window.requestAnimationFrame(frame);
     };
-    rafId = window.requestAnimationFrame(frame);
+    const stop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const start = () => {
+      if (!rafId && !document.hidden)
+        rafId = window.requestAnimationFrame(frame);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    start();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      stop();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       themeObserver.disconnect();
       drawRef.current = null;
