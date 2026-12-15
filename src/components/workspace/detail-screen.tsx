@@ -18,6 +18,8 @@ import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
 import type { GuestApi } from "@/lib/guest/api";
 import type { Stage2 } from "@/lib/entities/content";
 import type { EntityRecord } from "@/lib/entities/queries";
+import { draftObservation } from "@/lib/ai/service";
+import { resolveModelId } from "@/lib/ai/model-store";
 
 type WholeDraft = {
   stage1?: never;
@@ -105,57 +107,34 @@ export function DetailScreen({
     setWholeBusy(true);
     setWholeError(null);
     try {
-      let draft;
-      let warning;
-      if (guest) {
-        const response = await fetch("/api/guest-ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId: entity.id,
-            target: "observation",
-            consent: true,
-            title: entity.title,
-            text: entity.note ?? "",
-            context: attachmentContextText,
-            researchNotes:
-              typeof rawContent.researchNotes === "string"
-                ? rawContent.researchNotes
-                : "",
-            entityType: entity.entityType,
-            aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
-            relatedTitles: guest.stats.entities.map((e) => e.title),
-          }),
-        });
-        const data = (await response.json().catch(() => ({}))) as {
-          ok: boolean;
-          message?: string;
-          draft?: WholeDraft;
-        };
-        if (!data.ok || !data.draft) {
-          const msg = data.message ?? "No draft was returned.";
-          setWholeError(msg);
-          notify(msg);
-          return;
-        }
-        draft = data.draft;
-        warning = data.message;
-      } else {
-        const { aiDraftAction } = await import("@/app/(app)/workspace/actions");
-        const result = await aiDraftAction({
-          entityId: entity.id,
-          target: "observation",
-          consent: true,
-        });
-        if (!result.ok || !result.draft) {
-          const msg = result.message ?? "No draft was returned.";
-          setWholeError(msg);
-          notify(msg);
-          return;
-        }
-        draft = result.draft as WholeDraft;
-        warning = result.message;
+      const relatedTitles = guest
+        ? guest.stats.entities.map((e) => e.title)
+        : all.map((e) => e.title);
+      const researchNotes =
+        typeof rawContent.researchNotes === "string"
+          ? rawContent.researchNotes
+          : "";
+      const aiContext = [
+        attachmentContextText,
+        researchNotes ? `[Research notes]\n${researchNotes}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      const result = await draftObservation({
+        title: entity.title,
+        note: entity.note ?? "",
+        relatedTitles,
+        context: aiContext,
+        model: resolveModelId(),
+      });
+      if (!result.ok) {
+        const msg = result.message ?? "No draft was returned.";
+        setWholeError(msg);
+        notify(msg);
+        return;
       }
+      const draft = result.data as unknown as WholeDraft;
+      const warning = result.data.partial;
       const saved = guest
         ? await guest.saveWholeObservation({
             id: entity.id,

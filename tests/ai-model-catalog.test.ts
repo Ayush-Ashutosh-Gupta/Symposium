@@ -14,7 +14,6 @@ import {
   parseModelKey,
   readCookie,
 } from "@/lib/ai/model-choice";
-import { POOL_ENV_NAMES, readEnvKeys } from "@/lib/ai/keys";
 
 const models: RawModel[] = [
   {
@@ -34,7 +33,7 @@ const models: RawModel[] = [
     context_window: 262144,
   },
   {
-    id: "brand-a-paid:free",
+    id: "brand-a-paid",
     display_name: "Brand A Paid (Free)",
     owned_by: "brand-a",
     type: "chat",
@@ -164,55 +163,5 @@ describe("the saved model choice", () => {
     expect(modelFromCookieHeader(header)).toBe("k3y4abc");
     expect(modelFromCookieHeader("theme=dark")).toBe("");
     expect(modelFromCookieHeader(undefined)).toBe("");
-  });
-});
-
-describe("the AI key pool", () => {
-  const env = (values: Record<string, string> = {}) => values;
-
-  it("reads the five named settings in order", () => {
-    const keys = readEnvKeys(
-      env({
-        LiteRouter_1: "k1",
-        LiteRouter_2: "k2",
-        LiteRouter_3: "k3",
-        LiteRouter_4: "k4",
-        LiteRouter_5: "k5",
-      }),
-    );
-    expect(keys).toEqual(["k1", "k2", "k3", "k4", "k5"]);
-    expect(POOL_ENV_NAMES).toHaveLength(5);
-  });
-
-  it("pools a partial set without breaking", () => {
-    expect(
-      readEnvKeys(env({ LiteRouter_2: "two", LiteRouter_5: " five " })),
-    ).toEqual(["two", "five"]);
-    expect(readEnvKeys(env({ LiteRouter_3: "  " }))).toEqual([]);
-    expect(readEnvKeys(env())).toEqual([]);
-  });
-
-  it("still honours the old names when none of the five is set", () => {
-    expect(readEnvKeys(env({ AI_KEYS: "old1, old2" }))).toEqual([
-      "old1",
-      "old2",
-    ]);
-    expect(readEnvKeys(env({ AI_KEY: "single" }))).toEqual(["single"]);
-    // The five named settings win over the old name.
-    expect(
-      readEnvKeys(env({ LiteRouter_1: "new", AI_KEYS: "old1,old2" })),
-    ).toEqual(["new"]);
-  });
-
-  it("drops duplicate keys and caps the pool at five", () => {
-    expect(
-      readEnvKeys(
-        env({
-          LiteRouter_1: "same",
-          LiteRouter_2: "same",
-          LiteRouter_3: "other",
-        }),
-      ),
-    ).toEqual(["same", "other"]);
   });
 });

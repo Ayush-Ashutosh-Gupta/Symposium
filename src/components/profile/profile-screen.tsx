@@ -18,7 +18,6 @@ import { ModelPicker } from "@/components/profile/model-picker";
 import { PatternPicker } from "@/components/theme/pattern-picker";
 import { BackgroundMixPicker } from "@/components/theme/background-mix-picker";
 import { ThemePicker } from "@/components/theme/theme-picker";
-import type { ModelChoice } from "@/lib/ai/catalog-pure";
 import { cn } from "@/lib/utils";
 
 const inputClass =
@@ -39,8 +38,6 @@ type Props = {
   stats: { totalSeconds: number; sessions: number; weekSeconds: number } | null;
   guest?: GuestApi;
   guestMode?: boolean;
-  /** Free models for the picker, made on the server. Empty means none. */
-  modelOptions?: ModelChoice[];
 };
 
 function initialsOf(name: string | null, email: string) {
@@ -69,7 +66,6 @@ export function ProfileScreen({
   stats,
   guest,
   guestMode,
-  modelOptions = [],
 }: Props) {
   const router = useRouter();
   const [name, setName] = useState(displayName ?? "");
@@ -454,7 +450,7 @@ export function ProfileScreen({
               AI drafts use a free model. Pick which one below. The list comes
               from the server, so the picker adds nothing to a page load.
             </p>
-            <ModelPicker choices={modelOptions} />
+            <ModelPicker />
           </section>
 
           <h2 className="font-mono text-[0.55rem] tracking-[0.26em] text-muted-foreground uppercase">

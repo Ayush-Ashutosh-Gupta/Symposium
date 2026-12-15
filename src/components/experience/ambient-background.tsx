@@ -18,7 +18,6 @@ const DOT_RADIUS_BASE = 1.25;
 const DOT_INFLUENCE_RADIUS = 165;
 const DOT_DISPLACEMENT = 18;
 const DOT_RADIUS_GROWTH = 3.4;
-const DOT_HALO_GROWTH = 12;
 const GRID_INFLUENCE_RADIUS = 205;
 const GRID_DISPLACEMENT = 30;
 
@@ -74,6 +73,7 @@ export function AmbientBackground() {
   const runningRef = useRef(true);
   const reducedMotionRef = useRef(false);
   const dotsRef = useRef<DotData[]>([]);
+  const dotsGridRef = useRef({ cols: 0, rows: 0, spacing: 24 });
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -124,6 +124,7 @@ export function AmbientBackground() {
         }
       }
       dotsRef.current = dots;
+      dotsGridRef.current = { cols, rows, spacing };
 
       const offscreen = document.createElement("canvas");
       offscreen.width = Math.round(width * dpr);
@@ -273,8 +274,8 @@ export function AmbientBackground() {
             const distance = Math.hypot(dx, dy);
             const amount = influence(distance, GRID_INFLUENCE_RADIUS);
             if (distance > 0.001 && amount > 0) {
-              x = baseX + (dx / distance) * amount * GRID_DISPLACEMENT;
-              yy = y + (dy / distance) * amount * GRID_DISPLACEMENT;
+              x = baseX - (dx / distance) * amount * GRID_DISPLACEMENT;
+              yy = y - (dy / distance) * amount * GRID_DISPLACEMENT;
             }
           }
           if (step === 0) ctx.moveTo(x, yy);
@@ -302,8 +303,8 @@ export function AmbientBackground() {
             const distance = Math.hypot(dx, dy);
             const amount = influence(distance, GRID_INFLUENCE_RADIUS);
             if (distance > 0.001 && amount > 0) {
-              xx = x + (dx / distance) * amount * GRID_DISPLACEMENT;
-              y = baseY + (dy / distance) * amount * GRID_DISPLACEMENT;
+              xx = x - (dx / distance) * amount * GRID_DISPLACEMENT;
+              y = baseY - (dy / distance) * amount * GRID_DISPLACEMENT;
             }
           }
           if (step === 0) ctx.moveTo(xx, y);
@@ -343,32 +344,68 @@ export function AmbientBackground() {
         const base = baseCanvasRef.current;
         if (base) ctx.drawImage(base, 0, 0);
         if (smoothed.active && !reducedMotion) {
-          for (const dot of dotsRef.current) {
-            const dx = dot.x - smoothed.x;
-            const dy = dot.y - smoothed.y;
-            const distance = Math.hypot(dx, dy);
-            const amount = influence(distance, DOT_INFLUENCE_RADIUS);
-            if (distance < 0.001 || amount <= 0) continue;
-            // erase the resting dot
-            ctx.globalCompositeOperation = "destination-out";
+          const { cols, rows, spacing } = dotsGridRef.current;
+          const radius = DOT_INFLUENCE_RADIUS;
+          const minCol = Math.max(
+            0,
+            Math.floor((smoothed.x - radius) / spacing),
+          );
+          const maxCol = Math.min(
+            cols - 1,
+            Math.ceil((smoothed.x + radius) / spacing),
+          );
+          const minRow = Math.max(
+            0,
+            Math.floor((smoothed.y - radius) / spacing),
+          );
+          const maxRow = Math.min(
+            rows - 1,
+            Math.ceil((smoothed.y + radius) / spacing),
+          );
+          const influenced: {
+            dot: DotData;
+            x: number;
+            y: number;
+            amount: number;
+          }[] = [];
+          for (let row = minRow; row <= maxRow; row += 1) {
+            for (let col = minCol; col <= maxCol; col += 1) {
+              const dot = dotsRef.current[row * cols + col];
+              if (!dot) continue;
+              const dx = dot.x - smoothed.x;
+              const dy = dot.y - smoothed.y;
+              const distance = Math.hypot(dx, dy);
+              const amount = influence(distance, DOT_INFLUENCE_RADIUS);
+              if (distance < 0.001 || amount <= 0) continue;
+              const x = dot.x + (dx / distance) * amount * DOT_DISPLACEMENT;
+              const y = dot.y + (dy / distance) * amount * DOT_DISPLACEMENT;
+              influenced.push({ dot, x, y, amount });
+            }
+          }
+          // Erase resting dots and any base dot at the landing spot,
+          // so pushed dots replace rather than pile up.
+          ctx.globalCompositeOperation = "destination-out";
+          for (const item of influenced) {
             ctx.beginPath();
-            ctx.arc(dot.x, dot.y, DOT_RADIUS_BASE + 2, 0, Math.PI * 2);
+            ctx.arc(
+              item.dot.x,
+              item.dot.y,
+              DOT_RADIUS_BASE + 2,
+              0,
+              Math.PI * 2,
+            );
             ctx.fill();
-            ctx.globalCompositeOperation = "source-over";
-            // draw pushed-away dot
-            const x = dot.x + (dx / distance) * amount * DOT_DISPLACEMENT;
-            const y = dot.y + (dy / distance) * amount * DOT_DISPLACEMENT;
-            const radius = DOT_RADIUS_BASE + amount * DOT_RADIUS_GROWTH;
-            ctx.save();
-            ctx.globalAlpha = amount * 0.34;
-            ctx.fillStyle = dot.color;
             ctx.beginPath();
-            ctx.arc(x, y, radius + amount * DOT_HALO_GROWTH, 0, Math.PI * 2);
+            ctx.arc(item.x, item.y, DOT_RADIUS_BASE + 2, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
-            ctx.fillStyle = dot.color;
+          }
+          ctx.globalCompositeOperation = "source-over";
+          // Draw pushed-away dots.
+          for (const item of influenced) {
+            const radius = DOT_RADIUS_BASE + item.amount * DOT_RADIUS_GROWTH;
+            ctx.fillStyle = item.dot.color;
             ctx.beginPath();
-            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.arc(item.x, item.y, radius, 0, Math.PI * 2);
             ctx.fill();
           }
         }

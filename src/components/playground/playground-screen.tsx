@@ -23,6 +23,7 @@ import {
 } from "@/lib/guest/store";
 import { FocusHourglass } from "@/components/liquid-glass/focus-hourglass";
 import { AutoTextarea } from "@/components/workspace/auto-textarea";
+import { ModelPicker } from "@/components/profile/model-picker";
 import { LiquidTabs } from "@/components/liquid-glass/liquid-tabs";
 import {
   NotificationStack,
@@ -31,6 +32,8 @@ import {
 import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
 import { ChecklistRing } from "@/components/workspace/checklist-ring";
 import { cn } from "@/lib/utils";
+import { draftObservation, draftExpansion } from "@/lib/ai/service";
+import { resolveModelId } from "@/lib/ai/model-store";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -230,30 +233,18 @@ export function PlaygroundPanels() {
     setObsDraft(null);
     setPendingLink(null);
     try {
-      const response = await fetch("/api/guest-ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entityId: "00000000-0000-4000-8000-000000000000",
-          target: "observation",
-          consent: true,
-          title,
-          text: "",
-          entityType: "observation",
-          aiConsentForPersonal: state.profile.aiConsentForPersonal,
-          relatedTitles: state.entities.map((e) => e.title),
-        }),
+      const r = await draftObservation({
+        title,
+        note: "",
+        relatedTitles: state.entities.map((e) => e.title),
+        context: "",
+        model: resolveModelId(),
       });
-      const data = (await response.json().catch(() => ({}))) as {
-        ok: boolean;
-        message?: string;
-        draft?: { stage1?: never; stage2?: never };
-      };
-      if (!data.ok || !data.draft) {
-        notify(data.message ?? "No draft was returned.");
+      if (!r.ok) {
+        notify(r.message ?? "No draft was returned.");
         return;
       }
-      setObsDraft(data.draft as never);
+      setObsDraft(r.data as never);
       notify("Whole Observation made here. Tap Save to workspace to keep it.");
     } catch {
       notify("The AI draft failed. Nothing was saved.");
@@ -269,30 +260,13 @@ export function PlaygroundPanels() {
     }
     setDraftBusy(true);
     try {
-      const response = await fetch("/api/guest-ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entityId: "00000000-0000-4000-8000-000000000000",
-          target: "expand",
-          consent: true,
-          title: pg.title || "Playground",
-          text,
-          entityType: "self_observation",
-          aiConsentForPersonal: state.profile.aiConsentForPersonal,
-        }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        ok: boolean;
-        message?: string;
-        draft?: { expansion?: string };
-      };
-      if (data.ok && data.draft?.expansion) {
+      const r = await draftExpansion(text, resolveModelId());
+      if (r.ok && r.data?.expansion) {
         const result = apply((s) =>
           applyPlaygroundNotebookOp(s, {
             kind: "note",
             op: "add",
-            text: `AI expansion: ${data.draft!.expansion}`,
+            text: `AI expansion: ${r.data!.expansion}`,
           }),
         );
         if (result.ok) {
@@ -302,7 +276,11 @@ export function PlaygroundPanels() {
           setAiText("");
         } else notify("The expansion could not be saved here.");
       } else {
-        notify(data.message ?? "No AI draft was returned. Nothing was saved.");
+        const msg =
+          !r.ok && r.message
+            ? r.message
+            : "No AI draft was returned. Nothing was saved.";
+        notify(msg);
       }
     } catch {
       notify("The AI draft failed. Nothing was saved.");
@@ -652,6 +630,9 @@ export function PlaygroundPanels() {
               sent to your account. Personal playground text still needs AI
               consent in Profile.
             </p>
+            <div className="glass-quiet rounded-2xl p-3">
+              <ModelPicker />
+            </div>
             <AutoTextarea
               value={aiText}
               onChange={(e) => setAiText(e.target.value)}

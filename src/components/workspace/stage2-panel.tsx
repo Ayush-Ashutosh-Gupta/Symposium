@@ -15,6 +15,8 @@ import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
 import type { GuestApi } from "@/lib/guest/api";
 import type { Stage2 } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
+import { draftStage2 } from "@/lib/ai/service";
+import { resolveModelId } from "@/lib/ai/model-store";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -58,37 +60,13 @@ export function Stage2Panel({
     setGenBusy(true);
     setGenError(null);
     try {
-      const result = guest
-        ? await fetch("/api/guest-ai", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              entityId,
-              target: "stage2",
-              consent: true,
-              title,
-              text: "",
-              entityType: "observation",
-              context: "",
-              researchNotes: guestResearchNotes ?? "",
-            }),
-          }).then(async (r) => {
-            const data = (await r.json().catch(() => ({}))) as {
-              ok: boolean;
-              message?: string;
-              draft?: Stage2;
-            };
-            return { ok: data.ok, message: data.message, draft: data.draft };
-          })
-        : await (async () => {
-            const { aiDraftAction } =
-              await import("@/app/(app)/workspace/actions");
-            return aiDraftAction({
-              entityId,
-              target: "stage2",
-              consent: true,
-            });
-          })();
+      const context = guestResearchNotes
+        ? `[Research notes]\n${guestResearchNotes}`
+        : "";
+      const r = await draftStage2(title, context, resolveModelId());
+      const result = r.ok
+        ? { ok: true as const, draft: r.data as Stage2 }
+        : { ok: false as const, message: r.message };
       if (!result.ok || !result.draft) {
         setGenError(
           result.message ??

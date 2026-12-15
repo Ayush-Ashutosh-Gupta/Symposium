@@ -8,7 +8,6 @@ import {
   updateEntityAction,
   saveStage1Action,
   studyAction,
-  aiDraftAction,
 } from "@/app/(app)/workspace/actions";
 import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
 import { NotebookPanel } from "@/components/workspace/notebook-panel";
@@ -17,6 +16,12 @@ import type { GuestApi } from "@/lib/guest/api";
 import type { EntityRecord } from "@/lib/entities/queries";
 import type { Stage1 } from "@/lib/entities/content";
 import { entityTypeMeta } from "@/lib/entities/format";
+import {
+  draftStage1,
+  draftExpansion,
+  draftObservation,
+} from "@/lib/ai/service";
+import { resolveModelId } from "@/lib/ai/model-store";
 import { connectionKinds } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
 
@@ -269,38 +274,41 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
     setDraftPreview(null);
     setDraftError(null);
     try {
-      const result = guest
-        ? await fetch("/api/guest-ai", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              entityId: entity.id,
-              target,
-              consent: true,
-              title: entity.title,
-              text: body || interpretation || "",
-              entityType: entity.entityType,
-              aiConsentForPersonal: guest.stats.profile.aiConsentForPersonal,
-            }),
-          })
-            .then(async (r) => {
-              const data = (await r.json().catch(() => ({}))) as {
-                ok: boolean;
-                message?: string;
-                draft?: unknown;
-              };
-              return { ok: data.ok, message: data.message, draft: data.draft };
-            })
-            .catch(() => ({
-              ok: false,
-              message: "The AI draft failed. Nothing was saved.",
-              draft: undefined,
-            }))
-        : await aiDraftAction({
-            entityId: entity.id,
-            target,
-            consent: true,
+      const text = body || interpretation || "";
+      let result: { ok: boolean; message?: string; draft?: unknown };
+      try {
+        if (target === "observation") {
+          const related = guest
+            ? guest.stats.entities.map((e) => e.title)
+            : all.map((e) => e.title);
+          const r = await draftObservation({
+            title: entity.title,
+            note: text,
+            relatedTitles: related,
+            context: "",
+            model: resolveModelId(),
           });
+          result = r.ok
+            ? { ok: true, draft: r.data }
+            : { ok: false, message: r.message };
+        } else if (target === "stage1") {
+          const r = await draftStage1(entity.title, "", resolveModelId());
+          result = r.ok
+            ? { ok: true, draft: r.data }
+            : { ok: false, message: r.message };
+        } else {
+          const r = await draftExpansion(text, resolveModelId());
+          result = r.ok
+            ? { ok: true, draft: r.data }
+            : { ok: false, message: r.message };
+        }
+      } catch {
+        result = {
+          ok: false,
+          message: "The AI draft failed. Nothing was saved.",
+          draft: undefined,
+        };
+      }
       if (!result.ok || result.draft == null) {
         const msg = result.message ?? "No draft was returned.";
         setDraftError(msg);

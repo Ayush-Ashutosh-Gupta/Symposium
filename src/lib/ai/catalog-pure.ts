@@ -11,6 +11,7 @@
 
 export type RawModel = {
   id?: unknown;
+  name?: unknown;
   display_name?: unknown;
   owned_by?: unknown;
   free?: unknown;
@@ -93,12 +94,13 @@ function words(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Free chat models only. The list has image models and paid ones too. */
+/** Free chat models only. Free means the id ends in ":free", or it is one of the two special free routers. */
 export function isFreeChatModel(model: RawModel): boolean {
   const id = typeof model.id === "string" ? model.id.trim() : "";
   if (!id) return false;
-  if (model.type !== "chat" && model.type !== undefined) return false;
-  return model.free === true;
+  if (model.type !== undefined && model.type !== "chat") return false;
+  if (id === "kilo-auto/free" || id === "openrouter/free") return true;
+  return id.endsWith(":free");
 }
 
 /**
@@ -108,14 +110,23 @@ export function isFreeChatModel(model: RawModel): boolean {
 export function cleanModelLabel(model: RawModel): string {
   const id = typeof model.id === "string" ? model.id : "";
   const display =
-    typeof model.display_name === "string" && model.display_name.trim()
-      ? model.display_name
-      : id;
+    typeof model.name === "string" && model.name.trim()
+      ? model.name
+      : typeof model.display_name === "string" && model.display_name.trim()
+        ? model.display_name
+        : id;
   const owner = typeof model.owned_by === "string" ? model.owned_by : "";
   const brand = new Set(BRANDS);
-  const prefix = id.split(/[^A-Za-z0-9]/)[0];
+  const prefix = id.includes("/")
+    ? id.split("/")[0]
+    : id.split(/[^A-Za-z0-9]/)[0];
   if (prefix) brand.add(prefix.toLowerCase());
   for (const word of words(owner)) brand.add(word.toLowerCase());
+  // The provider often prefixes the readable name with its own brand.
+  const namePrefix = display.split(":")[0];
+  if (namePrefix && namePrefix !== display) {
+    for (const word of words(namePrefix)) brand.add(word.toLowerCase());
+  }
 
   const base = display
     .replace(/\((?:free|free tier|no cost)[^)]*\)/gi, " ")

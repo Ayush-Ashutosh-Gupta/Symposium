@@ -1,8 +1,5 @@
-import "server-only";
-
 import { z } from "zod";
 import { aiBaseUrl, defaultModelId } from "@/lib/ai/config";
-import { cooldownKey, nextKey } from "@/lib/ai/keys";
 import {
   comparisonDraftSchema,
   observationDraftSchema,
@@ -295,18 +292,11 @@ async function askJson(
   model?: string,
 ): Promise<AiResult<unknown>> {
   const endpoint = aiBaseUrl();
-  const picked = nextKey();
-  if (!picked || !endpoint) {
-    return { ok: false, message: AI_BUSY_MESSAGE };
-  }
   let response: Response;
   try {
     response = await fetch(`${endpoint}/chat/completions`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${picked.key}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: modelId(model),
         messages: [
@@ -318,20 +308,38 @@ async function askJson(
       signal: AbortSignal.timeout(60000),
     });
   } catch {
-    // Network failure: cool this key down, then say the AI is busy.
-    cooldownKey(picked.index, null);
     return { ok: false, message: AI_BUSY_MESSAGE };
   }
 
-  if (response.status === 429 || response.status === 500) {
-    cooldownKey(picked.index, response.headers.get("retry-after"));
-    return { ok: false, message: AI_BUSY_MESSAGE };
+  if (response.status === 429) {
+    return {
+      ok: false,
+      message:
+        "Symposium-AI is busy right now (free limit reached). Try again in a few minutes.",
+    };
   }
   if (!response.ok) {
     return { ok: false, message: AI_BUSY_MESSAGE };
   }
 
   const payload: unknown = await response.json().catch(() => null);
+  // Drop any encrypted reasoning fields the gateway returns.
+  if (payload && typeof payload === "object") {
+    const choices = (payload as { choices?: unknown }).choices;
+    if (Array.isArray(choices)) {
+      for (const choice of choices) {
+        if (choice && typeof choice === "object") {
+          const message = (choice as { message?: unknown }).message;
+          if (message && typeof message === "object") {
+            const m = message as Record<string, unknown>;
+            delete m.reasoning;
+            delete m.reasoning_content;
+            delete m.encrypted_reasoning;
+          }
+        }
+      }
+    }
+  }
   const parsed = replySchema.safeParse(payload);
   if (!parsed.success) {
     return { ok: false, message: AI_BUSY_MESSAGE };
