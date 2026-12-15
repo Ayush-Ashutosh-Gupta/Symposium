@@ -34,10 +34,11 @@ export const viewport: Viewport = {
 const LOOK_SCRIPT =
   "try{var r=document.documentElement,d=r.dataset," +
   "t=localStorage.getItem('symposium:theme:v1')," +
-  "ok=['porcelain-light','frost-glass','sand-stone','graphite-dark','midnight-ink','slate-teal']," +
-  "id=ok.indexOf(t)>=0?t:'graphite-dark',dark=id==='graphite-dark'||id==='midnight-ink'||id==='slate-teal';" +
+  "ok=['porcelain-light','frost-glass','sand-stone','sepia-warm','rose-quartz','platinum-mono','graphite-dark','midnight-ink','slate-teal','deep-forest','cobalt-dusk','plum-velvet']," +
+  "id=ok.indexOf(t)>=0?t:'graphite-dark',dark=id==='graphite-dark'||id==='midnight-ink'||id==='slate-teal'||id==='deep-forest'||id==='cobalt-dusk'||id==='plum-velvet';" +
   "r.dataset.theme=id;r.classList.toggle('dark',dark);r.classList.toggle('light',!dark);" +
   "r.dataset.pattern=localStorage.getItem('symposium:pattern:v1')==='dots'?'dots':'grid';" +
+  "try{var g=localStorage.getItem('symposium:gradient:v1');try{g=JSON.parse(g).id}catch(e){}if(['none','soft-mesh','diagonal','radial-glow','custom'].indexOf(g)<0)g='none';r.dataset.gradient=g}catch(e){r.dataset.gradient='none'}" +
   "if(sessionStorage.getItem('symposium:booted')==='1'){d.booted='true'}}catch(e){}";
 
 export default function RootLayout({ children }: { children: ReactNode }) {

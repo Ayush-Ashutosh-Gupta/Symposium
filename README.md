@@ -30,13 +30,21 @@ Live preview: https://symposium-5ecelv-preview.freebuff.site
   duration in hours and minutes; the value is remembered like other settings.
   Reset returns it to 25 minutes. Real small dots fall through the hourglass
   neck and pile up as time passes.
-- **Six theme presets.** Porcelain Light, Frost Glass, Sand Stone, Graphite
-  Dark, Midnight Ink and Slate Teal. Each is a complete palette.
+- **Twelve theme presets.** Porcelain Light, Frost Glass, Sand Stone, Sepia
+  Warm, Rose Quartz and Platinum Mono (light); Graphite Dark, Midnight Ink,
+  Slate Teal, Deep Forest, Cobalt Dusk and Plum Velvet (dark). Each is a
+  complete palette. Graphite Dark remains the default.
+- **Background gradients.** Pick a flat background or one of three built-in
+  gradients (Soft mesh, Diagonal, Radial glow). Mix your own from the colours
+  already available, including custom hex, with a chosen angle. Gradients stay
+  behind the glass and do not change text colour.
 - **Liquid-glass interface.** Six interactive primitives: Notification Stack,
   Focus Hourglass, Liquid Tabs, Split Confirm, Live Download and Magnetic Save.
 - **Dotted and grid backgrounds.** Choose between fine grid lines or even dots,
   both painted in theme colours. The colour mixer in Profile sets the colours
   and weights for each pattern, live.
+- **Theme and gradient choices are saved per browser.** They apply before first
+  paint and survive a reload.
 - **Light and dark themes.** A quick switch in the top bar toggles between light
   and dark. Presets carry their own mode.
 - **Per-user data isolation.** Every table uses Row Level Security keyed on the

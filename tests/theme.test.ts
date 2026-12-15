@@ -48,12 +48,18 @@ describe("theme presets", () => {
       "Porcelain Light",
       "Frost Glass",
       "Sand Stone",
+      "Sepia Warm",
+      "Rose Quartz",
+      "Platinum Mono",
       "Graphite Dark",
       "Midnight Ink",
       "Slate Teal",
+      "Deep Forest",
+      "Cobalt Dusk",
+      "Plum Velvet",
     ]);
-    expect(THEME_PRESETS.filter((p) => p.mode === "light")).toHaveLength(3);
-    expect(THEME_PRESETS.filter((p) => p.mode === "dark")).toHaveLength(3);
+    expect(THEME_PRESETS.filter((p) => p.mode === "light")).toHaveLength(6);
+    expect(THEME_PRESETS.filter((p) => p.mode === "dark")).toHaveLength(6);
   });
 
   it("keeps light-preset body and muted text at 4.5:1 or better", () => {
