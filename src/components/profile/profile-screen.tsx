@@ -16,6 +16,7 @@ import {
 } from "@/components/liquid-glass/notification-stack";
 import { ModelPicker } from "@/components/profile/model-picker";
 import { PatternPicker } from "@/components/theme/pattern-picker";
+import { GradientPicker } from "@/components/theme/gradient-picker";
 import { BackgroundMixPicker } from "@/components/theme/background-mix-picker";
 import { ThemePicker } from "@/components/theme/theme-picker";
 import { cn } from "@/lib/utils";
@@ -438,6 +439,16 @@ export function ProfileScreen({
                   much of each. The mix updates live.
                 </p>
                 <BackgroundMixPicker />
+              </div>
+              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+                <h4 className="font-mono text-[0.55rem] tracking-[0.2em] text-muted-foreground uppercase">
+                  Background gradient
+                </h4>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Replace the flat background with a subtle gradient. It stays
+                  behind the glass.
+                </p>
+                <GradientPicker />
               </div>
             </div>
           </section>

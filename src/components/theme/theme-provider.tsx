@@ -17,6 +17,12 @@ import {
   type BackgroundPattern,
 } from "@/lib/theme/pattern";
 import {
+  applyGradient,
+  readSavedGradient,
+  saveGradient,
+  type BackgroundGradient,
+} from "@/lib/theme/gradient";
+import {
   applyTheme,
   DEFAULT_THEME,
   getPreset,
@@ -30,9 +36,11 @@ type ThemeContextValue = {
   theme: ThemeId;
   mode: "light" | "dark";
   pattern: BackgroundPattern;
+  gradient: BackgroundGradient;
   setTheme: (id: ThemeId) => void;
   toggleMode: () => void;
   setPattern: (pattern: BackgroundPattern) => void;
+  setGradient: (gradient: BackgroundGradient) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -41,6 +49,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [pattern, setPatternState] =
     useState<BackgroundPattern>(DEFAULT_PATTERN);
+  const [gradient, setGradientState] = useState<BackgroundGradient>({
+    id: "none",
+  });
 
   // The inline script in the root layout has already applied the saved
   // theme before first paint. Read it in a microtask so controls show the
@@ -61,6 +72,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const savedPattern =
         (painted as BackgroundPattern | undefined) ?? readSavedPattern();
       if (savedPattern === "dots") setPatternState("dots");
+      const savedGradient = readSavedGradient();
+      if (savedGradient) {
+        applyGradient(savedGradient);
+        setGradientState(savedGradient);
+      }
     });
   }, []);
 
@@ -68,6 +84,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyPattern(next);
     savePattern(next);
     setPatternState(next);
+  }, []);
+
+  const setGradient = useCallback((next: BackgroundGradient) => {
+    applyGradient(next);
+    saveGradient(next);
+    setGradientState(next);
   }, []);
 
   const setTheme = useCallback((id: ThemeId) => {
@@ -93,11 +115,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       theme,
       mode: getPreset(theme).mode,
       pattern,
+      gradient,
       setTheme,
       toggleMode,
       setPattern,
+      setGradient,
     }),
-    [theme, pattern, setTheme, toggleMode, setPattern],
+    [theme, pattern, gradient, setTheme, toggleMode, setPattern, setGradient],
   );
 
   return (
