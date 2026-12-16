@@ -349,13 +349,14 @@ export function LoadingSequence() {
               const a = scene.points[link.a];
               const b = scene.points[link.b];
               if (!a || !b) return null;
+              const isI = a.letter === 6;
               const style: React.CSSProperties & Record<string, string> = {
                 "--boot-link-delay": `${t.wordLinksStartMs + i * 5}ms`,
               };
               return (
                 <line
                   key={`w-${link.a}-${link.b}`}
-                  className="boot-wordmark-link"
+                  className={`boot-wordmark-link${isI ? "boot-link-i" : ""}`}
                   x1={a.x}
                   y1={a.y}
                   x2={b.x}
@@ -366,18 +367,23 @@ export function LoadingSequence() {
             })}
           </g>
           <g className="boot-orbs">
-            {scene.nodes.map((node) => (
-              <circle
-                key={node.id}
-                className={`boot-orb ${
-                  node.falls ? "boot-orb-falls" : "boot-orb-holds"
-                } wave-${node.wave}`}
-                cx={node.x}
-                cy={node.y}
-                r={radiusFor(node)}
-                style={orbStyle(node)}
-              />
-            ))}
+            {scene.nodes.map((node) => {
+              const point =
+                node.wordIndex >= 0 ? scene.points[node.wordIndex] : null;
+              const isI = point?.letter === 6;
+              return (
+                <circle
+                  key={node.id}
+                  className={`boot-orb ${
+                    node.falls ? "boot-orb-falls" : "boot-orb-holds"
+                  } wave-${node.wave}${isI ? "boot-orb-i" : ""}`}
+                  cx={node.x}
+                  cy={node.y}
+                  r={radiusFor(node)}
+                  style={orbStyle(node)}
+                />
+              );
+            })}
           </g>
           {/* Hairline rule under the word, the last calm detail. */}
           <line

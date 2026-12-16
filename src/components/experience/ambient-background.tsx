@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   defaultBackgroundMix,
   entryWeights,
@@ -18,8 +18,9 @@ const DOT_RADIUS_BASE = 1.25;
 const DOT_INFLUENCE_RADIUS = 165;
 const DOT_DISPLACEMENT = 18;
 const DOT_RADIUS_GROWTH = 3.4;
-const GRID_INFLUENCE_RADIUS = 205;
-const GRID_DISPLACEMENT = 30;
+const GRID_INFLUENCE_RADIUS = 190;
+const GRID_DISPLACEMENT = 24;
+const GRID_CORE = 28;
 
 function clampTheme(value: string | undefined): ThemeId {
   return (value as ThemeId) || "graphite-dark";
@@ -50,6 +51,15 @@ function influence(distance: number, radius: number): number {
   return Math.exp(-normalised * normalised * 2.8);
 }
 
+/** Gravitational lensing: stronger pull as the pointer gets closer, smooth falloff, no knots. */
+function lensStrength(distance: number): number {
+  if (distance >= GRID_INFLUENCE_RADIUS) return 0;
+  // Stronger as closer; saturated core so lines do not collapse into a single point.
+  const t = 1 - distance / GRID_INFLUENCE_RADIUS;
+  const core = distance < GRID_CORE ? GRID_CORE : distance;
+  return Math.min(1, (t * t * 1.6) / Math.max(1, core / GRID_CORE));
+}
+
 type PointerState = { x: number; y: number; active: boolean };
 
 type DotData = { x: number; y: number; color: string };
@@ -75,9 +85,43 @@ export function AmbientBackground() {
   const dotsRef = useRef<DotData[]>([]);
   const dotsGridRef = useRef({ cols: 0, rows: 0, spacing: 24 });
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+  const [phone] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.innerWidth < 768 &&
+      window.matchMedia("(pointer: coarse)").matches,
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    if (phone) {
+      // Touch-friendly: no canvas animation, no lag. Glow follows touch via CSS vars.
+      const onTouch = (event: Event) => {
+        const touch =
+          "touches" in event &&
+          (event as TouchEvent).touches &&
+          (event as TouchEvent).touches.length > 0
+            ? (event as TouchEvent).touches[0]
+            : "changedTouches" in event &&
+                (event as TouchEvent).changedTouches &&
+                (event as TouchEvent).changedTouches.length > 0
+              ? (event as TouchEvent).changedTouches[0]
+              : null;
+        if (!touch || !glowRef.current) return;
+        glowRef.current.style.setProperty("--touch-x", `${touch.clientX}px`);
+        glowRef.current.style.setProperty("--touch-y", `${touch.clientY}px`);
+      };
+      for (const name of ["touchstart", "touchmove"]) {
+        window.addEventListener(name, onTouch, { passive: true });
+      }
+      return () => {
+        for (const name of ["touchstart", "touchmove"]) {
+          window.removeEventListener(name, onTouch);
+        }
+      };
+    }
+
     if (!canvas) return;
     const context = canvas.getContext("2d");
     if (!context) return;
@@ -103,8 +147,8 @@ export function AmbientBackground() {
         defaultBackgroundMix(
           clampTheme(document.documentElement.dataset.theme),
         );
-      const phone = width < 640;
-      const spacing = phone ? DOT_SPACING_PHONE : DOT_SPACING_DESKTOP;
+      const phoneNow = width < 640;
+      const spacing = phoneNow ? DOT_SPACING_PHONE : DOT_SPACING_DESKTOP;
       const cols = Math.ceil(width / spacing) + 1;
       const rows = Math.ceil(height / spacing) + 1;
       const dotWeights = entryWeights(mix.dots);
@@ -229,9 +273,6 @@ export function AmbientBackground() {
       "pointerenter",
       "pointerdown",
       "mousemove",
-      "touchstart",
-      "touchmove",
-      "drag",
     ];
     for (const eventName of moveEvents) {
       window.addEventListener(eventName, onPointerMove, { passive: true });
@@ -251,12 +292,12 @@ export function AmbientBackground() {
       mix: BackgroundMix,
       pointer: PointerState,
     ) {
-      const phone = width < 640;
-      const spacing = phone ? GRID_SPACING_PHONE : GRID_SPACING_DESKTOP;
+      const desktop = width >= 640;
+      const spacing = desktop ? GRID_SPACING_DESKTOP : GRID_SPACING_PHONE;
       const verticalCount = Math.ceil(width / spacing) + 1;
       const horizontalCount = Math.ceil(height / spacing) + 1;
-      const ySteps = Math.max(8, Math.ceil(height / 12));
-      const xSteps = Math.max(8, Math.ceil(width / 12));
+      const ySteps = Math.max(24, Math.ceil(height / 6));
+      const xSteps = Math.max(24, Math.ceil(width / 6));
       const gridWeights = entryWeights(mix.grid);
 
       for (let i = 0; i < verticalCount; i += 1) {
@@ -272,10 +313,11 @@ export function AmbientBackground() {
             const dx = baseX - pointer.x;
             const dy = y - pointer.y;
             const distance = Math.hypot(dx, dy);
-            const amount = influence(distance, GRID_INFLUENCE_RADIUS);
-            if (distance > 0.001 && amount > 0) {
-              x = baseX - (dx / distance) * amount * GRID_DISPLACEMENT;
-              yy = y - (dy / distance) * amount * GRID_DISPLACEMENT;
+            const strength = lensStrength(distance);
+            if (distance > 0.001 && strength > 0) {
+              const pull = strength * GRID_DISPLACEMENT;
+              x = baseX - (dx / distance) * pull;
+              yy = y - (dy / distance) * pull;
             }
           }
           if (step === 0) ctx.moveTo(x, yy);
@@ -301,10 +343,11 @@ export function AmbientBackground() {
             const dx = x - pointer.x;
             const dy = baseY - pointer.y;
             const distance = Math.hypot(dx, dy);
-            const amount = influence(distance, GRID_INFLUENCE_RADIUS);
-            if (distance > 0.001 && amount > 0) {
-              xx = x - (dx / distance) * amount * GRID_DISPLACEMENT;
-              y = baseY - (dy / distance) * amount * GRID_DISPLACEMENT;
+            const strength = lensStrength(distance);
+            if (distance > 0.001 && strength > 0) {
+              const pull = strength * GRID_DISPLACEMENT;
+              xx = x - (dx / distance) * pull;
+              y = baseY - (dy / distance) * pull;
             }
           }
           if (step === 0) ctx.moveTo(xx, y);
@@ -382,8 +425,6 @@ export function AmbientBackground() {
               influenced.push({ dot, x, y, amount });
             }
           }
-          // Erase resting dots and any base dot at the landing spot,
-          // so pushed dots replace rather than pile up.
           ctx.globalCompositeOperation = "destination-out";
           for (const item of influenced) {
             ctx.beginPath();
@@ -400,7 +441,6 @@ export function AmbientBackground() {
             ctx.fill();
           }
           ctx.globalCompositeOperation = "source-over";
-          // Draw pushed-away dots.
           for (const item of influenced) {
             const radius = DOT_RADIUS_BASE + item.amount * DOT_RADIUS_GROWTH;
             ctx.fillStyle = item.dot.color;
@@ -446,7 +486,32 @@ export function AmbientBackground() {
       window.removeEventListener("resize", resize);
       themeObserver.disconnect();
     };
-  }, []);
+  }, [phone]);
+
+  if (phone) {
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{
+            background:
+              "radial-gradient(ellipse 80% 60% at 20% 20%, var(--accent-signal-soft), transparent 60%), radial-gradient(ellipse 70% 50% at 80% 80%, var(--glass-highlight), transparent 60%), var(--background)",
+          }}
+        />
+        <div
+          ref={glowRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{
+            background:
+              "radial-gradient(circle 220px at var(--touch-x, 50%) var(--touch-y, 50%), var(--accent-signal-soft), transparent 70%)",
+            opacity: 0.6,
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <>

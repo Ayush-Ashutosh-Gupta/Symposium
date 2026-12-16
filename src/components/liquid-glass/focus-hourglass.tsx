@@ -110,7 +110,7 @@ export function FocusHourglass({
           0% { transform: translateY(0); opacity: 0; }
           12% { opacity: 1; }
           88% { opacity: 1; }
-          100% { transform: translateY(30px); opacity: 0; }
+          100% { transform: translateY(86px); opacity: 0; }
         }
         .focus-grain { animation: symposium-grain-fall 0.85s linear infinite; transform-box: fill-box; transform-origin: center; }
       `}</style>
@@ -212,7 +212,7 @@ export function FocusHourglass({
 
           {streaming && (
             <g>
-              {[78, 80, 82].map((cx, i) => (
+              {[74, 78, 82, 86].map((cx, i) => (
                 <circle
                   key={cx}
                   cx={cx}
@@ -220,7 +220,21 @@ export function FocusHourglass({
                   r="1.6"
                   fill="var(--foreground)"
                   className="focus-grain"
-                  style={{ animationDelay: `${i * 0.28}s` }}
+                  style={{ animationDelay: `${i * 0.22}s` }}
+                />
+              ))}
+              {[70, 76, 82, 88].map((cx, i) => (
+                <circle
+                  key={`l-${cx}`}
+                  cx={cx}
+                  cy="126"
+                  r="1.4"
+                  fill="var(--foreground)"
+                  className="focus-grain"
+                  style={{
+                    animationDelay: `${i * 0.3}s`,
+                    animationDuration: "1.1s",
+                  }}
                 />
               ))}
             </g>

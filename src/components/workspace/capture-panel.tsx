@@ -45,6 +45,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
   const [entityType, setEntityType] = useState<EntityType>("observation");
   const [generateWithAi, setGenerateWithAi] = useState(true);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiProgress, setAiProgress] = useState(0);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -143,6 +144,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           | undefined;
         let aiWarning: string | undefined;
         if (entityType === "observation" && generateWithAi) {
+          setAiProgress(10);
           try {
             const context = attachmentTextForContext(
               staged.map((s) => s.attachment),
@@ -155,6 +157,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
               model: resolveModelId(),
             });
             if (r.ok && r.data) {
+              setAiProgress(60);
               stage1 = r.data.stage1;
               stage2 = r.data.stage2;
               aiWarning = r.data.partial;
@@ -175,6 +178,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             setAiBusy(false);
           }
         }
+        if (entityType === "observation" && generateWithAi) setAiProgress(80);
         result = await guest.createEntity({
           entityType,
           title,
@@ -198,7 +202,10 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             });
           }
         }
-        if (result.status === "saved") result.aiWarning = aiWarning;
+        if (result.status === "saved") {
+          setAiProgress(100);
+          result.aiWarning = aiWarning;
+        }
       } else {
         result = await createEntityAction({
           entityType,
@@ -226,6 +233,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           }
           if (entityType === "observation" && generateWithAi) {
             setAiBusy(true);
+            setAiProgress(10);
             try {
               const context = attachmentTextForContext(
                 staged.map((s) => s.attachment),
@@ -237,6 +245,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
                 context,
                 model: resolveModelId(),
               });
+              setAiProgress(60);
               if (r.ok && r.data) {
                 const {
                   saveStage1Action,
@@ -299,6 +308,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
       onError("The entry was not saved. Try again.");
     } finally {
       setSaving(false);
+      window.setTimeout(() => setAiProgress(0), 800);
     }
   }
 
@@ -525,6 +535,20 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             />
           </button>
         </label>
+      ) : null}
+
+      {aiBusy ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+            <div
+              className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
+              style={{ width: `${aiProgress}%` }}
+            />
+          </div>
+          <span className="font-mono text-[0.6rem] tracking-[0.18em] text-muted-foreground uppercase">
+            Generating whole Observation… {aiProgress}%
+          </span>
+        </div>
       ) : null}
 
       <div aria-live="polite" className="min-h-4">

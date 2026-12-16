@@ -9,14 +9,14 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40">
       <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-2 sm:px-6">
-        <div className="glass relative flex flex-col overflow-hidden rounded-3xl px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-full sm:px-4">
+        <div className="glass glass-spec relative flex flex-col overflow-hidden rounded-3xl px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-full sm:px-4">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-background/25"
+            className="pointer-events-none absolute inset-0 bg-background/10"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-foreground/10 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-foreground/25 to-transparent"
           />
           <Link
             href="/"
@@ -30,12 +30,12 @@ export function SiteHeader() {
               height={20}
               className="size-5 shrink-0 rounded-full"
             />
-            <span className="hidden text-xs font-medium tracking-[0.26em] text-foreground uppercase sm:inline">
+            <span className="hidden text-sm font-medium tracking-[0.26em] text-foreground uppercase sm:inline">
               <BrandName />
             </span>
           </Link>
 
-          <span className="hidden font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground uppercase lg:inline">
+          <span className="hidden font-mono text-[0.7rem] tracking-[0.24em] text-muted-foreground uppercase lg:inline">
             {siteConfig.tagline}
           </span>
 

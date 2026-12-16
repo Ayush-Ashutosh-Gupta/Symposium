@@ -564,6 +564,13 @@
     transform-origin: center;
     opacity: 0;
   }
+  /* The I in Symposium is blue. */
+  .boot-orb.boot-orb-i {
+    fill: oklch(0.62 0.18 250);
+  }
+  .boot-wordmark-link.boot-link-i {
+    stroke: oklch(0.62 0.18 250);
+  }
   .boot-orb.wave-0 {
     fill: var(--graph-node-dot);
     filter: drop-shadow(0 0 8px var(--graph-node-dot));
