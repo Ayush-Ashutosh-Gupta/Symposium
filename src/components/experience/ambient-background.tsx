@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   defaultBackgroundMix,
   entryWeights,
@@ -8,6 +8,7 @@ import {
   type BackgroundMix,
 } from "@/lib/theme/background-mix";
 import { type ThemeId } from "@/lib/theme/presets";
+import { useDevice } from "@/hooks/use-device";
 
 const MAX_DPR = 2;
 const DOT_SPACING_DESKTOP = 24;
@@ -87,12 +88,8 @@ export function AmbientBackground() {
   const dotsGridRef = useRef({ cols: 0, rows: 0, spacing: 24 });
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const glowRef = useRef<HTMLDivElement>(null);
-  const [phone] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.innerWidth < 768 &&
-      window.matchMedia("(pointer: coarse)").matches,
-  );
+  const device = useDevice();
+  const phone = device !== "desktop";
 
   useEffect(() => {
     const canvas = canvasRef.current;

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AmbientBackground } from "@/components/experience/ambient-background";
+import { DeviceSync } from "@/components/experience/device-sync";
 import { LoadingSequenceLazy } from "@/components/experience/loading-sequence-lazy";
 import { GuestProvider } from "@/components/guest/guest-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
@@ -39,7 +40,7 @@ const LOOK_SCRIPT =
   "r.dataset.theme=id;r.classList.toggle('dark',dark);r.classList.toggle('light',!dark);" +
   "r.dataset.pattern=localStorage.getItem('symposium:pattern:v1')==='dots'?'dots':'grid';" +
   "try{var g=localStorage.getItem('symposium:gradient:v1');try{g=JSON.parse(g).id}catch(e){}if(['none','soft-mesh','diagonal','radial-glow','custom'].indexOf(g)<0)g='none';r.dataset.gradient=g}catch(e){r.dataset.gradient='none'}" +
-  "if(sessionStorage.getItem('symposium:booted')==='1'){d.booted='true'}}catch(e){}";
+  "if(sessionStorage.getItem('symposium:booted')==='1'){d.booted='true'}}catch(e){}try{var __d=(function(){try{var ua=navigator.userAgent||'',p=navigator.platform||'',t=navigator.maxTouchPoints||0;var coarse=matchMedia('(pointer: coarse)').matches,fine=matchMedia('(pointer: fine)').matches,hover=matchMedia('(hover: hover)').matches;var w=innerWidth;var tablet=/iPad|Tablet/i.test(ua)||/Android(?!.*Mobile)/i.test(ua)||(p==='MacIntel'&&t>1);var phone=/Mobi|Android.*Mobile|iPhone|iPod|Windows Phone|BlackBerry|IEMobile/i.test(ua);if(tablet)return 'tablet';if(phone)return 'phone';if(coarse&&!fine){if(w<768)return 'phone';if(w<1024)return 'tablet';return 'tablet';}if(fine||hover)return 'desktop';if(w<768)return 'phone';if(w<1024)return 'tablet';return 'desktop';}catch(e){return 'desktop';}})();r.dataset.device=__d;}catch(e){}";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
       </head>
       <body className="relative flex min-h-full flex-col">
+        <DeviceSync />
         <AmbientBackground />
         <LoadingSequenceLazy />
         <ThemeProvider>
