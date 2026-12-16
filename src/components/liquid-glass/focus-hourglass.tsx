@@ -112,7 +112,7 @@ export function FocusHourglass({
           88% { opacity: 1; }
           100% { transform: translateY(86px); opacity: 0; }
         }
-        .focus-grain { animation: symposium-grain-fall 0.85s linear infinite; transform-box: fill-box; transform-origin: center; }
+        .focus-grain { animation: symposium-grain-fall 0.85s linear infinite; transform-box: view-box; transform-origin: center; }
       `}</style>
       <div className="text-center">
         <p className="text-[0.65rem] tracking-[0.34em] text-muted-foreground uppercase">

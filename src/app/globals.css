@@ -1670,3 +1670,22 @@ html[data-pattern="dots"] .ambient-pattern {
     background-position: 10px 10px;
   }
 }
+
+/* Device classes. Set by DeviceSync and the pre-paint script. */
+html[data-device="phone"] {
+  font-size: 16px;
+}
+html[data-device="tablet"] {
+  font-size: 17px;
+}
+html[data-device="desktop"] {
+  font-size: 16px;
+}
+
+/* Touch devices get comfortable tap targets on every button and link. */
+html[data-device="phone"] button,
+html[data-device="phone"] a,
+html[data-device="tablet"] button,
+html[data-device="tablet"] a {
+  min-height: 44px;
+}
