@@ -10,10 +10,6 @@ different dimensions. It is not only a note-taking app, a research app or a mind
 map. It combines these into one connected knowledge environment built on four
 entities: Observation, Self-Observation, Connection and Self-String.
 
-## Preview
-
-Live preview: https://symposium-5ecelv-preview.freebuff.site
-
 ## Features
 
 - **AI study companion.** Symposium-AI drafts Stage 1 and Stage 2 content,
@@ -45,6 +41,8 @@ Live preview: https://symposium-5ecelv-preview.freebuff.site
   and weights for each pattern, live.
 - **Theme and gradient choices are saved per browser.** They apply before first
   paint and survive a reload.
+- **Settings page.** Themes, backgrounds, gradients and the AI model live in
+  Settings, placed just before Setup. Profile keeps profile data only.
 - **Light and dark themes.** A quick switch in the top bar toggles between light
   and dark. Presets carry their own mode.
 - **Per-user data isolation.** Every table uses Row Level Security keyed on the

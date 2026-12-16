@@ -151,6 +151,7 @@ export function CanvasScreen({
       return "canvas";
     }
   });
+  const [webMode, setWebMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showObservations, setShowObservations] = useState(false);
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
@@ -625,13 +626,28 @@ export function CanvasScreen({
             </button>
           ))}
           {view === "canvas" ? (
-            <button
-              type="button"
-              onClick={fitAll}
-              className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
-            >
-              <Maximize className="size-3.5" /> Fit
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setWebMode((v) => !v)}
+                aria-pressed={webMode}
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0",
+                  webMode
+                    ? "glass-raised text-foreground"
+                    : "glass-quiet text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Network className="size-3.5" /> {webMode ? "Web" : "Normal"}
+              </button>
+              <button
+                type="button"
+                onClick={fitAll}
+                className="glass-quiet inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-xs text-muted-foreground transition-all duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-0"
+              >
+                <Maximize className="size-3.5" /> Fit
+              </button>
+            </>
           ) : null}
           <button
             type="button"
@@ -848,19 +864,48 @@ export function CanvasScreen({
                   })}
                 </svg>
 
-                {model.cards.map((card) => {
-                  const pos = live.get(card.id) ?? { x: 24, y: 24 };
-                  return (
-                    <CanvasCardView
-                      key={card.id}
-                      card={card}
-                      x={pos.x}
-                      y={pos.y}
-                      active={card.id === selectedId}
-                      register={registerCard}
-                    />
-                  );
-                })}
+                {!webMode
+                  ? model.cards.map((card) => {
+                      const pos = live.get(card.id) ?? { x: 24, y: 24 };
+                      return (
+                        <CanvasCardView
+                          key={card.id}
+                          card={card}
+                          x={pos.x}
+                          y={pos.y}
+                          active={card.id === selectedId}
+                          register={registerCard}
+                        />
+                      );
+                    })
+                  : null}
+                {webMode
+                  ? model.cards.map((card) => {
+                      const pos = live.get(card.id) ?? { x: 24, y: 24 };
+                      const cx = pos.x + CARD_W / 2;
+                      const cy = pos.y + CARD_H / 2;
+                      return (
+                        <g key={card.id} transform={`translate(${cx},${cy})`}>
+                          <circle
+                            r={10}
+                            fill="var(--accent-signal)"
+                            opacity={0.85}
+                          />
+                          <text
+                            y={22}
+                            textAnchor="middle"
+                            fontSize="11"
+                            fill="var(--foreground)"
+                            className="font-mono"
+                          >
+                            {card.title.length > 16
+                              ? card.title.slice(0, 16) + "…"
+                              : card.title}
+                          </text>
+                        </g>
+                      );
+                    })
+                  : null}
               </div>
 
               <p className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-background/60 px-2.5 py-1 font-mono text-[0.55rem] tracking-[0.16em] text-muted-foreground uppercase tabular-nums">

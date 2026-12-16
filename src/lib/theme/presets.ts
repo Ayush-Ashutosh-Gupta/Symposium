@@ -130,9 +130,9 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "True white light, soft grey borders, calm shadows.",
     mode: "light",
     tokens: {
-      background: "oklch(0.975 0 0)",
-      surface: "oklch(1 0 0)",
-      surfaceRaised: "oklch(0.985 0 0)",
+      background: "oklch(0.965 0.012 210)",
+      surface: "oklch(0.99 0.008 210)",
+      surfaceRaised: "oklch(0.985 0.01 210)",
       glassTint: "oklch(1 0 0 / 72%)",
       glassHighlight: "oklch(1 0 0 / 65%)",
       border: "oklch(0.21 0 0 / 13%)",
@@ -239,7 +239,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Warm sepia light, gentle and grounded.",
     mode: "light",
     tokens: {
-      background: "oklch(0.94 0.03 70)",
+      background: "oklch(0.935 0.035 60)",
       surface: "oklch(0.98 0.02 75)",
       surfaceRaised: "oklch(0.965 0.025 72)",
       glassTint: "oklch(0.98 0.02 75 / 74%)",
@@ -275,7 +275,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Soft rose light with clear glass.",
     mode: "light",
     tokens: {
-      background: "oklch(0.96 0.02 10)",
+      background: "oklch(0.955 0.03 350)",
       surface: "oklch(0.99 0.01 10)",
       surfaceRaised: "oklch(0.975 0.015 10)",
       glassTint: "oklch(0.99 0.01 10 / 74%)",
@@ -311,8 +311,8 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Monochrome platinum light, quiet and precise.",
     mode: "light",
     tokens: {
-      background: "oklch(0.96 0 0)",
-      surface: "oklch(1 0 0)",
+      background: "oklch(0.94 0.01 0)",
+      surface: "oklch(0.985 0 0)",
       surfaceRaised: "oklch(0.98 0 0)",
       glassTint: "oklch(1 0 0 / 74%)",
       glassHighlight: "oklch(1 0 0 / 68%)",
@@ -456,7 +456,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Deep forest dark, calm and grounded.",
     mode: "dark",
     tokens: {
-      background: "oklch(0.10 0.02 150)",
+      background: "oklch(0.095 0.03 140)",
       surface: "oklch(0.14 0.02 150)",
       surfaceRaised: "oklch(0.17 0.02 150)",
       glassTint: "oklch(0.12 0.02 150 / 86%)",
@@ -492,7 +492,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Deep cobalt dark, cool and quiet.",
     mode: "dark",
     tokens: {
-      background: "oklch(0.10 0.02 250)",
+      background: "oklch(0.095 0.03 260)",
       surface: "oklch(0.14 0.02 250)",
       surfaceRaised: "oklch(0.17 0.02 250)",
       glassTint: "oklch(0.12 0.02 250 / 86%)",
@@ -528,7 +528,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Deep plum dark, soft and rich.",
     mode: "dark",
     tokens: {
-      background: "oklch(0.10 0.02 320)",
+      background: "oklch(0.095 0.03 310)",
       surface: "oklch(0.14 0.02 320)",
       surfaceRaised: "oklch(0.17 0.02 320)",
       glassTint: "oklch(0.12 0.02 320 / 86%)",

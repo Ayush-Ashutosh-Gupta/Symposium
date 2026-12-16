@@ -101,6 +101,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
   );
 
   const [draftBusy, setDraftBusy] = useState<string | null>(null);
+  const [draftProgress, setDraftProgress] = useState(0);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftPreview, setDraftPreview] = useState<string | null>(null);
   const [focusDone, setFocusDone] = useState(false);
@@ -278,6 +279,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
       let result: { ok: boolean; message?: string; draft?: unknown };
       try {
         if (target === "observation") {
+          setDraftProgress(10);
           const related = guest
             ? guest.stats.entities.map((e) => e.title)
             : all.map((e) => e.title);
@@ -288,6 +290,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
             context: "",
             model: resolveModelId(),
           });
+          setDraftProgress(60);
           result = r.ok
             ? { ok: true, draft: r.data }
             : { ok: false, message: r.message };
@@ -359,6 +362,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                 relatedTitles: whole.relatedTitles,
               });
             })();
+        setDraftProgress(90);
         if (!saved.ok) {
           const msg = saved.message ?? "Could not save the generated text.";
           setDraftError(msg);
@@ -369,6 +373,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
           result.message ??
             "Whole Observation made. Stage 1 is here. Stage 2 is saved and stays hidden. Tags, summary, links and a suggested Self-String were added — you can change or delete them.",
         );
+        setDraftProgress(100);
         onDone("Whole Observation made. Stage 2 stays hidden.");
         router.refresh();
         return;
@@ -392,6 +397,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
       onError("The AI draft failed. Nothing was saved.");
     } finally {
       setDraftBusy(null);
+      window.setTimeout(() => setDraftProgress(0), 800);
     }
   }
 
@@ -583,6 +589,19 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
                 className={cn(inputClass, "h-auto py-3")}
               />
             </label>
+            {draftBusy === "observation" ? (
+              <div className="flex flex-col gap-1.5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
+                    style={{ width: `${draftProgress}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[0.6rem] tracking-[0.18em] text-muted-foreground uppercase">
+                  Generating whole Observation… {draftProgress}%
+                </span>
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"

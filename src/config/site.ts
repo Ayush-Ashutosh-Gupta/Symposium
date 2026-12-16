@@ -70,5 +70,6 @@ export const navLinks = [
   { href: "/workspace", label: "Workspace" },
   { href: "/playground", label: "Playground" },
   { href: "/profile", label: "Profile" },
+  { href: "/settings", label: "Settings" },
   { href: "/setup", label: "Setup" },
 ] as const;

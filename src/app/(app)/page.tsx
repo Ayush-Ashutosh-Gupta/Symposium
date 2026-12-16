@@ -67,6 +67,15 @@ export default async function HomePage() {
   const recent = entities.ok ? entities.data.slice(0, 5) : [];
   const study = stats.ok ? stats.data : null;
   const hasEntries = recent.length > 0;
+  const counts = entities.ok
+    ? entities.data.reduce(
+        (acc, e) => {
+          acc[e.entityType] = (acc[e.entityType] ?? 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
 
   return (
     <div className="flex flex-col gap-6">
@@ -84,7 +93,26 @@ export default async function HomePage() {
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="glass rounded-3xl p-5">
+          <p className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground uppercase">
+            Workspace totals
+          </p>
+          <div className="mt-3 flex flex-col gap-1 text-sm">
+            <p className="text-foreground">
+              {entities.ok ? entities.data.length : 0} entries
+            </p>
+            <p className="text-muted-foreground">
+              {counts.observation ?? 0} observations · {counts.connection ?? 0}{" "}
+              connections
+            </p>
+            <p className="text-muted-foreground">
+              {counts.self_observation ?? 0} self-observations ·{" "}
+              {counts.self_string ?? 0} self-strings
+            </p>
+          </div>
+        </div>
+
         <div className="glass rounded-3xl p-5">
           <p className="font-mono text-[0.6rem] tracking-[0.24em] text-muted-foreground uppercase">
             Today&apos;s focus
