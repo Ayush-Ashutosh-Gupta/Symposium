@@ -10,10 +10,6 @@ different dimensions. It is not only a note-taking app, a research app or a mind
 map. It combines these into one connected knowledge environment built on four
 entities: Observation, Self-Observation, Connection and Self-String.
 
-## Preview
-
-Live preview: https://symposium-5ecelv-preview.freebuff.site
-
 ## Features
 
 - **AI study companion.** Symposium-AI drafts Stage 1 and Stage 2 content,
