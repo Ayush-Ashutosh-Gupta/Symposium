@@ -13,6 +13,7 @@ import {
   clampPos,
   fitTransform,
   layoutCards,
+  linkAnchors,
   linkPath,
   type CardPos,
   type SavedLayout,
@@ -152,6 +153,7 @@ export function CanvasScreen({
     }
   });
   const [webMode, setWebMode] = useState(false);
+  const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showObservations, setShowObservations] = useState(false);
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
@@ -638,7 +640,8 @@ export function CanvasScreen({
                     : "glass-quiet text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Network className="size-3.5" /> {webMode ? "Web" : "Normal"}
+                <Network className="size-3.5" />{" "}
+                {webMode ? "Web view" : "Normal view"}
               </button>
               <button
                 type="button"
@@ -784,18 +787,44 @@ export function CanvasScreen({
                     const a = live.get(link.sourceId);
                     const b = live.get(link.targetId);
                     if (!a || !b) return null;
-                    const { d, chip } = linkPath(
+                    const { d: normalD, chip } = linkPath(
                       { ...a, w: CARD_W, h: CARD_H },
                       { ...b, w: CARD_W, h: CARD_H },
                     );
+                    const anchors = linkAnchors(
+                      { ...a, w: CARD_W, h: CARD_H },
+                      { ...b, w: CARD_W, h: CARD_H },
+                    );
+                    const sag = Math.min(
+                      64,
+                      Math.hypot(
+                        anchors.to.x - anchors.from.x,
+                        anchors.to.y - anchors.from.y,
+                      ) * 0.14,
+                    );
+                    const webD =
+                      "M " +
+                      anchors.from.x +
+                      " " +
+                      anchors.from.y +
+                      " Q " +
+                      (anchors.from.x + anchors.to.x) / 2 +
+                      " " +
+                      ((anchors.from.y + anchors.to.y) / 2 + sag) +
+                      " " +
+                      anchors.to.x +
+                      " " +
+                      anchors.to.y;
                     const key = linkKey(link.sourceId, link.targetId);
+                    const hovered = hoveredLink === key;
                     const active =
                       selectedLink === key ||
                       selectedId === link.sourceId ||
                       selectedId === link.targetId;
-                    const stroke = active
-                      ? "var(--accent-signal)"
-                      : "var(--graph-edge)";
+                    const stroke =
+                      active || (webMode && hovered)
+                        ? "var(--accent-signal)"
+                        : "var(--graph-edge)";
                     return (
                       <g
                         key={key}
@@ -803,14 +832,50 @@ export function CanvasScreen({
                           if (el) linkElsRef.current.set(key, el);
                           else linkElsRef.current.delete(key);
                         }}
+                        onMouseEnter={() => webMode && setHoveredLink(key)}
+                        onMouseLeave={() => webMode && setHoveredLink(null)}
                       >
+                        {webMode ? (
+                          <path
+                            d={webD}
+                            fill="none"
+                            stroke="transparent"
+                            strokeWidth={14}
+                            strokeLinecap="round"
+                            className="pointer-events-auto"
+                          />
+                        ) : null}
                         <path
-                          d={d}
+                          d={webMode ? webD : normalD}
                           fill="none"
                           stroke={stroke}
-                          strokeOpacity={active ? 1 : 0.65}
-                          strokeWidth={active ? 1.6 : 1.1}
-                          strokeDasharray={link.kind === "ss" ? "5 4" : "1.5 4"}
+                          strokeOpacity={
+                            webMode
+                              ? active
+                                ? 1
+                                : hovered
+                                  ? 0.9
+                                  : 0.4
+                              : active
+                                ? 1
+                                : 0.65
+                          }
+                          strokeWidth={
+                            webMode
+                              ? hovered || active
+                                ? 2
+                                : 1.25
+                              : active
+                                ? 1.6
+                                : 1.1
+                          }
+                          strokeDasharray={
+                            webMode
+                              ? undefined
+                              : link.kind === "ss"
+                                ? "5 4"
+                                : "1.5 4"
+                          }
                           strokeLinecap="round"
                         />
                         <g
@@ -884,25 +949,46 @@ export function CanvasScreen({
                       const pos = live.get(card.id) ?? { x: 24, y: 24 };
                       const cx = pos.x + CARD_W / 2;
                       const cy = pos.y + CARD_H / 2;
+                      const active = card.id === selectedId;
                       return (
-                        <g key={card.id} transform={`translate(${cx},${cy})`}>
-                          <circle
-                            r={10}
-                            fill="var(--accent-signal)"
-                            opacity={0.85}
-                          />
-                          <text
-                            y={22}
-                            textAnchor="middle"
-                            fontSize="11"
-                            fill="var(--foreground)"
-                            className="font-mono"
+                        <article
+                          key={card.id}
+                          data-card-id={card.id}
+                          className={cn(
+                            "absolute flex flex-col items-center",
+                            active && "z-10",
+                          )}
+                          style={{
+                            left: cx - 14,
+                            top: cy - 14,
+                            width: 28,
+                            touchAction: "none",
+                          }}
+                          aria-label={`${card.title}. ${card.typeLabel}. ${card.linkCount} links.`}
+                        >
+                          <span
+                            className={cn(
+                              "grid size-7 place-items-center rounded-full border shadow-[0_0_0_1px_var(--glass-edge)]",
+                              active
+                                ? "border-[var(--accent-signal)] bg-[var(--accent-signal)] text-background"
+                                : "border-border/40 bg-[var(--card)] text-[var(--accent-signal)]",
+                            )}
                           >
-                            {card.title.length > 16
-                              ? card.title.slice(0, 16) + "…"
+                            <span className="size-2.5 rounded-full bg-current" />
+                          </span>
+                          <span
+                            className={cn(
+                              "mt-1 max-w-[120px] truncate rounded-full bg-background/70 px-2 py-0.5 text-center font-mono text-[0.6rem] leading-none",
+                              active
+                                ? "text-[var(--accent-signal)]"
+                                : "text-foreground/85",
+                            )}
+                          >
+                            {card.title.length > 18
+                              ? card.title.slice(0, 18) + "…"
                               : card.title}
-                          </text>
-                        </g>
+                          </span>
+                        </article>
                       );
                     })
                   : null}

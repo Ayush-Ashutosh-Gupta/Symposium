@@ -144,20 +144,29 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           | undefined;
         let aiWarning: string | undefined;
         if (entityType === "observation" && generateWithAi) {
-          setAiProgress(10);
+          setAiProgress(5);
+          const guestTimer = window.setInterval(() => {
+            setAiProgress((p) => (p < 90 ? p + 1 : p));
+          }, 450);
           try {
             const context = attachmentTextForContext(
               staged.map((s) => s.attachment),
             );
-            const r = await draftObservation({
-              title,
-              note,
-              relatedTitles: guest.stats.entities.map((e) => e.title),
-              context,
-              model: resolveModelId(),
-            });
+            const r = (await Promise.race([
+              draftObservation({
+                title,
+                note,
+                relatedTitles: guest.stats.entities.map((e) => e.title),
+                context,
+                model: resolveModelId(),
+                onProgress: setAiProgress,
+              }),
+              new Promise((_, reject) =>
+                window.setTimeout(() => reject(new Error("timeout")), 45000),
+              ),
+            ])) as Awaited<ReturnType<typeof draftObservation>>;
+            window.clearInterval(guestTimer);
             if (r.ok && r.data) {
-              setAiProgress(60);
               stage1 = r.data.stage1;
               stage2 = r.data.stage2;
               aiWarning = r.data.partial;
@@ -175,10 +184,10 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             aiWarning =
               "The entry was saved without AI text. Open it and use Generate whole Observation, or write it yourself.";
           } finally {
+            window.clearInterval(guestTimer);
             setAiBusy(false);
           }
         }
-        if (entityType === "observation" && generateWithAi) setAiProgress(80);
         result = await guest.createEntity({
           entityType,
           title,
@@ -203,7 +212,8 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           }
         }
         if (result.status === "saved") {
-          setAiProgress(100);
+          if (!aiWarning) setAiProgress(100);
+          else setAiProgress(0);
           result.aiWarning = aiWarning;
         }
       } else {
@@ -233,33 +243,46 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           }
           if (entityType === "observation" && generateWithAi) {
             setAiBusy(true);
-            setAiProgress(10);
+            setAiProgress(5);
+            const accountTimer = window.setInterval(() => {
+              setAiProgress((p) => (p < 90 ? p + 1 : p));
+            }, 450);
             try {
               const context = attachmentTextForContext(
                 staged.map((s) => s.attachment),
               );
-              const r = await draftObservation({
-                title,
-                note,
-                relatedTitles: [],
-                context,
-                model: resolveModelId(),
-              });
-              setAiProgress(60);
+              const r = (await Promise.race([
+                draftObservation({
+                  title,
+                  note,
+                  relatedTitles: [],
+                  context,
+                  model: resolveModelId(),
+                  onProgress: setAiProgress,
+                }),
+                new Promise((_, reject) =>
+                  window.setTimeout(() => reject(new Error("timeout")), 45000),
+                ),
+              ])) as Awaited<ReturnType<typeof draftObservation>>;
+              window.clearInterval(accountTimer);
               if (r.ok && r.data) {
+                setAiProgress(75);
                 const {
                   saveStage1Action,
                   saveStage2Action,
                   saveObservationExtrasAction,
                 } = await import("@/app/(app)/workspace/actions");
+                setAiProgress(80);
                 await saveStage1Action({
                   id: result.entityId,
                   stage1: r.data.stage1,
                 });
+                setAiProgress(90);
                 await saveStage2Action({
                   id: result.entityId,
                   stage2: r.data.stage2,
                 });
+                setAiProgress(95);
                 await saveObservationExtrasAction({
                   id: result.entityId,
                   tags: r.data.tags,
@@ -268,14 +291,18 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
                   relatedTitles: r.data.relatedTitles,
                 });
                 result.aiWarning = r.data.partial;
+                setAiProgress(100);
               } else {
                 result.aiWarning =
                   "The entry was saved without AI text. Open it and use Generate whole Observation, or write it yourself.";
+                setAiProgress(0);
               }
             } catch {
               result.aiWarning =
                 "The entry was saved without AI text. Open it and use Generate whole Observation, or write it yourself.";
+              setAiProgress(0);
             } finally {
+              window.clearInterval(accountTimer);
               setAiBusy(false);
             }
           }

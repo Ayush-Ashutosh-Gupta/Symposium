@@ -51,6 +51,7 @@ export function DetailScreen({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [wholeBusy, setWholeBusy] = useState(false);
   const [wholeError, setWholeError] = useState<string | null>(null);
+  const [wholeProgress, setWholeProgress] = useState(0);
 
   function notify(label: string) {
     setNotices((current) =>
@@ -106,6 +107,8 @@ export function DetailScreen({
     if (wholeBusy) return;
     setWholeBusy(true);
     setWholeError(null);
+    setWholeProgress(5);
+    let detailTimer: number | undefined;
     try {
       const relatedTitles = guest
         ? guest.stats.entities.map((e) => e.title)
@@ -120,14 +123,26 @@ export function DetailScreen({
       ]
         .filter(Boolean)
         .join("\n\n");
-      const result = await draftObservation({
-        title: entity.title,
-        note: entity.note ?? "",
-        relatedTitles,
-        context: aiContext,
-        model: resolveModelId(),
-      });
+      detailTimer = window.setInterval(() => {
+        setWholeProgress((p) => (p < 90 ? p + 1 : p));
+      }, 450);
+      const result = (await Promise.race([
+        draftObservation({
+          title: entity.title,
+          note: entity.note ?? "",
+          relatedTitles,
+          context: aiContext,
+          model: resolveModelId(),
+          onProgress: setWholeProgress,
+        }),
+        new Promise((_, reject) =>
+          window.setTimeout(() => reject(new Error("timeout")), 45000),
+        ),
+      ])) as Awaited<ReturnType<typeof draftObservation>>;
+      if (detailTimer) window.clearInterval(detailTimer);
       if (!result.ok) {
+        if (detailTimer) window.clearInterval(detailTimer);
+        setWholeProgress(0);
         const msg = result.message ?? "No draft was returned.";
         setWholeError(msg);
         notify(msg);
@@ -151,16 +166,19 @@ export function DetailScreen({
               saveStage2Action,
               saveObservationExtrasAction,
             } = await import("@/app/(app)/workspace/actions");
+            setWholeProgress(88);
             const a = await saveStage1Action({
               id: entity.id,
               stage1: draft.stage1,
             });
             if (!a.ok) return a;
+            setWholeProgress(93);
             const b = await saveStage2Action({
               id: entity.id,
               stage2: draft.stage2,
             });
             if (!b.ok) return b;
+            setWholeProgress(97);
             const extrasResult = await saveObservationExtrasAction({
               id: entity.id,
               tags: draft.tags,
@@ -171,22 +189,28 @@ export function DetailScreen({
             return extrasResult;
           })();
       if (saved.ok) {
+        setWholeProgress(100);
         notify(
           warning ??
             "Whole Observation made. Stage 1 is ready and Stage 2 stays hidden.",
         );
         router.refresh();
       } else {
+        setWholeProgress(0);
         const msg = saved.message ?? "Could not save the generated text.";
         setWholeError(msg);
         notify(msg);
       }
     } catch {
+      if (detailTimer) window.clearInterval(detailTimer);
+      setWholeProgress(0);
       const msg = "The AI draft failed. Nothing was saved.";
       setWholeError(msg);
       notify(msg);
     } finally {
+      if (detailTimer) window.clearInterval(detailTimer);
       setWholeBusy(false);
+      window.setTimeout(() => setWholeProgress(0), 1200);
     }
   }
 
@@ -220,6 +244,19 @@ export function DetailScreen({
                 ? "Try again"
                 : "Generate whole Observation"}
           </button>
+          {wholeBusy || wholeProgress > 0 ? (
+            <div className="flex w-full max-w-md flex-col gap-1.5">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+                <div
+                  className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
+                  style={{ width: `${wholeProgress}%` }}
+                />
+              </div>
+              <span className="font-mono text-[0.6rem] tracking-[0.18em] text-muted-foreground uppercase">
+                Generating whole Observation… {wholeProgress}%
+              </span>
+            </div>
+          ) : null}
         </section>
       ) : null}
       <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
