@@ -113,29 +113,45 @@ const STAGE2_MISSING =
   "Stage 2 came back empty. Nothing was saved. Try the generation again.";
 
 /** One call makes the whole Observation: Stage 1 and Stage 2 together. */
-export async function draftObservation(input: {
+function isStage1Complete(stage1: Stage1Draft): boolean {
+  return (
+    stage1.hook.trim().length > 0 ||
+    stage1.centralQuestion.trim().length > 0 ||
+    stage1.initialUnderstanding.trim().length > 0
+  );
+}
+
+/** One attempt at the whole Observation, reporting progress 0-100. */
+async function draftObservationOnce(input: {
   title: string;
   note?: string;
   relatedTitles?: string[];
-  /** Text read from the user's attachments, used as context (ADR 0009). */
   context?: string;
-  /** Model id resolved from the reader's pick. Empty means default. */
   model?: string;
+  onProgress?: (value: number) => void;
 }): Promise<AiResult<ObservationDraft>> {
+  const progress = input.onProgress;
   const note = (input.note ?? "").trim();
   const related = (input.relatedTitles ?? [])
     .map((title) => title.trim())
     .filter(Boolean)
     .slice(0, 40);
   const userText = `Topic: ${input.title}${note ? `\nNote: ${note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting related entries in this workspace (use exact titles): ${related.join(" | ")}` : ""}`;
+  progress?.(15);
   const result = await askJson(
     systemPromptForObservation(),
     userText,
     input.model,
   );
+  progress?.(50);
   if (result.ok) {
     const parsed = observationDraftSchema.safeParse(result.data);
-    if (parsed.success && isComplete(parsed.data.stage2)) {
+    if (
+      parsed.success &&
+      isStage1Complete(parsed.data.stage1) &&
+      isComplete(parsed.data.stage2)
+    ) {
+      progress?.(100);
       return {
         ok: true,
         data: {
@@ -151,16 +167,18 @@ export async function draftObservation(input: {
       };
     }
   }
-  // The AI can miss the combined shape or return an empty deep
-  // stage. Fall back to separate calls joined, and retry an empty
-  // Stage 2 once before giving up. An empty Stage 2 is never returned.
+  progress?.(55);
   const [s1, extrasDraft] = await Promise.all([
     draftStage1(input.title, input.context, input.model),
     draftObservationExtras({ ...input, context: input.context }),
   ]);
+  progress?.(70);
   let s2 = await draftStage2(input.title, input.context, input.model);
+  progress?.(82);
   if (s2.ok && !isComplete(s2.data)) {
+    progress?.(86);
     s2 = await draftStage2(input.title, input.context, input.model);
+    progress?.(90);
   }
   const extras = extrasDraft.ok
     ? extrasDraft.data
@@ -170,7 +188,8 @@ export async function draftObservation(input: {
         selfString: emptySelfStringDraft(),
         relatedTitles: [] as RelatedSuggestion[],
       };
-  if (s1.ok && s2.ok && isComplete(s2.data))
+  if (s1.ok && isStage1Complete(s1.data) && s2.ok && isComplete(s2.data)) {
+    progress?.(100);
     return {
       ok: true,
       data: {
@@ -179,6 +198,7 @@ export async function draftObservation(input: {
         ...extras,
       },
     };
+  }
   if (s1.ok)
     return {
       ok: false,
@@ -190,6 +210,35 @@ export async function draftObservation(input: {
       ? result.message
       : "The AI reply did not match the expected fields. Nothing was saved.",
   };
+}
+
+export async function draftObservation(input: {
+  title: string;
+  note?: string;
+  relatedTitles?: string[];
+  context?: string;
+  model?: string;
+  onProgress?: (value: number) => void;
+}): Promise<AiResult<ObservationDraft>> {
+  let last: AiResult<ObservationDraft> = {
+    ok: false,
+    message:
+      "The AI reply did not match the expected fields. Nothing was saved.",
+  };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    input.onProgress?.(attempt === 0 ? 5 : 8);
+    const result = await draftObservationOnce(input);
+    last = result;
+    if (result.ok) {
+      input.onProgress?.(100);
+      return result;
+    }
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
+  input.onProgress?.(0);
+  return last;
 }
 
 async function draftObservationExtras(input: {
@@ -305,7 +354,7 @@ async function askJson(
         ],
         temperature: 0.4,
       }),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(30000),
     });
   } catch {
     return { ok: false, message: AI_BUSY_MESSAGE };

@@ -356,7 +356,7 @@ export function LoadingSequence() {
               return (
                 <line
                   key={`w-${link.a}-${link.b}`}
-                  className={`boot-wordmark-link${isI ? " boot-link-i" : ""}`}
+                  className={`boot-wordmark-link${isI ? "boot-link-i" : ""}`}
                   x1={a.x}
                   y1={a.y}
                   x2={b.x}
@@ -376,7 +376,7 @@ export function LoadingSequence() {
                   key={node.id}
                   className={`boot-orb ${
                     node.falls ? "boot-orb-falls" : "boot-orb-holds"
-                  } wave-${node.wave}${isI ? " boot-orb-i" : ""}`}
+                  } wave-${node.wave}${isI ? "boot-orb-i" : ""}`}
                   cx={node.x}
                   cy={node.y}
                   r={radiusFor(node)}
