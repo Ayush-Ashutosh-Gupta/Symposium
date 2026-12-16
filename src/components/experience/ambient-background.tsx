@@ -19,8 +19,7 @@ const DOT_INFLUENCE_RADIUS = 165;
 const DOT_DISPLACEMENT = 18;
 const DOT_RADIUS_GROWTH = 3.4;
 const GRID_INFLUENCE_RADIUS = 190;
-const GRID_DISPLACEMENT = 24;
-const GRID_CORE = 28;
+const GRID_DISPLACEMENT = 34;
 
 function clampTheme(value: string | undefined): ThemeId {
   return (value as ThemeId) || "graphite-dark";
@@ -51,13 +50,15 @@ function influence(distance: number, radius: number): number {
   return Math.exp(-normalised * normalised * 2.8);
 }
 
-/** Gravitational lensing: stronger pull as the pointer gets closer, smooth falloff, no knots. */
+/** Gravitational lensing: pull grows toward the pointer but never crosses it. */
 function lensStrength(distance: number): number {
   if (distance >= GRID_INFLUENCE_RADIUS) return 0;
-  // Stronger as closer; saturated core so lines do not collapse into a single point.
-  const t = 1 - distance / GRID_INFLUENCE_RADIUS;
-  const core = distance < GRID_CORE ? GRID_CORE : distance;
-  return Math.min(1, (t * t * 1.6) / Math.max(1, core / GRID_CORE));
+  if (distance < 0.001) return 0;
+  const far = (1 - distance / GRID_INFLUENCE_RADIUS) ** 2;
+  // Never pull a point more than 45% of its distance to the pointer, so
+  // adjacent grid lines cannot cross or pile into a knot.
+  const cap = (distance * 0.45) / GRID_DISPLACEMENT;
+  return Math.min(far, cap);
 }
 
 type PointerState = { x: number; y: number; active: boolean };
