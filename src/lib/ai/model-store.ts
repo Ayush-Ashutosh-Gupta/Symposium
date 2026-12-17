@@ -1,89 +1,54 @@
-const STORAGE_KEY = "symposium:kilo-models:v1";
-const SELECTED_KEY = "symposium:kilo-model:v1";
-const MODELS_URL = "https://ai-gateway.kilo.ai/api/v1/models";
+import type { ModelChoice } from "@/lib/ai/catalog-pure";
+import {
+  browserModelChoice,
+  parseModelKey,
+  saveModelChoice,
+} from "@/lib/ai/model-choice";
 
-export type StoredModels = { date: string; raw: unknown };
+/**
+ * Browser-side model choice.
+ *
+ * The picker asks the same-origin `/api/ai/models` route for opaque choices.
+ * Only a short key is kept, in one cookie. Raw model ids never reach the
+ * browser.
+ */
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const MODELS_URL = "/api/ai/models";
 
-export function readStoredModels(): StoredModels | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredModels;
-    if (!parsed || typeof parsed.date !== "string") return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export function writeStoredModels(raw: unknown): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ date: today(), raw } as StoredModels),
-    );
-  } catch {
-    // ignore
-  }
-}
-
-export async function fetchKiloModels(): Promise<unknown | null> {
+export async function fetchModelChoices(): Promise<ModelChoice[]> {
   try {
     const response = await fetch(MODELS_URL, {
       headers: { Accept: "application/json" },
+      cache: "no-store",
     });
-    if (!response.ok) return null;
-    return await response.json();
+    if (!response.ok) return [];
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object") return [];
+    const choices = (payload as { choices?: unknown }).choices;
+    if (!Array.isArray(choices)) return [];
+    return choices.filter(
+      (choice): choice is ModelChoice =>
+        !!choice &&
+        typeof choice === "object" &&
+        typeof (choice as ModelChoice).key === "string" &&
+        typeof (choice as ModelChoice).label === "string",
+    );
   } catch {
-    return null;
+    return [];
   }
 }
 
-/** Returns the raw payload, refreshing once per day. Falls back to stored or null. */
-export async function ensureKiloModels(): Promise<unknown | null> {
-  const stored = readStoredModels();
-  const isNewDay = !stored || stored.date !== today();
-  if (isNewDay) {
-    const fresh = await fetchKiloModels();
-    if (fresh) {
-      writeStoredModels(fresh);
-      return fresh;
-    }
-    // fetch failed: keep stored if any
-    return stored ? stored.raw : null;
-  }
-  return stored!.raw;
-}
-
+/** The current opaque key from the cookie, or "" for Automatic. */
 export function getSelectedModelId(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(SELECTED_KEY) || "";
-  } catch {
-    return "";
-  }
+  return browserModelChoice();
 }
 
-export function setSelectedModelId(id: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (!id || id === "kilo-auto/free") {
-      window.localStorage.removeItem(SELECTED_KEY);
-    } else {
-      window.localStorage.setItem(SELECTED_KEY, id);
-    }
-  } catch {
-    // ignore
-  }
+/** Save or clear the opaque key in the cookie. */
+export function setSelectedModelId(key: string): void {
+  saveModelChoice(parseModelKey(key));
 }
 
+/** The key sent with AI calls. Empty means the server default chain. */
 export function resolveModelId(): string {
-  const selected = getSelectedModelId();
-  return selected || "kilo-auto/free";
+  return browserModelChoice();
 }

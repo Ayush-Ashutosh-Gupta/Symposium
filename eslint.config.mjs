@@ -13,8 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     ".open-next/**",
-    "freebuff-sites-build/**",
-    "freebuff.*",
     ".wrangler/**",
     "scripts/patch-opennext.mjs",
   ]),

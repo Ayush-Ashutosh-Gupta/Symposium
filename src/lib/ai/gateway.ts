@@ -1,6 +1,10 @@
 import "server-only";
 
-import { aiBaseUrl } from "@/lib/ai/config";
+import {
+  aiBaseUrl,
+  defaultFallbackModels,
+  defaultPrimaryModel,
+} from "@/lib/ai/config";
 import {
   buildModelChain,
   classifyUpstreamError,
@@ -26,13 +30,13 @@ import {
  *
  * Every AI call from the browser goes through POST /api/ai/chat, which calls
  * `runGatewayChat` below. This keeps the upstream endpoint, the optional key
- * pool, wait times and model names on the server. Anonymous free models work
+ * pool, wait times and model names on the server. Anonymous free options work
  * without any key. Env tuning (all optional, server-only):
  *
- *   AI_URL               endpoint or base URL (default Kilo free gateway)
+ *   AI_URL               endpoint or base URL (default free Symposium-AI gateway)
  *   AI_KEYS              comma-separated keys; rotate + cool down on 401/403/429
- *   AI_MODEL             primary model (default openrouter/free, must be free)
- *   AI_FALLBACK_MODELS   comma-separated fallbacks (default lightning + nano)
+ *   AI_MODEL             primary model (must be free; server default applies)
+ *   AI_FALLBACK_MODELS   comma-separated fallbacks (server defaults apply)
  *   AI_MAX_ATTEMPTS      models tried per request, 1..8 (default 4)
  *   AI_TIMEOUT_MS        per-attempt timeout, 3000..30000 (default 22000)
  *   AI_TOTAL_BUDGET_MS   whole request deadline, 5000..55000 (default 48000)
@@ -44,9 +48,8 @@ import {
 
 const MAX_BODY_ATTEMPTS = 8;
 const MIN_ATTEMPT_MS = 2000;
-const DEFAULT_PRIMARY_MODEL = "openrouter/free";
-const DEFAULT_FALLBACKS =
-  "nvidia/nemotron-3.5-lightning:free,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
+const DEFAULT_PRIMARY_MODEL = defaultPrimaryModel();
+const DEFAULT_FALLBACKS = defaultFallbackModels().join(",");
 const DEFAULT_CHAT_ENDPOINT = `${aiBaseUrl()}/chat/completions`;
 
 export type GatewayConfig = {
@@ -321,7 +324,7 @@ function summarizeAttempts(attempts: AttemptLog[]): string {
   return attempts
     .map(
       (a) =>
-        `${a.model}:${a.outcome}${a.status ? `/${a.status}` : ""}@${a.durationMs}ms`,
+        `#${a.index}:${a.outcome}${a.status ? `/${a.status}` : ""}@${a.durationMs}ms`,
     )
     .join(", ");
 }
@@ -425,8 +428,6 @@ export async function runGatewayChat(input: {
   });
   log("info", "request.plan", {
     requestId,
-    chain: chain.join(","),
-    requestedModel: request.model ?? null,
     messageCount: request.messages.length,
     systemChars: request.messages
       .filter((m) => m.role === "system")
@@ -524,7 +525,6 @@ export async function runGatewayChat(input: {
         {
           requestId,
           index,
-          model,
           outcome: attempt.outcome,
           durationMs,
           timeoutMs,
@@ -585,7 +585,6 @@ export async function runGatewayChat(input: {
         {
           requestId,
           index,
-          model,
           outcome,
           status,
           durationMs,
@@ -662,7 +661,6 @@ export async function runGatewayChat(input: {
         {
           requestId,
           index,
-          model,
           outcome: attempt.outcome,
           status,
           durationMs,
@@ -703,7 +701,6 @@ export async function runGatewayChat(input: {
         {
           requestId,
           index,
-          model,
           outcome: attempt.outcome,
           status,
           durationMs,
@@ -741,7 +738,6 @@ export async function runGatewayChat(input: {
         {
           requestId,
           index,
-          model,
           outcome: attempt.outcome,
           status,
           durationMs,
@@ -766,8 +762,6 @@ export async function runGatewayChat(input: {
       "request.success",
       {
         requestId,
-        model,
-        resolvedModel: reply.resolvedModel || undefined,
         finishReason: reply.finishReason || undefined,
         attempts: attempts.length,
         durationMs: totalMs,

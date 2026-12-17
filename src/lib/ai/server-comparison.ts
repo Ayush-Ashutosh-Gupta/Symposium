@@ -8,6 +8,8 @@ import {
 } from "@/lib/ai/service";
 import { runGatewayChat } from "@/lib/ai/gateway";
 import { AI_ERROR_MESSAGES } from "@/lib/ai/messages";
+import { modelFromCookieHeader } from "@/lib/ai/model-choice";
+import { resolveRequestedModel } from "@/lib/ai/server-catalog";
 import type { Comparison } from "@/lib/ai/schemas";
 
 /**
@@ -18,25 +20,34 @@ import type { Comparison } from "@/lib/ai/schemas";
  * `/api/ai/chat`. Rate limiting uses the same forwarded client address as
  * the route so both entry points share one budget per visitor.
  */
-async function clientIdFromHeaders(): Promise<string> {
+async function requestContext(): Promise<{
+  clientId: string;
+  cookieKey: string;
+}> {
   try {
     const store = await headers();
     const forwarded = store.get("x-forwarded-for")?.split(",")[0]?.trim();
     const real = store.get("x-real-ip")?.trim();
     const address = forwarded || real;
-    if (address) return `action:${address.slice(0, 64)}`;
+    const cookieKey = modelFromCookieHeader(store.get("cookie"));
+    if (address)
+      return { clientId: `action:${address.slice(0, 64)}`, cookieKey };
     const ua = store.get("user-agent")?.slice(0, 48);
-    return ua ? `action-ua:${ua}` : "action:anonymous";
+    return {
+      clientId: ua ? `action-ua:${ua}` : "action:anonymous",
+      cookieKey,
+    };
   } catch {
-    return "action:anonymous";
+    return { clientId: "action:anonymous", cookieKey: "" };
   }
 }
 
-function transportFor(clientId: string): AskJson {
+function transportFor(clientId: string, cookieKey: string): AskJson {
   return async (system, user, model) => {
+    const resolved = await resolveRequestedModel(model, cookieKey);
     const result = await runGatewayChat({
       rawBody: {
-        model: model?.trim() || undefined,
+        model: resolved || undefined,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -57,6 +68,6 @@ function transportFor(clientId: string): AskJson {
 export async function draftComparisonServer(
   input: ComparisonInput,
 ): Promise<AiResult<Comparison>> {
-  const clientId = await clientIdFromHeaders();
-  return draftComparisonWith(input, transportFor(clientId));
+  const { clientId, cookieKey } = await requestContext();
+  return draftComparisonWith(input, transportFor(clientId, cookieKey));
 }

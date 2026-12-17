@@ -5,17 +5,20 @@ import {
   runGatewayChat,
 } from "@/lib/ai/gateway";
 import { AI_ERROR_HTTP_STATUS, AI_ERROR_MESSAGES } from "@/lib/ai/messages";
+import { modelFromCookieHeader, parseModelKey } from "@/lib/ai/model-choice";
+import { resolveRequestedModel } from "@/lib/ai/server-catalog";
 
 /**
  * POST /api/ai/chat
  *
  * Body: { "messages": [{ "role": "system" | "user", "content": "..." }],
- *         "model": "optional free model id" }
+ *         "model": "optional opaque model key" }
  * Reply: { "ok": true, "data": { ...json object }, "requestId": "..." }
  *    or: { "ok": false, "code": "...", "message": "...", "requestId": "..." }
  *
  * The upstream endpoint, optional keys, model chain and logs stay on the
- * server. Errors never include the upstream endpoint, model id, key or wait.
+ * server. The opaque key is resolved on the server. Errors and replies never
+ * include the upstream endpoint, model id, key or wait.
  */
 
 export const maxDuration = 60;
@@ -148,8 +151,20 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
+    let body = rawBody;
+    if (rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)) {
+      const input = rawBody as Record<string, unknown>;
+      const bodyKey =
+        typeof input.model === "string" ? parseModelKey(input.model) : "";
+      const cookieKey = modelFromCookieHeader(request.headers.get("cookie"));
+      const resolved = await resolveRequestedModel(bodyKey, cookieKey);
+      const next: Record<string, unknown> = { ...input };
+      if (resolved) next.model = resolved;
+      else delete next.model;
+      body = next;
+    }
     const result = await runGatewayChat({
-      rawBody,
+      rawBody: body,
       clientId: clientIdFromHeaders(request.headers),
       requestId,
       config,
@@ -159,9 +174,6 @@ export async function POST(request: Request): Promise<Response> {
         {
           ok: true,
           data: result.data,
-          model: result.model,
-          attempts: result.attempts.length,
-          durationMs: result.durationMs,
         },
         200,
         requestId,
@@ -176,8 +188,6 @@ export async function POST(request: Request): Promise<Response> {
         ok: false,
         code: result.code,
         message: gatewayFailureMessage(result.code),
-        attempts: result.attempts.length,
-        durationMs: result.durationMs,
       },
       result.status,
       requestId,
