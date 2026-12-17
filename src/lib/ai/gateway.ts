@@ -38,8 +38,8 @@ import {
  *   AI_MODEL             primary model (must be free; server default applies)
  *   AI_FALLBACK_MODELS   comma-separated fallbacks (server defaults apply)
  *   AI_MAX_ATTEMPTS      models tried per request, 1..8 (default 4)
- *   AI_TIMEOUT_MS        per-attempt timeout, 3000..30000 (default 22000)
- *   AI_TOTAL_BUDGET_MS   whole request deadline, 5000..55000 (default 48000)
+ *   AI_TIMEOUT_MS        per-attempt timeout, 3000..30000 (default 28000)
+ *   AI_TOTAL_BUDGET_MS   whole request deadline, 5000..55000 (default 50000)
  *   AI_MAX_TOKENS        completion budget, 512..6000 (default 3000)
  *   AI_RATE_LIMIT_MAX    requests per client IP per window (default 40)
  *   AI_RATE_WINDOW_MS    rate-limit window, 10000..3600000 (default 60000)
@@ -100,13 +100,13 @@ export function readGatewayConfig(
     maxAttempts: parsePositiveInt(env.AI_MAX_ATTEMPTS, 4, 1, 8),
     attemptTimeoutMs: parsePositiveInt(
       env.AI_TIMEOUT_MS,
-      22_000,
+      28_000,
       3_000,
       30_000,
     ),
     totalBudgetMs: parsePositiveInt(
       env.AI_TOTAL_BUDGET_MS,
-      48_000,
+      50_000,
       5_000,
       55_000,
     ),
@@ -517,8 +517,10 @@ export async function runGatewayChat(input: {
             : "no response",
       } as AttemptLog;
       attempts.push(attempt);
-      lastFailureCode = "timeout";
-      lastFailureFactor = "timeout";
+      // A real timeout keeps its code. A network/DNS/TLS failure is an
+      // upstream error, not a slow model, so the next model still gets a try.
+      lastFailureCode = isTimeout ? "timeout" : "upstream_error";
+      lastFailureFactor = isTimeout ? "timeout" : "other";
       log(
         "warn",
         "attempt.failed",

@@ -19,7 +19,9 @@ import {
  */
 
 const CACHE_TTL_MS = 10 * 60_000;
-const FETCH_TIMEOUT_MS = 8_000;
+// Keep the catalog lookup short so a slow upstream list never eats the
+// request's generation budget. Unknown keys fall back to the default chain.
+const FETCH_TIMEOUT_MS = 2_500;
 
 type Cache = { at: number; entries: ModelEntry[] };
 

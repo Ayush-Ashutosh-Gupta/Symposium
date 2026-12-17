@@ -175,29 +175,72 @@
 
   .glass {
     position: relative;
-    border: 1px solid var(--glass-edge);
+    border: 1px solid
+      color-mix(in oklab, var(--glass-edge) 80%, var(--foreground) 20%);
     background:
-      linear-gradient(180deg, var(--glass-highlight), transparent 55%),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--glass-highlight) 86%, white 14%),
+        transparent 56%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--foreground) 6%, transparent),
+        transparent 40%
+      ),
       var(--glass-tint);
     box-shadow:
-      inset 0 1px 0 var(--glass-highlight),
+      inset 0 0 0 0.5px
+        color-mix(in oklab, var(--glass-edge) 70%, var(--foreground) 30%),
+      inset 0 1.5px 0 color-mix(in oklab, var(--glass-highlight) 76%, white 24%),
+      inset 0 -1px 0 color-mix(in oklab, var(--foreground) 9%, transparent),
       0 30px 60px -34px var(--glass-shadow);
   }
 
   .glass-raised {
-    border: 1px solid var(--border-strong);
+    border: 1.5px solid
+      color-mix(in oklab, var(--border-strong) 72%, var(--foreground) 28%);
     background:
-      linear-gradient(180deg, var(--glass-highlight), transparent 55%),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--glass-highlight) 84%, white 16%),
+        transparent 58%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--foreground) 8%, transparent),
+        transparent 46%
+      ),
       var(--glass-tint);
     box-shadow:
-      inset 0 1px 0 var(--glass-highlight),
-      0 40px 80px -40px var(--glass-shadow);
+      inset 0 1.5px 0 color-mix(in oklab, var(--glass-highlight) 72%, white 28%),
+      inset 0 -1.5px 2px color-mix(in oklab, var(--background) 55%, transparent),
+      0 40px 80px -40px var(--glass-shadow),
+      0 8px 18px -16px color-mix(in oklab, var(--foreground) 22%, transparent);
   }
 
   .glass-quiet {
-    border: 1px solid var(--glass-edge);
-    background: var(--glass-tint);
-    box-shadow: inset 0 1px 0 var(--glass-highlight);
+    border: 1px solid
+      color-mix(in oklab, var(--glass-edge) 72%, var(--foreground) 28%);
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--glass-highlight) 84%, white 16%),
+        transparent 58%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--foreground) 7%, transparent),
+        transparent 46%
+      ),
+      var(--glass-tint);
+    box-shadow:
+      inset 0 0 0 0.5px
+        color-mix(in oklab, var(--glass-edge) 66%, var(--foreground) 34%),
+      inset 0 1.5px 0 color-mix(in oklab, var(--glass-highlight) 72%, white 28%),
+      inset 0 -1px 0 color-mix(in oklab, var(--foreground) 10%, transparent),
+      0 10px 22px -16px var(--glass-shadow),
+      0 1px 2px color-mix(in oklab, var(--glass-shadow) 55%, transparent);
   }
 
   /*
@@ -414,7 +457,7 @@
   }
 
   .text-glow {
-    text-shadow: 0 0 30px var(--glass-highlight);
+    text-shadow: 0 0 28px var(--accent-signal-soft);
   }
 
   /* ---------- Boot (first-load) sequence ----------
@@ -669,16 +712,24 @@
     transform-origin: center;
     opacity: 0;
   }
-  /* The I in Symposium is blue. */
-  .boot-orb.boot-orb-i {
-    fill: oklch(0.62 0.18 250);
-  }
-  .boot-wordmark-link.boot-link-i {
-    stroke: oklch(0.62 0.18 250);
-  }
   .boot-orb.wave-0 {
     fill: var(--graph-node-dot);
     filter: drop-shadow(0 0 8px var(--graph-node-dot));
+  }
+  /* The I in Symposium is royal blue: its orbs and its string alike. */
+  .boot-overlay .boot-orb.boot-orb-i,
+  .boot-overlay .boot-orb.boot-orb-i.wave-0,
+  .boot-overlay .boot-orb.boot-orb-i.wave-1,
+  .boot-overlay .boot-orb.boot-orb-i.wave-2,
+  .boot-overlay .boot-orb.boot-orb-i.wave-3 {
+    fill: url(#boot-orb-core-i);
+    stroke: oklch(0.86 0.1 250);
+    filter: drop-shadow(0 0 7px oklch(0.62 0.23 264 / 0.65));
+  }
+  .boot-overlay .boot-wordmark-link.boot-link-i {
+    stroke: oklch(0.7 0.2 262);
+    stroke-width: 2.6;
+    filter: drop-shadow(0 0 6px oklch(0.62 0.23 264 / 0.7));
   }
   /* Depth: near orbs hold a crisp rim, far orbs sit back. */
   .boot-orb.wave-1 {
@@ -705,6 +756,18 @@
   }
   html.light .boot-wordmark-link {
     stroke-width: 2.5;
+  }
+  html.light .boot-overlay .boot-orb.boot-orb-i,
+  html.light .boot-overlay .boot-orb.boot-orb-i.wave-0,
+  html.light .boot-overlay .boot-orb.boot-orb-i.wave-1,
+  html.light .boot-overlay .boot-orb.boot-orb-i.wave-2,
+  html.light .boot-overlay .boot-orb.boot-orb-i.wave-3 {
+    stroke: oklch(0.46 0.21 266);
+    filter: drop-shadow(0 0 5px oklch(0.55 0.2 264 / 0.45));
+  }
+  html.light .boot-overlay .boot-wordmark-link.boot-link-i {
+    stroke: oklch(0.5 0.23 265);
+    filter: drop-shadow(0 0 4px oklch(0.55 0.2 264 / 0.45));
   }
   .boot-orb-holds {
     animation:
@@ -855,6 +918,197 @@
   }
 }
 
+@layer components {
+  /* ---------- Playground web view ---------- */
+
+  /* Lit stage behind the silk: one still radial pool and a faint weave. */
+  .web-stage {
+    background:
+      radial-gradient(
+        90% 80% at 50% 42%,
+        color-mix(in oklab, var(--accent-signal) 10%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        70% 55% at 50% 105%,
+        color-mix(in oklab, var(--glass-shadow) 55%, transparent),
+        transparent 72%
+      );
+  }
+  .web-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--foreground) 16%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 28px 28px;
+    opacity: 0.5;
+    -webkit-mask-image: radial-gradient(
+      80% 75% at 50% 50%,
+      black,
+      transparent 88%
+    );
+    mask-image: radial-gradient(80% 75% at 50% 50%, black, transparent 88%);
+  }
+
+  /* Silk threads sway a little, like a web in a slow draft. */
+  .web-strand-group {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: web-sway var(--web-sway, 9s) ease-in-out var(--web-delay, 0s)
+      infinite alternate;
+  }
+  @keyframes web-sway {
+    from {
+      transform: translate3d(0, -1.6px, 0);
+    }
+    to {
+      transform: translate3d(0, 1.8px, 0);
+    }
+  }
+  .web-under {
+    fill: none;
+    stroke: color-mix(in oklab, var(--accent-signal) 45%, var(--foreground));
+    stroke-linecap: round;
+    opacity: 0.14;
+    filter: blur(2.4px);
+  }
+  .web-filament {
+    fill: none;
+    stroke-linecap: round;
+    opacity: 0.52;
+  }
+  .web-rung {
+    stroke-linecap: round;
+    opacity: 0.4;
+  }
+  .web-cord {
+    fill: none;
+    stroke-linecap: round;
+    filter: drop-shadow(
+      0 1.5px 2px color-mix(in oklab, var(--glass-shadow) 70%, transparent)
+    );
+    transition:
+      stroke 260ms var(--ease-out-soft),
+      stroke-width 260ms var(--ease-out-soft),
+      stroke-opacity 260ms var(--ease-out-soft);
+  }
+  .web-shimmer {
+    fill: none;
+    stroke: var(--accent-signal);
+    stroke-linecap: round;
+    stroke-dasharray: 14 58;
+    animation: web-shimmer var(--web-shimmer, 7s) linear var(--web-delay, 0s)
+      infinite;
+  }
+  @keyframes web-shimmer {
+    from {
+      stroke-dashoffset: 72;
+    }
+    to {
+      stroke-dashoffset: -72;
+    }
+  }
+
+  /* Weighted glass beads for the nodes. */
+  .web-node {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    animation: web-node-bob var(--web-float, 7s) ease-in-out
+      var(--web-delay, 0s) infinite alternate;
+  }
+  @keyframes web-node-bob {
+    from {
+      transform: translate3d(0, -2px, 0);
+    }
+    to {
+      transform: translate3d(0, 2.5px, 0);
+    }
+  }
+  .web-node-halo {
+    position: absolute;
+    inset: -48%;
+    border-radius: 999px;
+    pointer-events: none;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--accent-signal) 44%, transparent),
+      transparent 68%
+    );
+    opacity: 0.55;
+    animation: web-halo var(--web-pulse, 5s) ease-in-out var(--web-delay, 0s)
+      infinite alternate;
+  }
+  @keyframes web-halo {
+    from {
+      opacity: 0.38;
+      transform: scale(0.94);
+    }
+    to {
+      opacity: 0.72;
+      transform: scale(1.08);
+    }
+  }
+  .web-node-core {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 32% 26%,
+      color-mix(in oklab, var(--foreground) 68%, white) 0%,
+      color-mix(in oklab, var(--accent-signal) 74%, var(--foreground)) 36%,
+      var(--accent-signal) 64%,
+      color-mix(in oklab, var(--accent-signal) 68%, var(--background)) 100%
+    );
+    border: 1.5px solid color-mix(in oklab, var(--foreground) 40%, transparent);
+    box-shadow:
+      inset 0 5px 9px -4px
+        color-mix(in oklab, var(--foreground) 60%, transparent),
+      inset 0 -7px 11px -5px
+        color-mix(in oklab, var(--background) 62%, transparent),
+      0 10px 22px -8px
+        color-mix(in oklab, var(--accent-signal) 72%, transparent),
+      0 2px 4px color-mix(in oklab, var(--glass-shadow) 80%, transparent);
+    transition:
+      transform 320ms var(--ease-out-soft),
+      box-shadow 320ms var(--ease-out-soft);
+  }
+  .web-node:hover .web-node-core,
+  .web-node[data-active="true"] .web-node-core {
+    transform: scale(1.08);
+  }
+  .web-node-label {
+    position: absolute;
+    top: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 150px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-edge);
+    background: color-mix(in oklab, var(--background) 82%, transparent);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 6px 14px -8px var(--glass-shadow);
+    color: var(--graph-label);
+    font-size: 0.6rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .web-node[data-active="true"] .web-node-label {
+    color: var(--accent-signal);
+    border-color: color-mix(in oklab, var(--accent-signal) 55%, transparent);
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -947,6 +1201,73 @@
   }
 }
 
+/*
+ * Plain controls that are not the liquid bubble style share one thicker
+ * glass edge: text fields, selects, text areas and outlined buttons.
+ */
+input:not(
+  [type="checkbox"],
+  [type="radio"],
+  [type="range"],
+  [type="file"],
+  [type="color"],
+  [type="hidden"],
+  [type="submit"],
+  [type="button"],
+  [type="reset"]
+),
+textarea,
+select,
+button[class*="border-[var(--border)]"],
+button[class*="border-border"] {
+  border-width: 1.5px;
+  border-color: color-mix(in oklab, var(--foreground) 24%, var(--glass-edge));
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--glass-highlight) 84%, white 16%),
+      transparent 58%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--foreground) 6%, transparent),
+      transparent 46%
+    );
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in oklab, var(--glass-highlight) 70%, white 30%),
+    inset 0 -1px 0 color-mix(in oklab, var(--foreground) 9%, transparent),
+    0 8px 18px -16px var(--glass-shadow);
+  transition:
+    border-color 220ms var(--ease-out-soft),
+    box-shadow 220ms var(--ease-out-soft),
+    background-color 220ms var(--ease-out-soft);
+}
+input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="file"],
+    [type="color"],
+    [type="hidden"],
+    [type="submit"],
+    [type="button"],
+    [type="reset"]
+  ):focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button[class*="border-[var(--border)]"]:focus-visible,
+button[class*="border-border"]:focus-visible {
+  border-color: color-mix(
+    in oklab,
+    var(--accent-signal) 68%,
+    var(--foreground)
+  );
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in oklab, var(--glass-highlight) 70%, white 30%),
+    0 0 0 3px color-mix(in oklab, var(--accent-signal) 22%, transparent),
+    0 8px 18px -16px var(--glass-shadow);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -964,6 +1285,15 @@
  * only the expensive paint work is dropped.
  */
 @media (max-width: 640px), (prefers-reduced-motion: reduce) {
+  .web-strand-group,
+  .web-shimmer,
+  .web-node,
+  .web-node-halo {
+    animation: none;
+  }
+  .web-shimmer {
+    opacity: 0.18;
+  }
   .animate-drift {
     animation: none;
   }

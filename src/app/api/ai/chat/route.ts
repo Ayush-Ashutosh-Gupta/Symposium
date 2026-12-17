@@ -57,26 +57,55 @@ function clientIdFromHeaders(headers: Headers): string {
   );
 }
 
-function isSameOrigin(headers: Headers): boolean {
-  const origin = headers.get("origin");
-  if (!origin) return true;
-  const host = (headers.get("x-forwarded-host") || headers.get("host") || "")
-    .split(",")[0]
-    ?.trim()
-    .toLowerCase();
-  if (!host) return true;
+function hostFromValue(value: string | null): string {
+  const raw = (value ?? "").split(",")[0]?.trim();
+  if (!raw) return "";
   try {
-    return new URL(origin).host.toLowerCase() === host;
+    return new URL(
+      raw.includes("://") ? raw : `https://${raw}`,
+    ).host.toLowerCase();
+  } catch {
+    return raw.toLowerCase();
+  }
+}
+
+/**
+ * Accept the request when the browser Origin matches any host this deploy
+ * answers on: the request URL, the forwarded host, the host header, or the
+ * Netlify site URL. Proxies sometimes rewrite one of these, so a mismatch on
+ * one header must not block a same-site call.
+ */
+function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host.toLowerCase();
   } catch {
     return false;
   }
+  if (!originHost) return true;
+  const candidates = new Set<string>();
+  const add = (host: string) => {
+    if (host) candidates.add(host);
+  };
+  try {
+    add(new URL(request.url).host.toLowerCase());
+  } catch {
+    // Ignore an unparseable request URL.
+  }
+  add(hostFromValue(request.headers.get("x-forwarded-host")));
+  add(hostFromValue(request.headers.get("host")));
+  add(hostFromValue(request.headers.get("x-nf-site-url")));
+  if (candidates.size === 0) return true;
+  return candidates.has(originHost);
 }
 
 export async function POST(request: Request): Promise<Response> {
   const requestId = newRequestId();
   const config = readGatewayConfig();
 
-  if (!isSameOrigin(request.headers)) {
+  if (!isSameOrigin(request)) {
     console.warn(
       JSON.stringify({
         ts: new Date().toISOString(),
