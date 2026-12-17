@@ -66,6 +66,15 @@ type PointerState = { x: number; y: number; active: boolean };
 
 type DotData = { x: number; y: number; color: string };
 
+type GridMeta = {
+  width: number;
+  height: number;
+  mix: BackgroundMix;
+  spacing: number;
+  verticalColors: string[];
+  horizontalColors: string[];
+};
+
 export function AmbientBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetRef = useRef<PointerState>({
@@ -124,8 +133,10 @@ export function AmbientBackground() {
     const context = canvas.getContext("2d");
     if (!context) return;
     const ctx = context;
+    let gridMeta: GridMeta | null = null;
 
     const refreshMix = () => {
+      gridMeta = null;
       const saved = readSavedBackgroundMix();
       if (saved) {
         mixRef.current = saved;
@@ -239,31 +250,33 @@ export function AmbientBackground() {
       const coordinates = coordinatesFromEvent(event);
       if (!coordinates) return;
       updatePointer(coordinates[0], coordinates[1]);
+      if (!reducedMotionRef.current) scheduleFrame();
     };
 
     const onVisibilityChange = () => {
       runningRef.current = !document.hidden;
-      if (
-        runningRef.current &&
-        rafRef.current === null &&
-        !reducedMotionRef.current
-      ) {
-        rafRef.current = window.requestAnimationFrame(frame);
-      }
+      if (runningRef.current && !reducedMotionRef.current) scheduleFrame();
     };
     const onMixChange = () => {
       refreshMix();
       buildBase();
+      scheduleFrame();
+    };
+    const onResize = () => {
+      resize();
+      gridMeta = null;
+      scheduleFrame();
     };
     const themeObserver = new MutationObserver(() => {
       if (!readSavedBackgroundMix()) {
         refreshMix();
         buildBase();
       }
+      scheduleFrame();
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-pattern"],
     });
 
     const moveEvents = [
@@ -278,11 +291,16 @@ export function AmbientBackground() {
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("storage", onMixChange);
     window.addEventListener("symposium:background-mix", onMixChange);
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize);
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     reducedMotionRef.current = motionQuery.matches;
     const reducedMotion = motionQuery.matches;
+
+    function scheduleFrame() {
+      if (rafRef.current !== null || !runningRef.current) return;
+      rafRef.current = window.requestAnimationFrame(frame);
+    }
 
     function drawGrid(
       width: number,
@@ -290,27 +308,60 @@ export function AmbientBackground() {
       mix: BackgroundMix,
       pointer: PointerState,
     ) {
-      const desktop = width >= 640;
-      const spacing = desktop ? GRID_SPACING_DESKTOP : GRID_SPACING_PHONE;
-      const verticalCount = Math.ceil(width / spacing) + 1;
-      const horizontalCount = Math.ceil(height / spacing) + 1;
+      if (
+        !gridMeta ||
+        gridMeta.width !== width ||
+        gridMeta.height !== height ||
+        gridMeta.mix !== mix
+      ) {
+        const spacing =
+          width >= 640 ? GRID_SPACING_DESKTOP : GRID_SPACING_PHONE;
+        const gridWeights = entryWeights(mix.grid);
+        const verticalColors: string[] = [];
+        const horizontalColors: string[] = [];
+        const verticalCount = Math.ceil(width / spacing) + 1;
+        const horizontalCount = Math.ceil(height / spacing) + 1;
+        for (let i = 0; i < verticalCount; i += 1) {
+          verticalColors.push(
+            pickColorFromWeights(mix.grid, gridWeights, i * 37),
+          );
+        }
+        for (let i = 0; i < horizontalCount; i += 1) {
+          horizontalColors.push(
+            pickColorFromWeights(mix.grid, gridWeights, i * 97 + 500),
+          );
+        }
+        gridMeta = {
+          width,
+          height,
+          mix,
+          spacing,
+          verticalColors,
+          horizontalColors,
+        };
+      }
+      const { spacing, verticalColors, horizontalColors } = gridMeta;
+      const verticalCount = verticalColors.length;
+      const horizontalCount = horizontalColors.length;
       const ySteps = Math.max(24, Math.ceil(height / 6));
       const xSteps = Math.max(24, Math.ceil(width / 6));
-      const gridWeights = entryWeights(mix.grid);
+      const canLens = pointer.active && !reducedMotionRef.current;
+      const px = pointer.x;
+      const py = pointer.y;
+      ctx.lineWidth = 1;
 
       for (let i = 0; i < verticalCount; i += 1) {
         const baseX = i * spacing;
-        ctx.strokeStyle = pickColorFromWeights(mix.grid, gridWeights, i * 37);
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = verticalColors[i];
         ctx.beginPath();
         for (let step = 0; step <= ySteps; step += 1) {
           const y = (step / ySteps) * height;
           let x = baseX;
           let yy = y;
-          if (pointer.active && !reducedMotion) {
-            const dx = baseX - pointer.x;
-            const dy = y - pointer.y;
-            const distance = Math.hypot(dx, dy);
+          if (canLens) {
+            const dx = baseX - px;
+            const dy = y - py;
+            const distance = Math.sqrt(dx * dx + dy * dy);
             const strength = lensStrength(distance);
             if (distance > 0.001 && strength > 0) {
               const pull = strength * GRID_DISPLACEMENT;
@@ -326,21 +377,16 @@ export function AmbientBackground() {
 
       for (let i = 0; i < horizontalCount; i += 1) {
         const baseY = i * spacing;
-        ctx.strokeStyle = pickColorFromWeights(
-          mix.grid,
-          gridWeights,
-          i * 97 + 500,
-        );
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = horizontalColors[i];
         ctx.beginPath();
         for (let step = 0; step <= xSteps; step += 1) {
           const x = (step / xSteps) * width;
           let xx = x;
           let y = baseY;
-          if (pointer.active && !reducedMotion) {
-            const dx = x - pointer.x;
-            const dy = baseY - pointer.y;
-            const distance = Math.hypot(dx, dy);
+          if (canLens) {
+            const dx = x - px;
+            const dy = baseY - py;
+            const distance = Math.sqrt(dx * dx + dy * dy);
             const strength = lensStrength(distance);
             if (distance > 0.001 && strength > 0) {
               const pull = strength * GRID_DISPLACEMENT;
@@ -356,17 +402,27 @@ export function AmbientBackground() {
     }
 
     function frame() {
-      rafRef.current = window.requestAnimationFrame(frame);
+      rafRef.current = null;
       if (!runningRef.current) return;
       const { width, height } = sizeRef.current;
       if (width === 0 || height === 0) return;
 
       const target = targetRef.current;
       const smoothed = pointerRef.current;
-      if (target.active) {
+      const reducedMotionNow = reducedMotionRef.current;
+      let keepGoing = false;
+      if (target.active && !reducedMotionNow) {
         smoothed.active = true;
-        smoothed.x += (target.x - smoothed.x) * 0.24;
-        smoothed.y += (target.y - smoothed.y) * 0.24;
+        const dx = target.x - smoothed.x;
+        const dy = target.y - smoothed.y;
+        if (Math.abs(dx) + Math.abs(dy) < 0.4) {
+          smoothed.x = target.x;
+          smoothed.y = target.y;
+        } else {
+          smoothed.x += dx * 0.24;
+          smoothed.y += dy * 0.24;
+          keepGoing = true;
+        }
       } else {
         smoothed.active = false;
       }
@@ -384,7 +440,7 @@ export function AmbientBackground() {
       if (pattern === "dots") {
         const base = baseCanvasRef.current;
         if (base) ctx.drawImage(base, 0, 0);
-        if (smoothed.active && !reducedMotion) {
+        if (smoothed.active && !reducedMotionNow) {
           const { cols, rows, spacing } = dotsGridRef.current;
           const radius = DOT_INFLUENCE_RADIUS;
           const minCol = Math.max(
@@ -450,6 +506,8 @@ export function AmbientBackground() {
       } else {
         drawGrid(width, height, mix, smoothed);
       }
+
+      if (keepGoing) scheduleFrame();
     }
 
     if (reducedMotion) {
@@ -469,7 +527,7 @@ export function AmbientBackground() {
         drawGrid(width, height, mix, { x: -10000, y: -10000, active: false });
       }
     } else {
-      rafRef.current = window.requestAnimationFrame(frame);
+      scheduleFrame();
     }
 
     return () => {
@@ -481,7 +539,7 @@ export function AmbientBackground() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("storage", onMixChange);
       window.removeEventListener("symposium:background-mix", onMixChange);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       themeObserver.disconnect();
     };
   }, [phone]);

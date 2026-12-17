@@ -32,7 +32,6 @@ import {
 import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
 import { ChecklistRing } from "@/components/workspace/checklist-ring";
 import { cn } from "@/lib/utils";
-import { draftObservation, draftExpansion } from "@/lib/ai/service";
 import { resolveModelId } from "@/lib/ai/model-store";
 
 const inputClass =
@@ -201,6 +200,7 @@ export function PlaygroundPanels() {
     setObsError(null);
     setPendingLink(null);
     try {
+      const { draftObservation } = await import("@/lib/ai/service");
       const r = await draftObservation({
         title,
         note: "",
@@ -262,6 +262,7 @@ export function PlaygroundPanels() {
     }
     setDraftBusy(true);
     try {
+      const { draftExpansion } = await import("@/lib/ai/service");
       const r = await draftExpansion(text, resolveModelId());
       if (r.ok && r.data?.expansion) {
         const result = apply((s) =>
@@ -709,7 +710,14 @@ export function PlaygroundPanels() {
               </div>
               {obsBusy || obsProgress > 0 ? (
                 <div className="flex flex-col gap-1.5">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+                  <div
+                    role="progressbar"
+                    aria-label="Generating whole Observation"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={obsProgress}
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+                  >
                     <div
                       className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
                       style={{ width: `${obsProgress}%` }}

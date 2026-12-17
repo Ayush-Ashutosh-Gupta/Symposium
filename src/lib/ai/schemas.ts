@@ -14,20 +14,39 @@ const shortStringList = (max: number) =>
     .default([])
     .transform((items) => items.slice(0, max));
 
+/** Models sometimes split prose into a string list; accept both shapes. */
+const flexibleText = z
+  .union([
+    z.string(),
+    z.array(z.string()).transform((items) => items.slice(0, 40).join("\n")),
+  ])
+  .default("");
+
+export const selfStringDraftSchema = z
+  .union([
+    z.object({
+      title: z.string().default(""),
+      interpretation: z.string().default(""),
+    }),
+    z.string().transform((title) => ({ title, interpretation: "" })),
+    z.null().transform(() => ({ title: "", interpretation: "" })),
+  ])
+  .default({ title: "", interpretation: "" });
+
 export const stage1DraftSchema = z.object({
-  hook: z.string().default(""),
-  centralQuestion: z.string().default(""),
+  hook: flexibleText,
+  centralQuestion: flexibleText,
   questions: shortStringList(10),
-  initialUnderstanding: z.string().default(""),
+  initialUnderstanding: flexibleText,
   reasonsToInvestigate: shortStringList(10),
 });
 
 export const stage2DraftSchema = z.object({
-  explanation: z.string().default(""),
+  explanation: flexibleText,
   principles: shortStringList(20),
-  mechanisms: z.string().default(""),
-  history: z.string().default(""),
-  mathematics: z.string().default(""),
+  mechanisms: flexibleText,
+  history: flexibleText,
+  mathematics: flexibleText,
   applications: shortStringList(20),
   examples: shortStringList(20),
   relatedConcepts: shortStringList(20),
@@ -73,14 +92,9 @@ export const observationDraftSchema = z.object({
   /** Short topic tags. Lowercase, single words where possible. */
   tags: z.array(z.string()).max(12).default([]),
   /** One or two sentences that describe the Observation. */
-  summary: z.string().default(""),
+  summary: flexibleText,
   /** A suggested personal string: usually only the title suggestion. */
-  selfString: z
-    .object({
-      title: z.string().default(""),
-      interpretation: z.string().default(""),
-    })
-    .default({ title: "", interpretation: "" }),
+  selfString: selfStringDraftSchema,
   /**
    * Titles of entries this Observation relates to, each with the model's
    * claim of what the two share. Matched and checked on the server; the

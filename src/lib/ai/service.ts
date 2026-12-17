@@ -289,27 +289,7 @@ async function draftObservationExtras(input: {
     input.model,
   );
   if (!result.ok) return result;
-  const parsed = z
-    .object({
-      tags: z.array(z.string()).max(12).default([]),
-      summary: z.string().default(""),
-      selfString: z
-        .object({
-          title: z.string().default(""),
-          interpretation: z.string().default(""),
-        })
-        .default({ title: "", interpretation: "" }),
-      relatedTitles: z
-        .array(
-          z.object({
-            title: z.string().trim().max(160),
-            shared: z.string().trim().max(300).default(""),
-          }),
-        )
-        .max(8)
-        .default([]),
-    })
-    .safeParse(result.data);
+  const parsed = observationDraftSchema.safeParse(result.data);
   if (!parsed.success)
     return {
       ok: false,

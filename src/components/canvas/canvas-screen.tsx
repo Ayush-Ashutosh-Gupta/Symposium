@@ -909,20 +909,31 @@ export function CanvasScreen({
                             >
                               <path
                                 d={strands.main}
+                                className="web-shadow"
+                                strokeWidth={3.6}
+                                transform="translate(0 2.4)"
+                              />
+                              <path
+                                d={strands.main}
                                 className="web-under"
-                                strokeWidth={9}
+                                strokeWidth={13}
+                              />
+                              <path
+                                d={strands.main}
+                                className="web-glow"
+                                strokeWidth={5.5}
                               />
                               <path
                                 d={strands.left}
                                 className="web-filament"
                                 stroke={stroke}
-                                strokeWidth={0.95}
+                                strokeWidth={1.15}
                               />
                               <path
                                 d={strands.right}
                                 className="web-filament"
                                 stroke={stroke}
-                                strokeWidth={0.95}
+                                strokeWidth={1.15}
                               />
                               {strands.rungs.map((rung, i) => (
                                 <line
@@ -933,7 +944,7 @@ export function CanvasScreen({
                                   y2={rung.y2}
                                   className="web-rung"
                                   stroke={stroke}
-                                  strokeWidth={0.85}
+                                  strokeWidth={1}
                                 />
                               ))}
                               <path
@@ -943,12 +954,12 @@ export function CanvasScreen({
                                 strokeOpacity={
                                   active ? 1 : hovered ? 0.92 : 0.66
                                 }
-                                strokeWidth={active ? 2.9 : hovered ? 2.6 : 1.9}
+                                strokeWidth={active ? 3.5 : hovered ? 3.1 : 2.4}
                               />
                               <path
                                 d={strands.main}
                                 className="web-shimmer"
-                                strokeWidth={1.5}
+                                strokeWidth={1.7}
                                 style={
                                   {
                                     "--web-delay": `${-((index % 6) * 1.2)}s`,
@@ -1044,7 +1055,7 @@ export function CanvasScreen({
                       const cy = pos.y + CARD_H / 2;
                       const active = card.id === selectedId;
                       // Heavier nodes for the hubs: each link adds weight.
-                      const size = 30 + Math.min(card.linkCount, 6) * 4;
+                      const size = 32 + Math.min(card.linkCount, 7) * 4.5;
                       return (
                         <article
                           key={card.id}

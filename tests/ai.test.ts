@@ -30,6 +30,17 @@ describe("AI draft schemas (M04, ADR 0011)", () => {
     expect(stage2DraftSchema.safeParse({ principles: 42 }).success).toBe(false);
   });
 
+  it("accepts prose split into lists and a plain self-string", () => {
+    const parsed = observationDraftSchema.safeParse({
+      stage2: { mechanisms: ["First step", "Second step"] },
+      selfString: "Blue mornings",
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.stage2.mechanisms).toBe("First step\nSecond step");
+    expect(parsed.data.selfString.title).toBe("Blue mornings");
+  });
+
   it("caps lists so an AI reply cannot flood the editor", () => {
     expect(
       stage1DraftSchema.safeParse({ questions: Array(11).fill("q") }).success,
