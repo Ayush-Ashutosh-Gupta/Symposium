@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTO_MODEL_ID,
   DEFAULT_ANONYMOUS_MODEL,
   buildModelChain,
   classifyUpstreamError,
@@ -11,43 +10,38 @@ import {
 } from "@/lib/ai/gateway-pure";
 
 describe("gateway model chain", () => {
-  it("uses the configured chain for Automatic instead of pinning kilo-auto/free", () => {
+  it("uses the configured chain when no model is requested", () => {
     const chain = buildModelChain({
-      requested: AUTO_MODEL_ID,
       primary: DEFAULT_ANONYMOUS_MODEL,
-      fallbacks: ["nvidia/nemotron-3.5-lightning:free"],
+      fallbacks: ["vendor-a/fast:free"],
       maxAttempts: 4,
     });
     expect(chain[0]).toBe(DEFAULT_ANONYMOUS_MODEL);
-    expect(chain).not.toContain(AUTO_MODEL_ID);
     expect(chain.length).toBe(4);
   });
 
   it("tries a requested free model first, then the configured fallbacks", () => {
     const chain = buildModelChain({
-      requested: "z-ai/glm-4.5-air:free",
+      requested: "vendor-a/model-a:free",
       primary: DEFAULT_ANONYMOUS_MODEL,
-      fallbacks: ["nvidia/nemotron-3.5-lightning:free"],
+      fallbacks: ["vendor-a/fast:free"],
       maxAttempts: 3,
     });
     expect(chain).toEqual([
-      "z-ai/glm-4.5-air:free",
+      "vendor-a/model-a:free",
       DEFAULT_ANONYMOUS_MODEL,
-      "nvidia/nemotron-3.5-lightning:free",
+      "vendor-a/fast:free",
     ]);
   });
 
   it("ignores paid or malformed requested models", () => {
     const chain = buildModelChain({
-      requested: "openai/gpt-4.1",
+      requested: "vendor-c/paid",
       primary: DEFAULT_ANONYMOUS_MODEL,
-      fallbacks: ["nvidia/nemotron-3.5-lightning:free"],
+      fallbacks: ["vendor-a/fast:free"],
       maxAttempts: 2,
     });
-    expect(chain).toEqual([
-      DEFAULT_ANONYMOUS_MODEL,
-      "nvidia/nemotron-3.5-lightning:free",
-    ]);
+    expect(chain).toEqual([DEFAULT_ANONYMOUS_MODEL, "vendor-a/fast:free"]);
     const bad = buildModelChain({
       requested: "bad model with spaces",
       primary: DEFAULT_ANONYMOUS_MODEL,
@@ -163,7 +157,7 @@ describe("gateway reply extraction and JSON repair", () => {
       status: 429,
       bodyText: '{"error":{"message":"Too many requests"}}',
       retryAfter: "7",
-      model: "openrouter/free",
+      model: "vendor-a/default:free",
       nowMs: 0,
     });
     expect(limited.rateLimited).toBe(true);
@@ -174,7 +168,7 @@ describe("gateway reply extraction and JSON repair", () => {
       status: 400,
       bodyText:
         '{"error":{"message":"Reasoning is mandatory for this endpoint and cannot be disabled."}}',
-      model: "z-ai/glm-5.3:free",
+      model: "vendor-b/model-b:free",
     });
     expect(reasoning.reasoningMandatory).toBe(true);
     expect(reasoning.retryable).toBe(false);

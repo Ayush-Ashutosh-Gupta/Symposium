@@ -1,33 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buildCatalog, type ModelEntry } from "@/lib/ai/catalog-pure";
+import type { ModelChoice } from "@/lib/ai/catalog-pure";
 import {
-  ensureKiloModels,
+  fetchModelChoices,
   getSelectedModelId,
   setSelectedModelId,
 } from "@/lib/ai/model-store";
 
-const AUTOMATIC_ID = "kilo-auto/free";
-
 export function ModelPicker() {
-  const [models, setModels] = useState<ModelEntry[]>([]);
+  const [models, setModels] = useState<ModelChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string>("");
 
   useEffect(() => {
     let off = false;
     (async () => {
-      const raw = await ensureKiloModels();
+      const choices = await fetchModelChoices();
       if (off) return;
-      const payload =
-        raw && typeof raw === "object" && "data" in (raw as object)
-          ? (raw as { data: unknown }).data
-          : raw;
-      const entries = buildCatalog(
-        Array.isArray(payload) ? payload : payload,
-      ).filter((e) => e.id !== AUTOMATIC_ID);
-      setModels(entries);
+      setModels(choices);
       setSelected(getSelectedModelId());
       setLoading(false);
     })();
@@ -37,21 +28,15 @@ export function ModelPicker() {
   }, []);
 
   function choose(next: string) {
-    if (next === AUTOMATIC_ID || next === "") {
-      setSelectedModelId("");
-      setSelected("");
-    } else {
-      setSelectedModelId(next);
-      setSelected(next);
-    }
+    const key = models.some((entry) => entry.key === next) ? next : "";
+    setSelectedModelId(key);
+    setSelected(key);
   }
-
-  const value = selected || AUTOMATIC_ID;
 
   if (loading) {
     return (
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Loading the free model list…
+        Loading Symposium-AI options…
       </p>
     );
   }
@@ -67,13 +52,13 @@ export function ModelPicker() {
       <div className="relative">
         <select
           id="ai-model"
-          value={value}
+          value={selected}
           onChange={(event) => choose(event.target.value)}
           className="h-11 w-full appearance-none rounded-xl border border-border/10 bg-foreground/4 px-3.5 pr-9 text-sm text-foreground transition-colors duration-300 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
         >
-          <option value={AUTOMATIC_ID}>Automatic (default)</option>
+          <option value="">Automatic (default)</option>
           {models.map((entry) => (
-            <option key={entry.id} value={entry.id}>
+            <option key={entry.key} value={entry.key}>
               {entry.label} — Free
             </option>
           ))}
@@ -86,9 +71,9 @@ export function ModelPicker() {
         </span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Free models only. Your choice is saved in this browser and used for your
-        next draft. Free models may log prompts — do not put private personal
-        data in them. Automatic is the default.
+        Symposium-AI uses free options only. Your choice is saved in this
+        browser and used for your next draft. Free options may log prompts — do
+        not put private personal data in them. Automatic is the default.
       </p>
     </div>
   );

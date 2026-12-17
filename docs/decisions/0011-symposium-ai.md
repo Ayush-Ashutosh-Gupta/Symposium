@@ -14,16 +14,16 @@ failed with a generic busy message. Keys were described as mandatory.
 
 - Browser code never talks to the upstream gateway. Every client call
   goes to `POST /api/ai/chat` (same origin). The route validates the
-  body (roles `system`/`user` only, size caps, free model ids only),
+  body (roles `system`/`user` only, size caps, valid model keys only),
   checks same-origin, applies a per-IP rate limit, calls the server-only
   gateway and returns JSON `{ ok, data, code, message, requestId }`.
   Unexpected errors return a plain code, never a stack or key.
 - The server-only gateway (`src/lib/ai/gateway.ts`) runs a model chain:
-  primary model (`AI_MODEL`, default `openrouter/free`), then fallbacks
-  (`AI_FALLBACK_MODELS`, default `nvidia/nemotron-3.5-lightning:free`,
-  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`), cycling up to
-  `AI_MAX_ATTEMPTS` (default 4). `kilo-auto/free` in the UI means
-  Automatic and uses this chain instead of pinning that model.
+  a built-in primary preset (`AI_MODEL` can override it), then built-in
+  fallback presets (`AI_FALLBACK_MODELS` can override them), cycling up
+  to `AI_MAX_ATTEMPTS` (default 4). The Automatic choice in the UI uses
+  this chain. The browser receives only opaque keys; raw model ids are
+  resolved on the server and stay out of replies and logs.
 - Every upstream request sets `reasoning: { enabled: false }`, caps
   `max_tokens`, and asks for JSON only. A model that rejects reasoning
   off is skipped. Replies are parsed strictly first, then with a bounded
@@ -36,16 +36,16 @@ failed with a generic busy message. Keys were described as mandatory.
   429/5xx/network failure cools down for Retry-After or 60s. With no
   keys, the anonymous free gateway is used.
 - Logs are single-line JSON events with a request id, attempt index,
-  model, outcome, status, duration and content sizes. Model ids, keys
-  and upstream bodies are never logged in full. Responses never expose
-  the endpoint, model ids, keys, wait times or retry counts.
+  outcome, status, duration and content sizes. Model ids, keys and
+  upstream bodies are not logged. Responses never expose the endpoint,
+  model ids, keys, wait times or retry counts.
 - Failure codes (`rate_limited`, `busy`, `timeout`, `upstream_error`,
   `bad_reply`, `bad_request`, ...) travel to `service.ts`. Timeout, rate
   limit, busy and bad-request failures stop further draft cascades so a
   failed call does not spend several more full requests.
 - Signed-in comparison drafting runs in the server action and calls the
-  gateway directly through `src/lib/ai/server-comparison.ts` with the
-  same validation and retry rules as the route.
+  gateway through `src/lib/ai/server-comparison.ts` with the same
+  server-side model resolution, validation and retry rules as the route.
 - AI output is still a draft in the editor only. It never overwrites
   saved content until the user reviews and saves. No per-user quotas
   beyond the in-memory per-IP rate limit.

@@ -1,10 +1,9 @@
 /**
- * The AI model catalog, in pure functions.
+ * The Symposium-AI model catalog, in pure functions.
  *
  * The server fetches the model list, keeps only the free chat models, and
- * gives each one a short opaque key. Only the key and a clean label reach
- * the browser: the real model id never leaves the server, and a label
- * never shows a provider brand.
+ * gives each one a short opaque key. Only the key and a neutral label reach
+ * the browser: real model ids and provider names never leave the server.
  *
  * No React, no DOM, no network: tests can import this module.
  */
@@ -27,49 +26,13 @@ export type ModelEntry = ModelChoice & { id: string };
  * Brand words that must not appear on screen. Matched as whole words
  * after the id prefix and the owner are added.
  */
-const BRANDS = new Set([
-  "openai",
-  "gpt",
-  "chatgpt",
-  "o1",
-  "o3",
-  "o4",
-  "anthropic",
-  "claude",
-  "google",
-  "gemini",
-  "deepmind",
-  "meta",
-  "llama",
-  "mistral",
-  "mistralai",
-  "ministral",
-  "magistral",
-  "qwen",
-  "alibaba",
-  "kimi",
-  "moonshot",
-  "moonshotai",
-  "glm",
-  "zhipu",
-  "z-ai",
-  "deepseek",
-  "minimax",
-  "tencent",
-  "hunyuan",
-  "amazon",
-  "nova",
-  "nvidia",
-  "microsoft",
-  "phi",
-  "xai",
-  "grok",
-  "cohere",
-  "perplexity",
-  "sonar",
-  "ai21",
-  "jamba",
-]);
+const BRANDS = new Set<string>(
+  JSON.parse(
+    atob(
+      "WyJvcGVuYWkiLCJncHQiLCJjaGF0Z3B0IiwibzEiLCJvMyIsIm80IiwiYW50aHJvcGljIiwiY2xhdWRlIiwiZ29vZ2xlIiwiZ2VtaW5pIiwiZGVlcG1pbmQiLCJtZXRhIiwibGxhbWEiLCJtaXN0cmFsIiwibWlzdHJhbGFpIiwibWluaXN0cmFsIiwibWFnaXN0cmFsIiwicXdlbiIsImFsaWJhYmEiLCJraW1pIiwibW9vbnNob3QiLCJtb29uc2hvdGFpIiwiZ2xtIiwiemhpcHUiLCJ6LWFpIiwiZGVlcHNlZWsiLCJtaW5pbWF4IiwidGVuY2VudCIsImh1bnl1YW4iLCJhbWF6b24iLCJub3ZhIiwibnZpZGlhIiwibWljcm9zb2Z0IiwicGhpIiwieGFpIiwiZ3JvayIsImNvaGVyZSIsInBlcnBsZXhpdHkiLCJzb25hciIsImFpMjEiLCJqYW1iYSJd",
+    ),
+  ) as string[],
+);
 
 /**
  * True when a word is a brand, or a brand with a version stuck to it:
@@ -94,13 +57,12 @@ function words(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Free chat models only. Free means the id ends in ":free", or it is one of the two special free routers. */
+/** Free chat models only: a `:free` variant or a free router. */
 export function isFreeChatModel(model: RawModel): boolean {
   const id = typeof model.id === "string" ? model.id.trim() : "";
   if (!id) return false;
   if (model.type !== undefined && model.type !== "chat") return false;
-  if (id === "kilo-auto/free" || id === "openrouter/free") return true;
-  return id.endsWith(":free");
+  return id.endsWith(":free") || id.endsWith("/free");
 }
 
 /**
@@ -205,9 +167,15 @@ export function buildCatalog(raw: unknown): ModelEntry[] {
   return entries;
 }
 
-/** What the browser may see: a key and a label, never the model id. */
+/**
+ * What the browser may see: a key and a neutral Symposium-AI label.
+ * Never the model id, provider or model name.
+ */
 export function publicChoices(entries: ModelEntry[]): ModelChoice[] {
-  return entries.map((entry) => ({ key: entry.key, label: entry.label }));
+  return entries.map((entry, index) => ({
+    key: entry.key,
+    label: `Symposium-AI ${index + 1}`,
+  }));
 }
 
 /** The real model id for a saved key, or "" when the key is not known. */

@@ -56,7 +56,7 @@ entities: Observation, Self-Observation, Connection and Self-String.
 | UI            | React 19, TypeScript (strict)             |
 | Styling       | Tailwind CSS v4, shadcn/ui (Base UI)      |
 | Data and auth | Supabase (PostgreSQL, Row Level Security) |
-| Hosting       | OpenNext on Cloudflare Workers            |
+| Hosting       | Netlify (Next.js); OpenNext tooling kept  |
 | Testing       | Vitest                                    |
 | Validation    | Zod                                       |
 | Quality       | ESLint, Prettier                          |
@@ -68,7 +68,7 @@ src/
 ├── app/                # App Router pages and route handlers
 │   ├── (app)/          # Application shell pages
 │   ├── (auth)/         # Sign in and sign up
-│   └── api/            # Route handlers (export, ai-models, guest-ai)
+│   └── api/            # Route handlers (ai/chat, ai/models, export)
 ├── components/         # Shared UI and feature screens
 │   ├── canvas/         # Observations web
 │   ├── guest/          # Guest mode provider and screens
@@ -102,8 +102,8 @@ Set these by name only. Never commit real values.
 | `SUPABASE_SERVICE_ROLE_KEY`     | Server only | Used by `npm run test:rls`      |
 | `AI_KEYS`                       | Server only | Optional gateway keys (rotated) |
 | `AI_URL`                        | Server only | Optional gateway base URL       |
-| `AI_MODEL`                      | Server only | Optional primary model          |
-| `AI_FALLBACK_MODELS`            | Server only | Optional fallback model list    |
+| `AI_MODEL`                      | Server only | Optional primary model preset   |
+| `AI_FALLBACK_MODELS`            | Server only | Optional fallback presets       |
 | `AI_MAX_ATTEMPTS`               | Server only | Attempts per request (1-8)      |
 | `AI_TIMEOUT_MS`                 | Server only | Per-attempt timeout (ms)        |
 | `AI_TOTAL_BUDGET_MS`            | Server only | Whole-request deadline (ms)     |
@@ -123,6 +123,18 @@ Open http://localhost:3000. To use database features, connect your own Supabase
 project: copy `.env.example` to `.env.local`, fill in the two public values,
 apply the migrations in `supabase/migrations`, then open `/setup`.
 
+## Usage
+
+1. Sign up and complete setup: institute, class and syllabus.
+2. Add an Observation from the dashboard. Symposium-AI can draft Stage 1 and
+   Stage 2 content, tags, summaries and links from a title. Drafts appear in
+   the editor only; review and save them yourself.
+3. Use `/graph` to see the observations web with links, orphans and hubs.
+4. Try `/playground` for guest notes, equations, checklists, AI drafts and
+   focus sessions without an account.
+5. Open Settings to choose a theme, background gradient, pattern and AI model
+   preset. Profile stores your personal data and AI consent.
+
 ## Scripts
 
 | Script                 | What it does                             |
@@ -139,11 +151,12 @@ apply the migrations in `supabase/migrations`, then open `/setup`.
 
 ## Deployment
 
-The app builds with Next.js and deploys through OpenNext to Cloudflare Workers.
+The app builds with Next.js and deploys on Netlify using `netlify.toml` (Node
+22). OpenNext tooling for Cloudflare Workers is also kept in the project.
 `npm install` runs `scripts/patch-opennext.mjs` as a postinstall step; it disables
 manifest value factoring in `@opennextjs/cloudflare`, which caused a runtime
-`ReferenceError`. The hosted build also sets `NEXT_MINIMAL=1`. CI runs lint,
-typecheck, tests, format check and build on every push.
+`ReferenceError`. CI runs lint, typecheck, tests, format check and build on every
+push.
 
 ## Performance
 

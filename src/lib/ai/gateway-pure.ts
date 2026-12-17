@@ -4,12 +4,8 @@
  * reused by the route handler, the gateway and the browser service.
  */
 
-export const DEFAULT_ANONYMOUS_MODEL = "openrouter/free";
-export const DEFAULT_FALLBACK_MODELS = [
-  "nvidia/nemotron-3.5-lightning:free",
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-] as const;
-export const AUTO_MODEL_ID = "kilo-auto/free";
+export const DEFAULT_ANONYMOUS_MODEL = "symposium/free";
+export const DEFAULT_FALLBACK_MODELS = ["symposium/free"] as const;
 
 export const MAX_SYSTEM_CHARS = 12000;
 export const MAX_USER_CHARS = 40000;
@@ -38,14 +34,13 @@ export function sanitizeModelId(value: unknown): string | null {
 }
 
 /**
- * Models that the anonymous gateway may try. `kilo-auto/free` lets the gateway
- * pick a free model, and any `:free` variant is free by contract. Paid models
- * must never be used with a server-side key without an explicit server config.
+ * Models that the gateway may try. A `:free` variant or a free router is free
+ * by contract. Paid models must never be used without an explicit server
+ * config.
  */
 export function isFreeChatModel(model: string | null | undefined): boolean {
   if (!model) return false;
-  if (model === AUTO_MODEL_ID || model === DEFAULT_ANONYMOUS_MODEL) return true;
-  return model.endsWith(":free");
+  return model.endsWith(":free") || model.endsWith("/free");
 }
 
 export function parseModelList(raw: string | undefined | null): string[] {
@@ -99,12 +94,8 @@ export function buildModelChain(input: ModelChainInput): string[] {
     primary,
     ...(input.fallbacks ?? []).map((m) => sanitizeModelId(m)).filter(Boolean),
   ] as string[];
-  // `kilo-auto/free` is the UI's "Automatic" label, not a model to pin:
-  // always use the server's configured primary chain for it.
-  const pinned =
-    requested && requested !== AUTO_MODEL_ID && isFreeChatModel(requested)
-      ? requested
-      : null;
+  // A requested free model is pinned first; the server chain follows.
+  const pinned = requested && isFreeChatModel(requested) ? requested : null;
   const base = uniqueModels(pinned ? [pinned, ...configured] : configured);
   if (!base.length) base.push(DEFAULT_ANONYMOUS_MODEL);
   const chain: string[] = [];
@@ -280,7 +271,7 @@ function contentToText(content: unknown): string {
   return parts.join("");
 }
 
-/** Extract the assistant text from an OpenAI-compatible completion payload. */
+/** Extract the assistant text from an chat-completion payload. */
 export function extractReply(payload: unknown): ExtractedReply | null {
   if (!isPlainObject(payload)) return null;
   const choices = payload.choices;
