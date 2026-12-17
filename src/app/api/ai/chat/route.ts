@@ -85,6 +85,14 @@ function isSameOrigin(request: Request): boolean {
     return false;
   }
   if (!originHost) return true;
+  // Browsers set Sec-Fetch-Site and scripts cannot change it. A reverse proxy
+  // may replace Host headers, so trust a same-origin fetch signal in that case.
+  if (
+    request.headers.get("sec-fetch-site")?.trim().toLowerCase() ===
+    "same-origin"
+  ) {
+    return true;
+  }
   const candidates = new Set<string>();
   const add = (host: string) => {
     if (host) candidates.add(host);

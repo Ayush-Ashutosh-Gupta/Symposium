@@ -958,6 +958,7 @@
   .web-strand-group {
     transform-box: fill-box;
     transform-origin: center;
+    will-change: transform;
     animation: web-sway var(--web-sway, 9s) ease-in-out var(--web-delay, 0s)
       infinite alternate;
   }
@@ -969,28 +970,37 @@
       transform: translate3d(0, 1.8px, 0);
     }
   }
+  /* Layered strokes give the glow and depth without SVG blur filters. */
   .web-under {
     fill: none;
-    stroke: color-mix(in oklab, var(--accent-signal) 45%, var(--foreground));
+    stroke: color-mix(in oklab, var(--accent-signal) 50%, var(--foreground));
     stroke-linecap: round;
-    opacity: 0.14;
-    filter: blur(2.4px);
+    opacity: 0.2;
+  }
+  .web-glow {
+    fill: none;
+    stroke: color-mix(in oklab, var(--accent-signal) 62%, var(--foreground));
+    stroke-linecap: round;
+    opacity: 0.32;
+  }
+  .web-shadow {
+    fill: none;
+    stroke: var(--glass-shadow);
+    stroke-linecap: round;
+    opacity: 0.34;
   }
   .web-filament {
     fill: none;
     stroke-linecap: round;
-    opacity: 0.52;
+    opacity: 0.6;
   }
   .web-rung {
     stroke-linecap: round;
-    opacity: 0.4;
+    opacity: 0.48;
   }
   .web-cord {
     fill: none;
     stroke-linecap: round;
-    filter: drop-shadow(
-      0 1.5px 2px color-mix(in oklab, var(--glass-shadow) 70%, transparent)
-    );
     transition:
       stroke 260ms var(--ease-out-soft),
       stroke-width 260ms var(--ease-out-soft),
@@ -1018,6 +1028,7 @@
     position: absolute;
     display: grid;
     place-items: center;
+    will-change: transform;
     animation: web-node-bob var(--web-float, 7s) ease-in-out
       var(--web-delay, 0s) infinite alternate;
   }
@@ -1034,6 +1045,7 @@
     inset: -48%;
     border-radius: 999px;
     pointer-events: none;
+    will-change: transform, opacity;
     background: radial-gradient(
       circle,
       color-mix(in oklab, var(--accent-signal) 44%, transparent),
