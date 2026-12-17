@@ -954,116 +954,25 @@
     mask-image: radial-gradient(80% 75% at 50% 50%, black, transparent 88%);
   }
 
-  /* Silk threads sway a little, like a web in a slow draft. */
-  .web-strand-group {
-    transform-box: fill-box;
-    transform-origin: center;
-    will-change: transform;
-    animation: web-sway var(--web-sway, 9s) ease-in-out var(--web-delay, 0s)
-      infinite alternate;
-  }
-  @keyframes web-sway {
-    from {
-      transform: translate3d(0, -1.6px, 0);
-    }
-    to {
-      transform: translate3d(0, 1.8px, 0);
-    }
-  }
-  /* Layered strokes give the glow and depth without SVG blur filters. */
-  .web-under {
-    fill: none;
-    stroke: color-mix(in oklab, var(--accent-signal) 50%, var(--foreground));
-    stroke-linecap: round;
-    opacity: 0.2;
-  }
-  .web-glow {
-    fill: none;
-    stroke: color-mix(in oklab, var(--accent-signal) 62%, var(--foreground));
-    stroke-linecap: round;
-    opacity: 0.32;
-  }
-  .web-shadow {
-    fill: none;
-    stroke: var(--glass-shadow);
-    stroke-linecap: round;
-    opacity: 0.34;
-  }
-  .web-filament {
-    fill: none;
-    stroke-linecap: round;
-    opacity: 0.6;
-  }
-  .web-rung {
-    stroke-linecap: round;
-    opacity: 0.48;
-  }
-  .web-cord {
-    fill: none;
-    stroke-linecap: round;
-    transition:
-      stroke 260ms var(--ease-out-soft),
-      stroke-width 260ms var(--ease-out-soft),
-      stroke-opacity 260ms var(--ease-out-soft);
-  }
-  .web-shimmer {
-    fill: none;
-    stroke: var(--accent-signal);
-    stroke-linecap: round;
-    stroke-dasharray: 14 58;
-    animation: web-shimmer var(--web-shimmer, 7s) linear var(--web-delay, 0s)
-      infinite;
-  }
-  @keyframes web-shimmer {
-    from {
-      stroke-dashoffset: 72;
-    }
-    to {
-      stroke-dashoffset: -72;
-    }
-  }
+  /* Strands are painted once on a canvas behind the chips. */
 
   /* Weighted glass beads for the nodes. */
   .web-node {
     position: absolute;
     display: grid;
     place-items: center;
-    will-change: transform;
-    animation: web-node-bob var(--web-float, 7s) ease-in-out
-      var(--web-delay, 0s) infinite alternate;
-  }
-  @keyframes web-node-bob {
-    from {
-      transform: translate3d(0, -2px, 0);
-    }
-    to {
-      transform: translate3d(0, 2.5px, 0);
-    }
   }
   .web-node-halo {
     position: absolute;
     inset: -48%;
     border-radius: 999px;
     pointer-events: none;
-    will-change: transform, opacity;
     background: radial-gradient(
       circle,
       color-mix(in oklab, var(--accent-signal) 44%, transparent),
       transparent 68%
     );
     opacity: 0.55;
-    animation: web-halo var(--web-pulse, 5s) ease-in-out var(--web-delay, 0s)
-      infinite alternate;
-  }
-  @keyframes web-halo {
-    from {
-      opacity: 0.38;
-      transform: scale(0.94);
-    }
-    to {
-      opacity: 0.72;
-      transform: scale(1.08);
-    }
   }
   .web-node-core {
     position: relative;
@@ -1086,13 +995,12 @@
       0 10px 22px -8px
         color-mix(in oklab, var(--accent-signal) 72%, transparent),
       0 2px 4px color-mix(in oklab, var(--glass-shadow) 80%, transparent);
-    transition:
-      transform 320ms var(--ease-out-soft),
-      box-shadow 320ms var(--ease-out-soft);
   }
-  .web-node:hover .web-node-core,
   .web-node[data-active="true"] .web-node-core {
     transform: scale(1.08);
+  }
+  .web-node:hover .web-node-label {
+    color: var(--accent-signal);
   }
   .web-node-label {
     position: absolute;
@@ -1297,15 +1205,6 @@ button[class*="border-border"]:focus-visible {
  * only the expensive paint work is dropped.
  */
 @media (max-width: 640px), (prefers-reduced-motion: reduce) {
-  .web-strand-group,
-  .web-shimmer,
-  .web-node,
-  .web-node-halo {
-    animation: none;
-  }
-  .web-shimmer {
-    opacity: 0.18;
-  }
   .animate-drift {
     animation: none;
   }

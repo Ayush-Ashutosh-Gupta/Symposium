@@ -173,6 +173,7 @@ export function CanvasScreen({
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const badgeRef = useRef<HTMLSpanElement>(null);
+  const webCanvasRef = useRef<HTMLCanvasElement>(null);
   const cardElsRef = useRef(new Map<string, HTMLElement>());
   const linkElsRef = useRef(new Map<string, SVGGElement>());
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -209,7 +210,6 @@ export function CanvasScreen({
     }
   });
   const [webMode, setWebMode] = useState(false);
-  const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showObservations, setShowObservations] = useState(false);
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
@@ -327,6 +327,129 @@ export function CanvasScreen({
     if (el) cardElsRef.current.set(id, el);
     else cardElsRef.current.delete(id);
   }, []);
+
+  /*
+   * Web view silk lives on one canvas behind the chips. It paints only when
+   * positions, selection or theme change, and never uses shadows or blur.
+   * While the pointer moves the world transform is the only thing that
+   * changes, so the strands ride the existing GPU pan without repainting.
+   */
+  useEffect(() => {
+    if (!webMode) return;
+    const canvas = webCanvasRef.current;
+    if (!canvas) return;
+
+    const draw = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cw = Math.max(1, Math.round(bounds.w * dpr));
+      const ch = Math.max(1, Math.round(bounds.h * dpr));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, bounds.w, bounds.h);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      const styles = getComputedStyle(document.documentElement);
+      const accent =
+        styles.getPropertyValue("--accent-signal").trim() || "currentColor";
+      const foreground =
+        styles.getPropertyValue("--foreground").trim() || "currentColor";
+      const edge =
+        styles.getPropertyValue("--graph-edge").trim() || "currentColor";
+      const mix = (p: number) => {
+        ctx.strokeStyle = `color-mix(in oklab, ${accent} ${p}%, ${foreground})`;
+        return ctx.strokeStyle;
+      };
+      const underColor = mix(50);
+      const glowColor = mix(62);
+      const cordColor = `color-mix(in oklab, ${edge} 55%, ${foreground} 45%)`;
+
+      model.links.forEach((link, index) => {
+        const a = live.get(link.sourceId);
+        const b = live.get(link.targetId);
+        if (!a || !b) return;
+        const anchors = linkAnchors(
+          { ...a, w: CARD_W, h: CARD_H },
+          { ...b, w: CARD_W, h: CARD_H },
+        );
+        const sag = Math.min(
+          80,
+          Math.hypot(
+            anchors.to.x - anchors.from.x,
+            anchors.to.y - anchors.from.y,
+          ) * 0.16,
+        );
+        const strands = buildWebStrands(anchors.from, anchors.to, sag);
+        const key = linkKey(link.sourceId, link.targetId);
+        const active =
+          selectedLink === key ||
+          selectedId === link.sourceId ||
+          selectedId === link.targetId;
+        const main = new Path2D(strands.main);
+
+        // Wide low-alpha glows replace SVG blur filters and drop shadows.
+        ctx.strokeStyle = underColor;
+        ctx.globalAlpha = active ? 0.26 : 0.2;
+        ctx.lineWidth = 13;
+        ctx.stroke(main);
+
+        ctx.strokeStyle = glowColor;
+        ctx.globalAlpha = active ? 0.4 : 0.32;
+        ctx.lineWidth = 5.5;
+        ctx.stroke(main);
+
+        ctx.strokeStyle = cordColor;
+        ctx.globalAlpha = active ? 1 : 0.6;
+        ctx.lineWidth = 1.15;
+        ctx.stroke(new Path2D(strands.left));
+        ctx.stroke(new Path2D(strands.right));
+
+        ctx.globalAlpha = active ? 0.9 : 0.48;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const rung of strands.rungs) {
+          ctx.moveTo(rung.x1, rung.y1);
+          ctx.lineTo(rung.x2, rung.y2);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = active ? accent : cordColor;
+        ctx.globalAlpha = active ? 1 : 0.66;
+        ctx.lineWidth = active ? 3.5 : 2.4;
+        ctx.stroke(main);
+
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = active ? 0.55 : 0.3;
+        ctx.lineWidth = 1.7;
+        ctx.setLineDash([14, 58]);
+        ctx.lineDashOffset = index * 13;
+        ctx.stroke(main);
+        ctx.setLineDash([]);
+      });
+      ctx.globalAlpha = 1;
+    };
+
+    draw();
+    const observer = new MutationObserver(draw);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, [
+    webMode,
+    live,
+    bounds.w,
+    bounds.h,
+    model.links,
+    selectedId,
+    selectedLink,
+  ]);
 
   // Escape clears the open card detail (and link detail), like the
   // close button does. Only while something is selected.
@@ -836,13 +959,21 @@ export function CanvasScreen({
                   transformOrigin: "0 0",
                 }}
               >
+                {webMode ? (
+                  <canvas
+                    ref={webCanvasRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-0"
+                    style={{ width: bounds.w, height: bounds.h }}
+                  />
+                ) : null}
                 <svg
                   className="pointer-events-none absolute inset-0 overflow-visible"
                   width={bounds.w}
                   height={bounds.h}
                   aria-hidden="true"
                 >
-                  {model.links.map((link, index) => {
+                  {model.links.map((link) => {
                     const a = live.get(link.sourceId);
                     const b = live.get(link.targetId);
                     if (!a || !b) return null;
@@ -850,34 +981,11 @@ export function CanvasScreen({
                       { ...a, w: CARD_W, h: CARD_H },
                       { ...b, w: CARD_W, h: CARD_H },
                     );
-                    let strands: WebStrands | null = null;
-                    if (webMode) {
-                      const anchors = linkAnchors(
-                        { ...a, w: CARD_W, h: CARD_H },
-                        { ...b, w: CARD_W, h: CARD_H },
-                      );
-                      const sag = Math.min(
-                        80,
-                        Math.hypot(
-                          anchors.to.x - anchors.from.x,
-                          anchors.to.y - anchors.from.y,
-                        ) * 0.16,
-                      );
-                      strands = buildWebStrands(anchors.from, anchors.to, sag);
-                    }
                     const key = linkKey(link.sourceId, link.targetId);
-                    const hovered = hoveredLink === key;
                     const active =
                       selectedLink === key ||
                       selectedId === link.sourceId ||
                       selectedId === link.targetId;
-                    const stroke =
-                      active || (webMode && hovered)
-                        ? "var(--accent-signal)"
-                        : webMode
-                          ? "color-mix(in oklab, var(--graph-edge) 55%, var(--foreground) 45%)"
-                          : "var(--graph-edge)";
-                    const strandDelay = `${-((index % 7) * 0.9)}s`;
                     return (
                       <g
                         key={key}
@@ -885,95 +993,16 @@ export function CanvasScreen({
                           if (el) linkElsRef.current.set(key, el);
                           else linkElsRef.current.delete(key);
                         }}
-                        onMouseEnter={() => webMode && setHoveredLink(key)}
-                        onMouseLeave={() => webMode && setHoveredLink(null)}
                       >
-                        {webMode && strands ? (
-                          <>
-                            <path
-                              d={strands.main}
-                              fill="none"
-                              stroke="transparent"
-                              strokeWidth={18}
-                              strokeLinecap="round"
-                              className="pointer-events-auto"
-                            />
-                            <g
-                              className="web-strand-group"
-                              style={
-                                {
-                                  "--web-delay": strandDelay,
-                                  "--web-sway": `${8 + (index % 5)}s`,
-                                } as React.CSSProperties
-                              }
-                            >
-                              <path
-                                d={strands.main}
-                                className="web-shadow"
-                                strokeWidth={3.6}
-                                transform="translate(0 2.4)"
-                              />
-                              <path
-                                d={strands.main}
-                                className="web-under"
-                                strokeWidth={13}
-                              />
-                              <path
-                                d={strands.main}
-                                className="web-glow"
-                                strokeWidth={5.5}
-                              />
-                              <path
-                                d={strands.left}
-                                className="web-filament"
-                                stroke={stroke}
-                                strokeWidth={1.15}
-                              />
-                              <path
-                                d={strands.right}
-                                className="web-filament"
-                                stroke={stroke}
-                                strokeWidth={1.15}
-                              />
-                              {strands.rungs.map((rung, i) => (
-                                <line
-                                  key={i}
-                                  x1={rung.x1}
-                                  y1={rung.y1}
-                                  x2={rung.x2}
-                                  y2={rung.y2}
-                                  className="web-rung"
-                                  stroke={stroke}
-                                  strokeWidth={1}
-                                />
-                              ))}
-                              <path
-                                d={strands.main}
-                                className="web-cord"
-                                stroke={stroke}
-                                strokeOpacity={
-                                  active ? 1 : hovered ? 0.92 : 0.66
-                                }
-                                strokeWidth={active ? 3.5 : hovered ? 3.1 : 2.4}
-                              />
-                              <path
-                                d={strands.main}
-                                className="web-shimmer"
-                                strokeWidth={1.7}
-                                style={
-                                  {
-                                    "--web-delay": `${-((index % 6) * 1.2)}s`,
-                                    opacity: active || hovered ? 0.55 : 0.3,
-                                  } as React.CSSProperties
-                                }
-                              />
-                            </g>
-                          </>
-                        ) : (
+                        {!webMode ? (
                           <path
                             d={normalD}
                             fill="none"
-                            stroke={stroke}
+                            stroke={
+                              active
+                                ? "var(--accent-signal)"
+                                : "var(--graph-edge)"
+                            }
                             strokeOpacity={active ? 1 : 0.65}
                             strokeWidth={active ? 1.6 : 1.1}
                             strokeDasharray={
@@ -981,7 +1010,7 @@ export function CanvasScreen({
                             }
                             strokeLinecap="round"
                           />
-                        )}
+                        ) : null}
                         <g
                           transform={`translate(${chip.x},${chip.y})`}
                           className="pointer-events-auto cursor-pointer"
@@ -1049,7 +1078,7 @@ export function CanvasScreen({
                     })
                   : null}
                 {webMode
-                  ? model.cards.map((card, index) => {
+                  ? model.cards.map((card) => {
                       const pos = live.get(card.id) ?? { x: 24, y: 24 };
                       const cx = pos.x + CARD_W / 2;
                       const cy = pos.y + CARD_H / 2;
@@ -1069,9 +1098,6 @@ export function CanvasScreen({
                               width: size,
                               height: size,
                               touchAction: "none",
-                              "--web-delay": `${-((index % 7) * 0.8)}s`,
-                              "--web-float": `${6 + (index % 5)}s`,
-                              "--web-pulse": `${4.5 + (index % 4)}s`,
                             } as React.CSSProperties
                           }
                           aria-label={`${card.title}. ${card.typeLabel}. ${card.linkCount} links.`}
