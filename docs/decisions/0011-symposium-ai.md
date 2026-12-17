@@ -1,41 +1,60 @@
-# ADR 0011 — Symposium-AI: one service, server-side, with key rotation
+# ADR 0011 — Symposium-AI: same-origin proxy, free-model chain, anonymous fallback
 
-Status: accepted
+Status: accepted (revised)
 
 ## Context
 
-This version is shown to 5 to 20 friends. Ayush's decision: only
-Symposium-AI here. No other service and no fallback.
+The app runs as a Next.js site on Netlify, where the AI must work for
+anonymous visitors with no AI settings. Earlier browser code called the
+gateway directly with a 30s timeout and no retries; free models were
+slow, reasoning-heavy or returned partial JSON, so observations often
+failed with a generic busy message. Keys were described as mandatory.
 
 ## Decision
 
-- All AI calls go through the server, never the browser.
-  `src/lib/ai/service.ts` is the only caller.
-- The endpoint base URL is the server-only setting `AI_URL`. Calls use
-  `POST /chat/completions` with `Authorization: Bearer <key>`.
-- Keys come from the server-only setting `AI_KEYS`
-  (comma-separated, at most 5 used). When a key answers 429 or 500, it
-  cools down for the time the service asks for (`Retry-After`), or
-  60 seconds by default, and the next key is tried. The same key is
-  never used twice in a row. Cooldowns live in memory only
-  (`src/lib/ai/keys.ts`) and reset when the server restarts.
-- The model is the server-only setting `AI_MODEL`. No model name is
-  written in this repository. The endpoint and model are set on the
-  server by Ayush.
-- The user never sees an endpoint, a model name, a key, a wait time
-  or a retry count. The app calls it just "the app's AI" in plain
-  text, and Symposium-AI where a name is needed. When every
-  key is cooling down, one plain message is shown: "The AI is busy
-  right now. Try again in a moment."
-- No per-user quotas in this build. It is small, up to 20 people.
-- AI output is a draft in the editor only. It never overwrites saved
-  content until the user reviews and saves. Personal content
-  (Self-Observations, Self-Strings) is sent only with AI consent in
-  Profile and confirmation in the editor. The server checks both.
+- Browser code never talks to the upstream gateway. Every client call
+  goes to `POST /api/ai/chat` (same origin). The route validates the
+  body (roles `system`/`user` only, size caps, free model ids only),
+  checks same-origin, applies a per-IP rate limit, calls the server-only
+  gateway and returns JSON `{ ok, data, code, message, requestId }`.
+  Unexpected errors return a plain code, never a stack or key.
+- The server-only gateway (`src/lib/ai/gateway.ts`) runs a model chain:
+  primary model (`AI_MODEL`, default `openrouter/free`), then fallbacks
+  (`AI_FALLBACK_MODELS`, default `nvidia/nemotron-3.5-lightning:free`,
+  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`), cycling up to
+  `AI_MAX_ATTEMPTS` (default 4). `kilo-auto/free` in the UI means
+  Automatic and uses this chain instead of pinning that model.
+- Every upstream request sets `reasoning: { enabled: false }`, caps
+  `max_tokens`, and asks for JSON only. A model that rejects reasoning
+  off is skipped. Replies are parsed strictly first, then with a bounded
+  loose parser (fenced blocks, balanced objects, trailing commas, control
+  characters, truncated tail closing) so a mostly valid reply can still
+  be used. Each attempt has its own timeout (`AI_TIMEOUT_MS`, default
+  22s); the whole request has a deadline (`AI_TOTAL_BUDGET_MS`, default
+  48s) below Netlify's 60s synchronous function limit.
+- `AI_KEYS` is optional. When set, keys rotate; a key that answers
+  429/5xx/network failure cools down for Retry-After or 60s. With no
+  keys, the anonymous free gateway is used.
+- Logs are single-line JSON events with a request id, attempt index,
+  model, outcome, status, duration and content sizes. Model ids, keys
+  and upstream bodies are never logged in full. Responses never expose
+  the endpoint, model ids, keys, wait times or retry counts.
+- Failure codes (`rate_limited`, `busy`, `timeout`, `upstream_error`,
+  `bad_reply`, `bad_request`, ...) travel to `service.ts`. Timeout, rate
+  limit, busy and bad-request failures stop further draft cascades so a
+  failed call does not spend several more full requests.
+- Signed-in comparison drafting runs in the server action and calls the
+  gateway directly through `src/lib/ai/server-comparison.ts` with the
+  same validation and retry rules as the route.
+- AI output is still a draft in the editor only. It never overwrites
+  saved content until the user reviews and saves. No per-user quotas
+  beyond the in-memory per-IP rate limit.
 
 ## Consequences
 
-- Key management is server-only, in one setting, never shipped to the
-  browser.
-- If no keys are set, every AI request gets the same plain busy
-  message and the app keeps working without AI.
+- AI works on Netlify with no keys and no extra configuration; only the
+  two public Supabase variables are required.
+- The in-memory rate limiter and key cooldowns are per server instance
+  and reset on restart; this is acceptable for a small deployment.
+- If every model attempt fails, the user gets one plain message and the
+  app keeps working without AI.

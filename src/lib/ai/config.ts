@@ -1,8 +1,10 @@
 /**
  * Symposium-AI client settings.
  *
- * Every AI call goes out from the user's own browser. There is no server
- * proxy and no key. The endpoint and the default model are constants.
+ * Browser calls go to the same-origin route `/api/ai/chat`, never to the
+ * upstream gateway. A real upstream model id only arrives from the model
+ * picker; the route validates it and drops anything that is not free. The
+ * constants here remain as the upstream defaults and the catalog source.
  */
 
 /** Default base address for the AI service. */

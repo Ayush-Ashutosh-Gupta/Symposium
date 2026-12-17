@@ -95,14 +95,22 @@ tests/                  # Vitest suites
 
 Set these by name only. Never commit real values.
 
-| Variable                        | Scope       | Purpose                           |
-| ------------------------------- | ----------- | --------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Public      | Supabase project URL              |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public      | Supabase publishable (anon) key   |
-| `SUPABASE_SERVICE_ROLE_KEY`     | Server only | Used by `npm run test:rls`        |
-| `AI_KEYS`                       | Server only | Comma-separated Symposium-AI keys |
-| `AI_URL`                        | Server only | Symposium-AI endpoint base URL    |
-| `AI_MODEL`                      | Server only | Symposium-AI model                |
+| Variable                        | Scope       | Purpose                         |
+| ------------------------------- | ----------- | ------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Public      | Supabase project URL            |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public      | Supabase publishable (anon) key |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server only | Used by `npm run test:rls`      |
+| `AI_KEYS`                       | Server only | Optional gateway keys (rotated) |
+| `AI_URL`                        | Server only | Optional gateway base URL       |
+| `AI_MODEL`                      | Server only | Optional primary model          |
+| `AI_FALLBACK_MODELS`            | Server only | Optional fallback model list    |
+| `AI_MAX_ATTEMPTS`               | Server only | Attempts per request (1-8)      |
+| `AI_TIMEOUT_MS`                 | Server only | Per-attempt timeout (ms)        |
+| `AI_TOTAL_BUDGET_MS`            | Server only | Whole-request deadline (ms)     |
+| `AI_MAX_TOKENS`                 | Server only | Max tokens per reply (512-6000) |
+| `AI_RATE_LIMIT_MAX`             | Server only | Requests per IP per window      |
+| `AI_RATE_WINDOW_MS`             | Server only | Rate-limit window in ms         |
+| `AI_DEBUG`                      | Server only | `1` for detailed gateway logs   |
 
 ## Getting started
 
