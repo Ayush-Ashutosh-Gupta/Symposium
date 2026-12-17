@@ -44,7 +44,7 @@ import { attachmentSchema, type Attachment } from "@/lib/entities/attachments";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { ATTACHMENTS_BUCKET, attachmentPath } from "@/lib/entities/queries";
 import type { Stage2 } from "@/lib/entities/content";
-import { draftComparison } from "@/lib/ai/service";
+import { draftComparisonServer } from "@/lib/ai/server-comparison";
 
 export type CreateEntityState = {
   status: "idle" | "saved" | "error";
@@ -530,7 +530,7 @@ export async function compareAction(input: {
     input.source === "stage2" && !(input.answerText ?? "").trim()
       ? (entity.data.note ?? "").trim() || answerText
       : answerText;
-  const drafted = await draftComparison({
+  const drafted = await draftComparisonServer({
     title: entity.data.title,
     recordText,
     answerText: effectiveAnswer,

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { aiBaseUrl, defaultModelId } from "@/lib/ai/config";
+import {
+  AI_BAD_REPLY_MESSAGE,
+  AI_BUSY_MESSAGE,
+  AI_ERROR_MESSAGES,
+  isAiErrorCode,
+  isTerminalFailureCode,
+  type AiErrorCode,
+} from "@/lib/ai/messages";
 import {
   comparisonDraftSchema,
   observationDraftSchema,
@@ -28,38 +35,48 @@ export {
 };
 
 /**
- * Symposium-AI. Server-side only (ADR 0011).
+ * Symposium-AI browser service (ADR 0011).
  *
- * The base address, keys and model come from the server-only settings
- * (`config.ts` for the address and the default model, `keys.ts` for the
- * pool). A model picked in the profile page arrives as a resolved model
- * id and replaces the default for that one draft. The user never sees an
- * endpoint, a model id, a key, a wait time or a retry count. When every
- * key is cooling down or none is set, one plain message is shown. If a
- * reply does not match the schema, the draft fails and nothing is saved.
+ * Every AI call goes through the same-origin route POST /api/ai/chat. The
+ * route (server-only gateway) owns the upstream endpoint, optional keys,
+ * model chain, retries, rate limit and logs. The user never sees an
+ * endpoint, a model id, a key, a wait time or a retry count. If a reply does
+ * not match the schema, the draft fails and nothing is saved.
+ *
+ * A failure carries a machine code so callers can stop cascading retries on
+ * timeout, rate limit or busy answers instead of spending another full call.
  */
 
-/** The model for one call: the picked one, else the server default. */
-function modelId(chosen?: string): string {
-  return chosen?.trim() || defaultModelId();
-}
+export { AI_BUSY_MESSAGE };
 
-/** One plain message for every busy case. No endpoint, no model, no wait. */
-export const AI_BUSY_MESSAGE =
-  "The AI is busy right now. Try again in a moment.";
-
-const replySchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        message: z.object({ content: z.string() }),
-      }),
-    )
-    .min(1),
-});
+const AI_CHAT_ROUTE = "/api/ai/chat";
+// Slightly above the gateway's 48s whole-request deadline so a normal
+// server-side timeout answer arrives before the browser aborts.
+const AI_CLIENT_TIMEOUT_MS = 55_000;
 
 export type AiResult<T> =
-  { ok: true; data: T } | { ok: false; message: string };
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      message: string;
+      code?: AiErrorCode;
+      retryAfterMs?: number;
+    };
+
+export type AskJson = (
+  system: string,
+  user: string,
+  model?: string,
+) => Promise<AiResult<unknown>>;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** True when a failed call must not be repeated right away. */
+function isTerminalResult(result: AiResult<unknown>): boolean {
+  return !result.ok && !!result.code && isTerminalFailureCode(result.code);
+}
 
 function cleanSources(stage2: Stage2Draft): Stage2Draft {
   const sources = stage2.sources.filter((s) => {
@@ -144,6 +161,10 @@ async function draftObservationOnce(input: {
     input.model,
   );
   progress?.(50);
+  if (!result.ok && isTerminalResult(result)) {
+    progress?.(0);
+    return result;
+  }
   if (result.ok) {
     const parsed = observationDraftSchema.safeParse(result.data);
     if (
@@ -173,8 +194,13 @@ async function draftObservationOnce(input: {
     draftObservationExtras({ ...input, context: input.context }),
   ]);
   progress?.(70);
+  if (isTerminalResult(s1)) return s1 as AiResult<ObservationDraft>;
+  if (isTerminalResult(extrasDraft)) {
+    return extrasDraft as AiResult<ObservationDraft>;
+  }
   let s2 = await draftStage2(input.title, input.context, input.model);
   progress?.(82);
+  if (isTerminalResult(s2)) return s2 as AiResult<ObservationDraft>;
   if (s2.ok && !isComplete(s2.data)) {
     progress?.(86);
     s2 = await draftStage2(input.title, input.context, input.model);
@@ -233,7 +259,11 @@ export async function draftObservation(input: {
       input.onProgress?.(100);
       return result;
     }
-    if (attempt < 2) {
+    if (isTerminalResult(result)) {
+      input.onProgress?.(0);
+      return result;
+    }
+    if (attempt < 1) {
       await new Promise((resolve) => setTimeout(resolve, 350));
     }
   }
@@ -309,99 +339,91 @@ function systemPromptForObservation(): string {
   return `Make one whole Observation in one JSON reply. ${JSON_RULES} Keys: stage1, stage2, tags, summary, selfString, relatedTitles. stage1: hook, centralQuestion, questions, initialUnderstanding, reasonsToInvestigate. stage2: explanation, principles, mechanisms, history, mathematics, applications, examples, relatedConcepts, furtherQuestions, sources. Keep lists short (max 5 items each). rules: 1. tags must come from the topic text itself. 2. Only link to an entry the user already owns, by exact title from the list. Never invent a title. 3. Link only when the two entries truly share a tag, a word in both texts, the same source, or the same Connection. If unsure, do not link. 4. For each suggested title (at most 3), set shared to the exact quoted tag, word, source or Connection name the two entries share, for example "sky". The server checks this and drops the link if it is not true. 5. explanation in stage2 must be a full paragraph of at least 40 characters. If you cannot write it, leave it empty and the whole draft fails. 6. sources: [] unless certain. 7. Self-String: only when truly personal, title must be new.`;
 }
 
-function parseJson(text: string): unknown {
-  const fenced = text
-    .trim()
-    .replace(/^```(?:json)?/i, "")
-    .replace(/```$/, "")
-    .trim();
-  const start = fenced.indexOf("{");
-  const end = fenced.lastIndexOf("}");
-  if (start < 0 || end < 0) return null;
-  try {
-    return JSON.parse(fenced.slice(start, end + 1)) as unknown;
-  } catch {
-    return null;
-  }
-}
-
 const JSON_RULES =
   "Reply with one JSON object only. No markdown. Do not invent sources, links or citations. If you are unsure, use an empty string or an empty list for that field.";
 
 /**
- * One JSON reply, through the key pool. Each try uses the next key; a
- * 429 or 500 cools that key down and the next key is tried, never the
- * same key twice in a row. When no key can be used, the one plain busy
- * message comes back — no endpoint, no model, no wait time, no
- * retry count.
+ * One JSON reply through the same-origin server proxy (`/api/ai/chat`).
+ *
+ * The proxy owns the upstream endpoint, optional keys, model chain, retries
+ * and rate limit, so this function never talks to the AI provider directly.
+ * The response is mapped to a small code plus a plain message. Unknown or
+ * non-JSON answers (for example a static-host 404 page) become a plain
+ * unavailable message instead of a thrown error.
  */
 async function askJson(
   system: string,
   user: string,
   model?: string,
 ): Promise<AiResult<unknown>> {
-  const endpoint = aiBaseUrl();
   let response: Response;
   try {
-    response = await fetch(`${endpoint}/chat/completions`, {
+    response = await fetch(AI_CHAT_ROUTE, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
       body: JSON.stringify({
-        model: modelId(model),
+        model: model?.trim() || undefined,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        temperature: 0.4,
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(AI_CLIENT_TIMEOUT_MS),
+      cache: "no-store",
     });
-  } catch {
-    return { ok: false, message: AI_BUSY_MESSAGE };
-  }
-
-  if (response.status === 429) {
-    return {
-      ok: false,
-      message:
-        "Symposium-AI is busy right now (free limit reached). Try again in a few minutes.",
-    };
-  }
-  if (!response.ok) {
-    return { ok: false, message: AI_BUSY_MESSAGE };
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    const code: AiErrorCode = timedOut ? "timeout" : "upstream_error";
+    return { ok: false, code, message: AI_ERROR_MESSAGES[code] };
   }
 
   const payload: unknown = await response.json().catch(() => null);
-  // Drop any encrypted reasoning fields the gateway returns.
-  if (payload && typeof payload === "object") {
-    const choices = (payload as { choices?: unknown }).choices;
-    if (Array.isArray(choices)) {
-      for (const choice of choices) {
-        if (choice && typeof choice === "object") {
-          const message = (choice as { message?: unknown }).message;
-          if (message && typeof message === "object") {
-            const m = message as Record<string, unknown>;
-            delete m.reasoning;
-            delete m.reasoning_content;
-            delete m.encrypted_reasoning;
-          }
-        }
-      }
+  if (response.ok) {
+    if (
+      isPlainObject(payload) &&
+      payload.ok === true &&
+      isPlainObject(payload.data)
+    ) {
+      return { ok: true, data: payload.data };
     }
-  }
-  const parsed = replySchema.safeParse(payload);
-  if (!parsed.success) {
-    return { ok: false, message: AI_BUSY_MESSAGE };
-  }
-  const content = parsed.data.choices[0].message.content;
-  const json = parseJson(content);
-  if (json == null) {
     return {
       ok: false,
-      message: "The AI reply was not structured data. Nothing was saved.",
+      code: "bad_reply",
+      message: AI_BAD_REPLY_MESSAGE,
     };
   }
-  return { ok: true, data: json };
+
+  let code: AiErrorCode;
+  if (isPlainObject(payload) && isAiErrorCode(payload.code)) {
+    code = payload.code;
+  } else if (response.status === 429) {
+    code = "rate_limited";
+  } else if (response.status === 408 || response.status === 504) {
+    code = "timeout";
+  } else if (response.status === 400) {
+    code = "bad_request";
+  } else if (response.status === 404 || response.status === 405) {
+    // The route is missing on this host (for example a static export).
+    code = "upstream_error";
+  } else {
+    code = "upstream_error";
+  }
+  let retryAfterMs: number | undefined;
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter && /^\d+$/.test(retryAfter.trim())) {
+    retryAfterMs = Math.min(300_000, Number(retryAfter.trim()) * 1000);
+  }
+  return {
+    ok: false,
+    code,
+    retryAfterMs,
+    message: AI_ERROR_MESSAGES[code] ?? AI_BUSY_MESSAGE,
+  };
 }
 
 const CONTEXT_RULE =
@@ -456,10 +478,14 @@ export async function draftStage2(
     return { ok: true as const, data: cleanSources(parsed.data) };
   };
   let best = await ask();
-  // A wrong shape or an empty deep explanation gets one more try.
+  // A wrong shape or an empty deep explanation gets one more try, unless the
+  // call failed for a reason another full call cannot fix (timeout, busy,
+  // rate limit).
+  if (isTerminalResult(best)) return best;
   if (!best.ok || !isComplete(best.data)) {
     const second = await ask();
     if (second.ok && isComplete(second.data)) return second;
+    if (isTerminalResult(second)) return second;
     if (second.ok) best = second;
   }
   if (!best.ok) return best;
@@ -500,13 +526,23 @@ const COMPARISON_MISSING =
  * Same rule as Stage 2: validate the whole shape, regenerate once when a
  * field is empty, never return a partial comparison (ADR 0010).
  */
-export async function draftComparison(input: {
+export type ComparisonInput = {
   title: string;
   recordText: string;
   answerText: string;
   source: "typed" | "stage2";
   model?: string;
-}): Promise<AiResult<Comparison>> {
+};
+
+/**
+ * Same comparison flow with an injected transport. The server action uses
+ * this with the server-only gateway directly; the browser uses `askJson` via
+ * `/api/ai/chat`. Both share the validation and retry rules below.
+ */
+export async function draftComparisonWith(
+  input: ComparisonInput,
+  askImpl: AskJson,
+): Promise<AiResult<Comparison>> {
   const answer = input.answerText.trim();
   const record = input.recordText.trim();
   if (!answer) {
@@ -522,7 +558,7 @@ export async function draftComparison(input: {
     };
   }
   const ask = async () => {
-    const result = await askJson(
+    const result = await askImpl(
       `You compare the user's own answer with the record (the deep text). ${JSON_RULES} Fields: closeness (0 to 100, how close the answer came to the record), efficiency (0 to 100, how efficient the answer was: direct, complete, no wasted steps), right (points the user got right; each point is {point, quote} where quote is exact words from the user's answer), missed (points in the record the user missed; each point is {point, quote} where quote is exact words from the user's answer that show the gap, or the user's own related words), unsupported (things the user added that the record does not support; each point is {point, quote} with quotes from the user's answer). Every quote must be copied word for word from the user's answer. Never praise without a quote. If a list has no honest items, leave it empty, except right and missed which must not be empty.`,
       `Topic: ${input.title}\n\nUser answer:\n${answer.slice(0, 12000)}\n\nRecord:\n${record.slice(0, 12000)}`,
       input.model,
@@ -562,9 +598,17 @@ export async function draftComparison(input: {
   };
   const best = await ask();
   if (best.ok) return best;
+  if (isTerminalResult(best)) return best;
   // An empty or partial comparison is regenerated once, then fails loud.
   const second = await ask();
   if (second.ok) return second;
+  if (isTerminalResult(second)) return second;
   if (!best.ok && best.message.includes("empty")) return best;
   return best;
+}
+
+export async function draftComparison(
+  input: ComparisonInput,
+): Promise<AiResult<Comparison>> {
+  return draftComparisonWith(input, askJson);
 }
