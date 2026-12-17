@@ -138,6 +138,8 @@ export function PlaygroundPanels() {
   const guestApi = useMemo(() => createGuestApi(apply, state), [apply, state]);
   const [tab, setTab] = useState(0);
   const [obsBusy, setObsBusy] = useState(false);
+  const [obsProgress, setObsProgress] = useState(0);
+  const [obsError, setObsError] = useState<string | null>(null);
   const [obsDraft, setObsDraft] = useState<{
     stage1?: { hook?: string; initialUnderstanding?: string };
     stage2?: { explanation?: string };
@@ -188,41 +190,6 @@ export function PlaygroundPanels() {
       window.setTimeout(() => setFocusDone(false), 2400);
     } else notify("The session was not logged.");
   }
-  async function saveDraftToWorkspace() {
-    if (!obsDraft) {
-      notify("Make a whole Observation first, then save it here.");
-      return;
-    }
-    const title = obsTitle.trim() || pg.title.trim();
-    if (!title) {
-      notify("Give it a title first.");
-      return;
-    }
-    setObsBusy(true);
-    try {
-      const result = await guestApi.createEntity({
-        entityType: "observation",
-        title,
-        note: "",
-        stage1: obsDraft.stage1 as never,
-        stage2: obsDraft.stage2 as never,
-        tags: obsDraft.tags,
-        summary: obsDraft.summary,
-        selfString: obsDraft.selfString,
-        relatedTitles: obsDraft.relatedTitles,
-      });
-      if (result.status === "saved") {
-        notify("Whole Observation saved to your guest workspace.");
-        setPendingLink(result.entityId ?? null);
-      } else {
-        notify(result.message ?? "Could not save it.");
-      }
-    } catch {
-      notify("Could not save it. Nothing was kept.");
-    } finally {
-      setObsBusy(false);
-    }
-  }
   async function makeWholeObservation() {
     const title = obsTitle.trim() || pg.title.trim();
     if (!title) {
@@ -230,7 +197,8 @@ export function PlaygroundPanels() {
       return;
     }
     setObsBusy(true);
-    setObsDraft(null);
+    setObsProgress(5);
+    setObsError(null);
     setPendingLink(null);
     try {
       const r = await draftObservation({
@@ -239,17 +207,51 @@ export function PlaygroundPanels() {
         relatedTitles: state.entities.map((e) => e.title),
         context: "",
         model: resolveModelId(),
+        onProgress: setObsProgress,
       });
       if (!r.ok) {
-        notify(r.message ?? "No draft was returned.");
+        setObsProgress(0);
+        const msg = r.message || "No draft was returned.";
+        setObsError(msg);
+        notify(msg);
         return;
       }
       setObsDraft(r.data as never);
-      notify("Whole Observation made here. Tap Save to workspace to keep it.");
+      setObsProgress(80);
+      const result = await guestApi.createEntity({
+        entityType: "observation",
+        title,
+        note: "",
+        stage1: r.data.stage1 as never,
+        stage2: r.data.stage2 as never,
+        tags: r.data.tags,
+        summary: r.data.summary,
+        selfString: r.data.selfString,
+        relatedTitles: r.data.relatedTitles,
+      });
+      if (result.status !== "saved") {
+        setObsProgress(0);
+        const msg = result.message ?? "Could not save it. Try again.";
+        setObsError(msg);
+        notify(msg);
+        return;
+      }
+      setObsProgress(100);
+      setPendingLink(result.entityId ?? null);
+      notify(
+        r.data.partial ??
+          "Whole Observation made and saved to your guest workspace.",
+      );
+      setObsTitle("");
     } catch {
-      notify("The AI draft failed. Nothing was saved.");
+      setObsProgress(0);
+      const msg =
+        "Symposium-AI could not be reached. Nothing was saved. Check your connection and try again.";
+      setObsError(msg);
+      notify(msg);
     } finally {
       setObsBusy(false);
+      window.setTimeout(() => setObsProgress(0), 1200);
     }
   }
   async function requestAiExpand() {
@@ -686,7 +688,7 @@ export function PlaygroundPanels() {
                 aria-label="Observation title"
                 className={inputClass}
               />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={obsBusy}
@@ -698,17 +700,34 @@ export function PlaygroundPanels() {
                   ) : (
                     <Sparkles className="size-3.5" />
                   )}
-                  Make whole Observation
-                </button>
-                <button
-                  type="button"
-                  disabled={obsBusy || !obsDraft}
-                  onClick={() => void saveDraftToWorkspace()}
-                  className="glass-quiet rounded-full px-4 py-2 text-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/22 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-60"
-                >
-                  Save to workspace
+                  {obsBusy
+                    ? "Generating and saving…"
+                    : obsError
+                      ? "Try again"
+                      : "Make whole Observation"}
                 </button>
               </div>
+              {obsBusy || obsProgress > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
+                      style={{ width: `${obsProgress}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[0.6rem] tracking-[0.18em] text-muted-foreground uppercase">
+                    Generating whole Observation… {obsProgress}%
+                  </span>
+                </div>
+              ) : null}
+              {obsError ? (
+                <p
+                  role="alert"
+                  className="text-xs leading-relaxed text-foreground/85"
+                >
+                  {obsError}
+                </p>
+              ) : null}
               {obsDraft ? (
                 <div className="flex flex-col gap-2 text-xs leading-relaxed">
                   {obsDraft.stage1?.hook ? (

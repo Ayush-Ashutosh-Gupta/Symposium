@@ -298,6 +298,24 @@ export function LoadingSequence() {
                 stopOpacity="0.05"
               />
             </radialGradient>
+            {/* Royal blue bead for the I, bright core to a smooth rim. */}
+            <radialGradient id="boot-orb-core-i">
+              <stop
+                offset="0%"
+                stopColor="oklch(0.84 0.12 250)"
+                stopOpacity="1"
+              />
+              <stop
+                offset="46%"
+                stopColor="oklch(0.62 0.23 264)"
+                stopOpacity="1"
+              />
+              <stop
+                offset="100%"
+                stopColor="oklch(0.5 0.22 266)"
+                stopOpacity="1"
+              />
+            </radialGradient>
           </defs>
           {/* Two calm rings leave the seed like a quiet sonar ping. */}
           <g className="boot-rings">

@@ -108,7 +108,6 @@ export function DetailScreen({
     setWholeBusy(true);
     setWholeError(null);
     setWholeProgress(5);
-    let detailTimer: number | undefined;
     try {
       const relatedTitles = guest
         ? guest.stats.entities.map((e) => e.title)
@@ -123,27 +122,17 @@ export function DetailScreen({
       ]
         .filter(Boolean)
         .join("\n\n");
-      detailTimer = window.setInterval(() => {
-        setWholeProgress((p) => (p < 90 ? p + 1 : p));
-      }, 450);
-      const result = (await Promise.race([
-        draftObservation({
-          title: entity.title,
-          note: entity.note ?? "",
-          relatedTitles,
-          context: aiContext,
-          model: resolveModelId(),
-          onProgress: setWholeProgress,
-        }),
-        new Promise((_, reject) =>
-          window.setTimeout(() => reject(new Error("timeout")), 45000),
-        ),
-      ])) as Awaited<ReturnType<typeof draftObservation>>;
-      if (detailTimer) window.clearInterval(detailTimer);
+      const result = await draftObservation({
+        title: entity.title,
+        note: entity.note ?? "",
+        relatedTitles,
+        context: aiContext,
+        model: resolveModelId(),
+        onProgress: setWholeProgress,
+      });
       if (!result.ok) {
-        if (detailTimer) window.clearInterval(detailTimer);
         setWholeProgress(0);
-        const msg = result.message ?? "No draft was returned.";
+        const msg = result.message || "No draft was returned.";
         setWholeError(msg);
         notify(msg);
         return;
@@ -202,13 +191,12 @@ export function DetailScreen({
         notify(msg);
       }
     } catch {
-      if (detailTimer) window.clearInterval(detailTimer);
       setWholeProgress(0);
-      const msg = "The AI draft failed. Nothing was saved.";
+      const msg =
+        "Symposium-AI could not be reached. Nothing was saved. Check your connection and try again.";
       setWholeError(msg);
       notify(msg);
     } finally {
-      if (detailTimer) window.clearInterval(detailTimer);
       setWholeBusy(false);
       window.setTimeout(() => setWholeProgress(0), 1200);
     }

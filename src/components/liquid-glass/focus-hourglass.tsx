@@ -104,7 +104,7 @@ export function FocusHourglass({
     running && progress > 0.001 && progress < 0.999 && !reducedMotion;
 
   return (
-    <div className="flex flex-col items-center gap-6">
+    <div className="focus-hourglass flex flex-col items-center gap-6">
       <style>{`
         @keyframes symposium-grain-fall {
           0% { transform: translateY(0); opacity: 0; }
@@ -113,6 +113,19 @@ export function FocusHourglass({
           100% { transform: translateY(86px); opacity: 0; }
         }
         .focus-grain { animation: symposium-grain-fall 0.85s linear infinite; transform-box: view-box; transform-origin: center; }
+        .focus-hourglass {
+          --hourglass-rim-hi: color-mix(in oklab, var(--accent-signal) 58%, var(--foreground));
+          --hourglass-rim-lo: color-mix(in oklab, var(--accent-signal) 82%, transparent);
+          --hourglass-spec: color-mix(in oklab, var(--foreground) 38%, transparent);
+          --hourglass-spec-strong: color-mix(in oklab, var(--foreground) 58%, transparent);
+          --hourglass-well: color-mix(in oklab, var(--foreground) 5%, transparent);
+          --hourglass-sand-mid: color-mix(in oklab, var(--entity-self-observation) 78%, var(--accent-signal));
+          --hourglass-glow: color-mix(in oklab, var(--accent-signal) 60%, transparent);
+          --hourglass-neck: color-mix(in oklab, var(--accent-signal) 16%, transparent);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .focus-grain { animation: none; }
+        }
       `}</style>
       <div className="text-center">
         <p className="text-[0.65rem] tracking-[0.34em] text-muted-foreground uppercase">
@@ -130,7 +143,7 @@ export function FocusHourglass({
       <div className="relative">
         <div
           aria-hidden="true"
-          className="absolute inset-x-2 top-1/3 bottom-1/4 rounded-[50%] bg-[radial-gradient(ellipse,var(--glass-highlight),transparent_70%)]"
+          className="absolute inset-x-2 top-1/3 bottom-1/4 rounded-[50%] bg-[radial-gradient(ellipse,var(--accent-signal-soft),transparent_70%)]"
         />
         <svg
           viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
@@ -141,20 +154,34 @@ export function FocusHourglass({
           <defs>
             <linearGradient id="hourglass-sand" x1="0.1" y1="0" x2="0.9" y2="1">
               <stop offset="0%" stopColor="var(--foreground)" />
-              <stop offset="45%" stopColor="var(--entity-self-observation)" />
-              <stop offset="100%" stopColor="var(--entity-self-string)" />
+              <stop offset="45%" stopColor="var(--hourglass-sand-mid)" />
+              <stop offset="100%" stopColor="var(--accent-signal)" />
             </linearGradient>
             <linearGradient id="hourglass-rim" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="var(--glass-highlight)" />
-              <stop offset="100%" stopColor="var(--glass-highlight)" />
+              <stop offset="0%" stopColor="var(--hourglass-rim-hi)" />
+              <stop offset="55%" stopColor="var(--accent-signal)" />
+              <stop offset="100%" stopColor="var(--hourglass-rim-lo)" />
             </linearGradient>
             <linearGradient id="hourglass-stream" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--glass-highlight)" />
-              <stop offset="100%" stopColor="var(--glass-highlight)" />
+              <stop offset="0%" stopColor="var(--accent-signal)" />
+              <stop offset="100%" stopColor="var(--hourglass-rim-hi)" />
             </linearGradient>
             <radialGradient id="hourglass-glow">
-              <stop offset="0%" stopColor="var(--glass-highlight)" />
-              <stop offset="100%" stopColor="var(--glass-highlight)" />
+              <stop
+                offset="0%"
+                stopColor="var(--hourglass-glow)"
+                stopOpacity="0.85"
+              />
+              <stop
+                offset="55%"
+                stopColor="var(--hourglass-glow)"
+                stopOpacity="0.35"
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--hourglass-glow)"
+                stopOpacity="0"
+              />
             </radialGradient>
             <clipPath id="hourglass-top">
               <rect x="22" y="10" width="116" height="86" rx="24" />
@@ -177,8 +204,8 @@ export function FocusHourglass({
               x="22"
               y={topSandY}
               width="116"
-              height="1.6"
-              fill="var(--glass-highlight)"
+              height="1.8"
+              fill="var(--hourglass-spec-strong)"
               className="transition-[y] duration-700 ease-linear"
             />
             <rect
@@ -186,8 +213,7 @@ export function FocusHourglass({
               y="10"
               width="116"
               height="86"
-              fill="var(--glass-highlight)"
-              opacity="0.12"
+              fill="var(--hourglass-well)"
             />
           </g>
           <g clipPath="url(#hourglass-bottom)">
@@ -204,8 +230,8 @@ export function FocusHourglass({
               x="22"
               y={bottomSandY}
               width="116"
-              height="1.6"
-              fill="var(--glass-highlight)"
+              height="1.8"
+              fill="var(--hourglass-spec-strong)"
               className="transition-[y] duration-700 ease-linear"
             />
           </g>
@@ -249,7 +275,7 @@ export function FocusHourglass({
             fill="url(#hourglass-stream)"
             className={cn(
               "transition-opacity duration-500",
-              streaming ? "opacity-60" : "opacity-0",
+              streaming ? "opacity-80" : "opacity-0",
             )}
           />
 
@@ -259,9 +285,9 @@ export function FocusHourglass({
             width="116"
             height="86"
             rx="24"
-            fill="transparent"
+            fill="var(--hourglass-well)"
             stroke="url(#hourglass-rim)"
-            strokeWidth="1.4"
+            strokeWidth="1.8"
           />
           <rect
             x="22"
@@ -269,9 +295,9 @@ export function FocusHourglass({
             width="116"
             height="86"
             rx="24"
-            fill="transparent"
+            fill="var(--hourglass-well)"
             stroke="url(#hourglass-rim)"
-            strokeWidth="1.4"
+            strokeWidth="1.8"
           />
           <rect
             x="74"
@@ -279,24 +305,40 @@ export function FocusHourglass({
             width="12"
             height="30"
             rx="6"
-            fill="var(--glass-highlight)"
-            stroke="var(--glass-highlight)"
-            strokeWidth="1.2"
+            fill="var(--hourglass-neck)"
+            stroke="var(--accent-signal)"
+            strokeWidth="1.5"
           />
 
           <path
             d="M34 26c0-6 5-11 11-11h20"
-            stroke="var(--glass-highlight)"
-            strokeWidth="2"
+            stroke="var(--hourglass-spec-strong)"
+            strokeWidth="2.2"
             strokeLinecap="round"
             fill="none"
           />
           <path
             d="M34 142c0-6 5-11 11-11h20"
-            stroke="var(--glass-highlight)"
-            strokeWidth="2"
+            stroke="var(--hourglass-spec-strong)"
+            strokeWidth="2.2"
             strokeLinecap="round"
             fill="none"
+          />
+          <path
+            d="M40 30c0-4 3-7 7-7h14"
+            stroke="var(--hourglass-spec)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.7"
+          />
+          <path
+            d="M40 146c0-4 3-7 7-7h14"
+            stroke="var(--hourglass-spec)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.7"
           />
 
           <circle
@@ -350,7 +392,7 @@ export function FocusHourglass({
                 const nextHours = Number(event.target.value);
                 applyDuration(nextHours * 3600 + minutes * 60);
               }}
-              className="h-9 w-14 rounded-lg border border-[var(--border)] bg-foreground/4 px-2 text-xs text-foreground focus:outline-none"
+              className="h-9 w-14 rounded-lg border border-[var(--border-strong)] bg-foreground/6 px-2 text-xs text-foreground transition-colors duration-200 focus:border-[var(--accent-signal)] focus:outline-none"
             />
           </label>
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -364,7 +406,7 @@ export function FocusHourglass({
                 const nextMinutes = Number(event.target.value);
                 applyDuration(hours * 3600 + nextMinutes * 60);
               }}
-              className="h-9 w-14 rounded-lg border border-[var(--border)] bg-foreground/4 px-2 text-xs text-foreground focus:outline-none"
+              className="h-9 w-14 rounded-lg border border-[var(--border-strong)] bg-foreground/6 px-2 text-xs text-foreground transition-colors duration-200 focus:border-[var(--accent-signal)] focus:outline-none"
             />
           </label>
         </div>

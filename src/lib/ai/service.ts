@@ -50,9 +50,9 @@ export {
 export { AI_BUSY_MESSAGE };
 
 const AI_CHAT_ROUTE = "/api/ai/chat";
-// Slightly above the gateway's 48s whole-request deadline so a normal
+// Slightly above the gateway's 50s whole-request deadline so a normal
 // server-side timeout answer arrives before the browser aborts.
-const AI_CLIENT_TIMEOUT_MS = 55_000;
+const AI_CLIENT_TIMEOUT_MS = 57_000;
 
 export type AiResult<T> =
   | { ok: true; data: T }
@@ -154,6 +154,7 @@ async function draftObservationOnce(input: {
     .filter(Boolean)
     .slice(0, 40);
   const userText = `Topic: ${input.title}${note ? `\nNote: ${note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting related entries in this workspace (use exact titles): ${related.join(" | ")}` : ""}`;
+  const startedAt = Date.now();
   progress?.(15);
   const result = await askJson(
     systemPromptForObservation(),
@@ -161,11 +162,14 @@ async function draftObservationOnce(input: {
     input.model,
   );
   progress?.(50);
-  if (!result.ok && isTerminalResult(result)) {
+  // One click means one server call. If it failed after the server tried its
+  // free model chain, stop here with the server's message instead of
+  // cascading into more calls that would overrun the request budget.
+  if (!result.ok) {
     progress?.(0);
     return result;
   }
-  if (result.ok) {
+  {
     const parsed = observationDraftSchema.safeParse(result.data);
     if (
       parsed.success &&
@@ -187,6 +191,16 @@ async function draftObservationOnce(input: {
         },
       };
     }
+  }
+  // The fallback steps each make their own server call. Only start them
+  // while enough of the browser deadline is left to finish them.
+  if (Date.now() - startedAt > 25_000) {
+    progress?.(0);
+    return {
+      ok: false,
+      message:
+        "The AI reply did not match the expected fields. Nothing was saved.",
+    };
   }
   progress?.(55);
   const [s1, extrasDraft] = await Promise.all([
@@ -232,9 +246,8 @@ async function draftObservationOnce(input: {
     };
   return {
     ok: false,
-    message: !result.ok
-      ? result.message
-      : "The AI reply did not match the expected fields. Nothing was saved.",
+    message:
+      "The AI reply did not match the expected fields. Nothing was saved.",
   };
 }
 
@@ -246,29 +259,10 @@ export async function draftObservation(input: {
   model?: string;
   onProgress?: (value: number) => void;
 }): Promise<AiResult<ObservationDraft>> {
-  let last: AiResult<ObservationDraft> = {
-    ok: false,
-    message:
-      "The AI reply did not match the expected fields. Nothing was saved.",
-  };
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    input.onProgress?.(attempt === 0 ? 5 : 8);
-    const result = await draftObservationOnce(input);
-    last = result;
-    if (result.ok) {
-      input.onProgress?.(100);
-      return result;
-    }
-    if (isTerminalResult(result)) {
-      input.onProgress?.(0);
-      return result;
-    }
-    if (attempt < 1) {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-    }
-  }
-  input.onProgress?.(0);
-  return last;
+  input.onProgress?.(5);
+  const result = await draftObservationOnce(input);
+  input.onProgress?.(result.ok ? 100 : 0);
+  return result;
 }
 
 async function draftObservationExtras(input: {

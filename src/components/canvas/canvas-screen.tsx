@@ -43,6 +43,62 @@ function linkKey(sourceId: string, targetId: string): string {
     : `${targetId}|${sourceId}`;
 }
 
+type Point = { x: number; y: number };
+
+type WebStrands = {
+  main: string;
+  left: string;
+  right: string;
+  rungs: { x1: number; y1: number; x2: number; y2: number }[];
+};
+
+function quadPoint(p0: Point, c: Point, p1: Point, t: number): Point {
+  const u = 1 - t;
+  return {
+    x: u * u * p0.x + 2 * u * t * c.x + t * t * p1.x,
+    y: u * u * p0.y + 2 * u * t * c.y + t * t * p1.y,
+  };
+}
+
+/**
+ * Silk for one thread: a bowed main cord, two flanking filaments that pinch
+ * at the anchors, and short cross threads stitched along the curve. All of
+ * it is plain geometry, so the web stays crisp at any zoom.
+ */
+function buildWebStrands(from: Point, to: Point, sag: number): WebStrands {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const cx = (from.x + to.x) / 2;
+  const cy = (from.y + to.y) / 2 + sag;
+  const control = { x: cx, y: cy };
+  const off = Math.min(10, 3.5 + len * 0.04);
+  const main = `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
+  const left = `M ${from.x} ${from.y} Q ${cx + nx * off * 2} ${cy + ny * off * 2} ${to.x} ${to.y}`;
+  const right = `M ${from.x} ${from.y} Q ${cx - nx * off * 2} ${cy - ny * off * 2} ${to.x} ${to.y}`;
+  const count = Math.max(3, Math.min(7, Math.round(len / 68)));
+  const rungs: WebStrands["rungs"] = [];
+  for (let i = 1; i <= count; i++) {
+    const t = i / (count + 1);
+    const p = quadPoint(from, control, to, t);
+    const tx = 2 * (1 - t) * (cx - from.x) + 2 * t * (to.x - cx);
+    const ty = 2 * (1 - t) * (cy - from.y) + 2 * t * (to.y - cy);
+    const tl = Math.hypot(tx, ty) || 1;
+    const rnx = -ty / tl;
+    const rny = tx / tl;
+    const half = off * 0.9;
+    rungs.push({
+      x1: p.x - rnx * half,
+      y1: p.y - rny * half,
+      x2: p.x + rnx * half,
+      y2: p.y + rny * half,
+    });
+  }
+  return { main, left, right, rungs };
+}
+
 /**
  * One card on the board. Memoised: while a card is dragged or the camera
  * moves, the other cards keep the same element and are never re-rendered.
@@ -745,7 +801,10 @@ export function CanvasScreen({
             <div
               ref={viewportRef}
               data-canvas-viewport="true"
-              className="relative h-[75dvh] min-h-[460px] w-full cursor-grab touch-none overflow-hidden overscroll-contain select-none active:cursor-grabbing"
+              className={cn(
+                "relative h-[75dvh] min-h-[460px] w-full cursor-grab touch-none overflow-hidden overscroll-contain select-none active:cursor-grabbing",
+                webMode && "web-stage",
+              )}
               role="application"
               aria-label={`Playground with ${model.cards.length} cards and ${model.links.length} links. Drag a card to move it, drag the background to pan, pinch or scroll to zoom.`}
               onPointerDown={onPointerDown}
@@ -783,7 +842,7 @@ export function CanvasScreen({
                   height={bounds.h}
                   aria-hidden="true"
                 >
-                  {model.links.map((link) => {
+                  {model.links.map((link, index) => {
                     const a = live.get(link.sourceId);
                     const b = live.get(link.targetId);
                     if (!a || !b) return null;
@@ -791,30 +850,21 @@ export function CanvasScreen({
                       { ...a, w: CARD_W, h: CARD_H },
                       { ...b, w: CARD_W, h: CARD_H },
                     );
-                    const anchors = linkAnchors(
-                      { ...a, w: CARD_W, h: CARD_H },
-                      { ...b, w: CARD_W, h: CARD_H },
-                    );
-                    const sag = Math.min(
-                      64,
-                      Math.hypot(
-                        anchors.to.x - anchors.from.x,
-                        anchors.to.y - anchors.from.y,
-                      ) * 0.14,
-                    );
-                    const webD =
-                      "M " +
-                      anchors.from.x +
-                      " " +
-                      anchors.from.y +
-                      " Q " +
-                      (anchors.from.x + anchors.to.x) / 2 +
-                      " " +
-                      ((anchors.from.y + anchors.to.y) / 2 + sag) +
-                      " " +
-                      anchors.to.x +
-                      " " +
-                      anchors.to.y;
+                    let strands: WebStrands | null = null;
+                    if (webMode) {
+                      const anchors = linkAnchors(
+                        { ...a, w: CARD_W, h: CARD_H },
+                        { ...b, w: CARD_W, h: CARD_H },
+                      );
+                      const sag = Math.min(
+                        80,
+                        Math.hypot(
+                          anchors.to.x - anchors.from.x,
+                          anchors.to.y - anchors.from.y,
+                        ) * 0.16,
+                      );
+                      strands = buildWebStrands(anchors.from, anchors.to, sag);
+                    }
                     const key = linkKey(link.sourceId, link.targetId);
                     const hovered = hoveredLink === key;
                     const active =
@@ -824,7 +874,10 @@ export function CanvasScreen({
                     const stroke =
                       active || (webMode && hovered)
                         ? "var(--accent-signal)"
-                        : "var(--graph-edge)";
+                        : webMode
+                          ? "color-mix(in oklab, var(--graph-edge) 55%, var(--foreground) 45%)"
+                          : "var(--graph-edge)";
+                    const strandDelay = `${-((index % 7) * 0.9)}s`;
                     return (
                       <g
                         key={key}
@@ -835,49 +888,89 @@ export function CanvasScreen({
                         onMouseEnter={() => webMode && setHoveredLink(key)}
                         onMouseLeave={() => webMode && setHoveredLink(null)}
                       >
-                        {webMode ? (
+                        {webMode && strands ? (
+                          <>
+                            <path
+                              d={strands.main}
+                              fill="none"
+                              stroke="transparent"
+                              strokeWidth={18}
+                              strokeLinecap="round"
+                              className="pointer-events-auto"
+                            />
+                            <g
+                              className="web-strand-group"
+                              style={
+                                {
+                                  "--web-delay": strandDelay,
+                                  "--web-sway": `${8 + (index % 5)}s`,
+                                } as React.CSSProperties
+                              }
+                            >
+                              <path
+                                d={strands.main}
+                                className="web-under"
+                                strokeWidth={9}
+                              />
+                              <path
+                                d={strands.left}
+                                className="web-filament"
+                                stroke={stroke}
+                                strokeWidth={0.95}
+                              />
+                              <path
+                                d={strands.right}
+                                className="web-filament"
+                                stroke={stroke}
+                                strokeWidth={0.95}
+                              />
+                              {strands.rungs.map((rung, i) => (
+                                <line
+                                  key={i}
+                                  x1={rung.x1}
+                                  y1={rung.y1}
+                                  x2={rung.x2}
+                                  y2={rung.y2}
+                                  className="web-rung"
+                                  stroke={stroke}
+                                  strokeWidth={0.85}
+                                />
+                              ))}
+                              <path
+                                d={strands.main}
+                                className="web-cord"
+                                stroke={stroke}
+                                strokeOpacity={
+                                  active ? 1 : hovered ? 0.92 : 0.66
+                                }
+                                strokeWidth={active ? 2.9 : hovered ? 2.6 : 1.9}
+                              />
+                              <path
+                                d={strands.main}
+                                className="web-shimmer"
+                                strokeWidth={1.5}
+                                style={
+                                  {
+                                    "--web-delay": `${-((index % 6) * 1.2)}s`,
+                                    opacity: active || hovered ? 0.55 : 0.3,
+                                  } as React.CSSProperties
+                                }
+                              />
+                            </g>
+                          </>
+                        ) : (
                           <path
-                            d={webD}
+                            d={normalD}
                             fill="none"
-                            stroke="transparent"
-                            strokeWidth={14}
+                            stroke={stroke}
+                            strokeOpacity={active ? 1 : 0.65}
+                            strokeWidth={active ? 1.6 : 1.1}
+                            strokeDasharray={
+                              link.kind === "ss" ? "5 4" : "1.5 4"
+                            }
                             strokeLinecap="round"
-                            className="pointer-events-auto"
                           />
-                        ) : null}
-                        <path
-                          d={webMode ? webD : normalD}
-                          fill="none"
-                          stroke={stroke}
-                          strokeOpacity={
-                            webMode
-                              ? active
-                                ? 1
-                                : hovered
-                                  ? 0.9
-                                  : 0.4
-                              : active
-                                ? 1
-                                : 0.65
-                          }
-                          strokeWidth={
-                            webMode
-                              ? hovered || active
-                                ? 2
-                                : 1.25
-                              : active
-                                ? 1.6
-                                : 1.1
-                          }
-                          strokeDasharray={
-                            webMode
-                              ? undefined
-                              : link.kind === "ss"
-                                ? "5 4"
-                                : "1.5 4"
-                          }
-                          strokeLinecap="round"
-                        />
+                        )}
                         <g
                           transform={`translate(${chip.x},${chip.y})`}
                           className="pointer-events-auto cursor-pointer"
@@ -945,47 +1038,38 @@ export function CanvasScreen({
                     })
                   : null}
                 {webMode
-                  ? model.cards.map((card) => {
+                  ? model.cards.map((card, index) => {
                       const pos = live.get(card.id) ?? { x: 24, y: 24 };
                       const cx = pos.x + CARD_W / 2;
                       const cy = pos.y + CARD_H / 2;
                       const active = card.id === selectedId;
+                      // Heavier nodes for the hubs: each link adds weight.
+                      const size = 30 + Math.min(card.linkCount, 6) * 4;
                       return (
                         <article
                           key={card.id}
                           data-card-id={card.id}
-                          className={cn(
-                            "absolute flex flex-col items-center",
-                            active && "z-10",
-                          )}
-                          style={{
-                            left: cx - 14,
-                            top: cy - 14,
-                            width: 28,
-                            touchAction: "none",
-                          }}
+                          data-active={active ? "true" : undefined}
+                          className={cn("web-node", active && "z-10")}
+                          style={
+                            {
+                              left: cx - size / 2,
+                              top: cy - size / 2,
+                              width: size,
+                              height: size,
+                              touchAction: "none",
+                              "--web-delay": `${-((index % 7) * 0.8)}s`,
+                              "--web-float": `${6 + (index % 5)}s`,
+                              "--web-pulse": `${4.5 + (index % 4)}s`,
+                            } as React.CSSProperties
+                          }
                           aria-label={`${card.title}. ${card.typeLabel}. ${card.linkCount} links.`}
                         >
-                          <span
-                            className={cn(
-                              "grid size-7 place-items-center rounded-full border shadow-[0_0_0_1px_var(--glass-edge)]",
-                              active
-                                ? "border-[var(--accent-signal)] bg-[var(--accent-signal)] text-background"
-                                : "border-border/40 bg-[var(--card)] text-[var(--accent-signal)]",
-                            )}
-                          >
-                            <span className="size-2.5 rounded-full bg-current" />
-                          </span>
-                          <span
-                            className={cn(
-                              "mt-1 max-w-[120px] truncate rounded-full bg-background/70 px-2 py-0.5 text-center font-mono text-[0.6rem] leading-none",
-                              active
-                                ? "text-[var(--accent-signal)]"
-                                : "text-foreground/85",
-                            )}
-                          >
-                            {card.title.length > 18
-                              ? card.title.slice(0, 18) + "…"
+                          <span className="web-node-halo" aria-hidden="true" />
+                          <span className="web-node-core" aria-hidden="true" />
+                          <span className="web-node-label font-mono">
+                            {card.title.length > 20
+                              ? card.title.slice(0, 20) + "…"
                               : card.title}
                           </span>
                         </article>

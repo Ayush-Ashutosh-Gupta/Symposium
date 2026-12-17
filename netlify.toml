@@ -6,4 +6,4 @@
 
 # The AI route runs as a synchronous Next.js function on Netlify, which has
 # a hard 60s ceiling. The gateway keeps its own whole-request deadline below
-# that (default 48s) so the route can always return a clean JSON error.
+# that (default 50s) so the route can always return a clean JSON error.
