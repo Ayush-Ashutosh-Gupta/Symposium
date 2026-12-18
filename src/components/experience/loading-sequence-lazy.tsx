@@ -27,14 +27,6 @@ export function LoadingSequenceLazy() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    if (typeof document !== "undefined") {
-      if (document.documentElement.dataset.booted === "true") return;
-      try {
-        if (sessionStorage.getItem("symposium:booted") === "1") return;
-      } catch {
-        // Storage blocked: fall through and show the sequence.
-      }
-    }
     const frame = window.requestAnimationFrame(() => setShow(true));
     return () => window.cancelAnimationFrame(frame);
   }, []);

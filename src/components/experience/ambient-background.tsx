@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   defaultBackgroundMix,
   entryWeights,
@@ -16,8 +16,8 @@ const GRID_SPACING_DESKTOP = 88;
 const GRID_SPACING_PHONE = 64;
 const DOT_RADIUS_BASE = 1.25;
 
-let cursorX = 0;
-let cursorY = 0;
+const cursorX = 0;
+const cursorY = 0;
 const cursorInfluence = 150;
 
 function clampTheme(value: string | undefined): ThemeId {
@@ -28,6 +28,9 @@ function pseudoRandom(index: number): number {
   const value = Math.sin(index * 12.9898) * 43758.5453;
   return value - Math.floor(value);
 }
+
+const runningRef = { current: false } as React.MutableRefObject<boolean>;
+let rafRef = 0;
 
 function pickColorFromWeights(
   entries: { color: string; percent: number }[],
@@ -49,9 +52,19 @@ export function AmbientBackground() {
   const device = useDevice();
   const phone = device !== "desktop";
   const cursor = useRef({ x: 0, y: 0 });
+  const [isHydrated, setIsHydrated] = useState(false);
+  const didUpdateRef = useRef(false);
 
   useEffect(() => {
+    if (!didUpdateRef.current) {
+      didUpdateRef.current = true;
+      setIsHydrated(true);
+    }
     const canvas = canvasRef.current;
+    if (!isHydrated) {
+      // During hydration, render canvas branch to match server HTML
+      return;
+    }
     if (phone) {
       // Touch-friendly: no canvas animation, no lag. Glow follows touch via CSS vars.
       const onTouch = (event: Event) => {
@@ -84,7 +97,7 @@ export function AmbientBackground() {
     if (!context) return;
     const ctx = context;
     const size = { width: 0, height: 0, dpr: 1 };
-    const runningRef = useRef(false);
+    runningRef.current = false;
 
     const currentMix = () => {
       const saved = readSavedBackgroundMix();
@@ -95,7 +108,6 @@ export function AmbientBackground() {
     };
 
     const paint = () => {
-      if (!runningRef.current) return;
       const { width, height, dpr } = size;
       if (width === 0 || height === 0) return;
       const mix = currentMix();
@@ -107,11 +119,27 @@ export function AmbientBackground() {
       ctx.clearRect(0, 0, width, height);
       ctx.lineWidth = 1;
 
-      // Adjust dot positions based on cursor proximity
-      const cursorDistSq = (x: number, y: number) => {
-        const dx = x - cursor.current.x;
-        const dy = y - cursor.current.y;
+      // Cursor distance squared from cursor to point (x, y)
+      const cursorDistSq = (px: number, py: number) => {
+        const dx = px - cursor.current.x;
+        const dy = py - cursor.current.y;
         return dx * dx + dy * dy;
+      };
+
+      // Perpendicular distance from cursor to vertical line at x=baseX
+      // For a vertical line, closest point is (baseX, cursor.current.y)
+      const verticalLineDistSq = (baseX: number) => {
+        const dx = cursor.current.x - baseX;
+        const dy = cursor.current.y - cursor.current.y; // = 0
+        return dx * dx;
+      };
+
+      // Perpendicular distance from cursor to horizontal line at y=baseY
+      // For a horizontal line, closest point is (cursor.current.x, baseY)
+      const horizontalLineDistSq = (baseY: number) => {
+        const dx = cursor.current.x - cursor.current.x; // = 0
+        const dy = cursor.current.y - baseY;
+        return dy * dy;
       };
 
       if (pattern === "dots") {
@@ -127,9 +155,9 @@ export function AmbientBackground() {
             const d = cursorDistSq(baseX, baseY);
             let radius = DOT_RADIUS_BASE;
             if (d < cursorInfluence * cursorInfluence) {
-              // Expand dots near cursor, push away
+              // Expand dots near cursor, push away like ferrofluid
               const progress = 1 - Math.sqrt(d) / cursorInfluence;
-              radius = DOT_RADIUS_BASE * (1 + progress * 2);
+              radius = DOT_RADIUS_BASE * (1 + progress * 3);
             }
             ctx.fillStyle = pickColorFromWeights(mix.dots, weights, index);
             ctx.beginPath();
@@ -145,12 +173,12 @@ export function AmbientBackground() {
         const horizontalCount = Math.ceil(height / spacing) + 1;
         for (let i = 0; i < verticalCount; i += 1) {
           const baseX = i * spacing;
-          // Push grid lines toward cursor
-          const d = cursorDistSq(baseX, 0);
+          // Push grid lines toward cursor using true perpendicular distance
+          const d = verticalLineDistSq(baseX);
           let offset = 0;
           if (d < cursorInfluence * cursorInfluence) {
             const progress = 1 - Math.sqrt(d) / cursorInfluence;
-            offset = progress * 20; // How far the line moves
+            offset = progress * 30;
           }
           const yStart = -offset;
           const yEnd = height + offset;
@@ -162,12 +190,12 @@ export function AmbientBackground() {
         }
         for (let i = 0; i < horizontalCount; i += 1) {
           const baseY = i * spacing;
-          // Push grid lines toward cursor
-          const d = cursorDistSq(0, baseY);
+          // Push grid lines toward cursor using true perpendicular distance
+          const d = horizontalLineDistSq(baseY);
           let offset = 0;
           if (d < cursorInfluence * cursorInfluence) {
             const progress = 1 - Math.sqrt(d) / cursorInfluence;
-            offset = progress * 20;
+            offset = progress * 30;
           }
           const xStart = -offset;
           const xEnd = width + offset;
@@ -208,23 +236,44 @@ export function AmbientBackground() {
 
     resize();
 
-    const themeObserver = new MutationObserver(paint);
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "data-pattern"],
-    });
+    const animationLoop = () => {
+      paint();
+      rafRef = requestAnimationFrame(animationLoop);
+    };
+
+    requestAnimationFrame(animationLoop);
+
     window.addEventListener("resize", resize);
     window.addEventListener("storage", paint);
     window.addEventListener("symposium:background-mix", paint);
 
     return () => {
-      themeObserver.disconnect();
+      runningRef.current = false;
+      cancelAnimationFrame(rafRef);
       window.removeEventListener("mousemove", mouseMove);
       window.removeEventListener("resize", resize);
       window.removeEventListener("storage", paint);
       window.removeEventListener("symposium:background-mix", paint);
     };
   }, [phone]);
+
+  if (!isHydrated) {
+    // During hydration, render canvas branch to match server HTML exactly
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{ background: "var(--background-gradient, var(--background))" }}
+        />
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10"
+        />
+      </>
+    );
+  }
 
   if (phone) {
     return (
