@@ -7,6 +7,7 @@ import {
   readSavedBackgroundMix,
 } from "@/lib/theme/background-mix";
 import { type ThemeId } from "@/lib/theme/presets";
+import { GRID_LENS_RADIUS, gridBendInto } from "@/lib/theme/grid-lens";
 import { useDevice } from "@/hooks/use-device";
 
 const MAX_DPR = 2;
@@ -17,6 +18,7 @@ const GRID_SPACING_PHONE = 64;
 const DOT_RADIUS_BASE = 1.25;
 
 const cursorInfluence = 150;
+const GRID_SAMPLE_STEP = 4;
 
 function clampTheme(value: string | undefined): ThemeId {
   return (value as ThemeId) || "graphite-dark";
@@ -159,52 +161,98 @@ export function AmbientBackground() {
         const weights = entryWeights(mix.grid);
         const verticalCount = Math.ceil(width / spacing) + 1;
         const horizontalCount = Math.ceil(height / spacing) + 1;
+        const cx = cursor.current.x;
+        const cy = cursor.current.y;
+        const radius = GRID_LENS_RADIUS;
+        const radiusSq = radius * radius;
+        const bend = { dx: 0, dy: 0 };
         for (let i = 0; i < verticalCount; i += 1) {
           const baseX = i * spacing;
-          // Shift line toward cursor
-          const dist = cursor.current.x - baseX;
-          const d = dist * dist;
-          let shiftX = 0;
-          if (d < cursorInfluence * cursorInfluence) {
-            const progress = 1 - Math.sqrt(d) / cursorInfluence;
-            shiftX = (cursor.current.x - baseX) * progress * 0.45;
-          }
-          const drawX = baseX + shiftX;
-          const yStart = 0;
-          const yEnd = height;
           ctx.strokeStyle = pickColorFromWeights(mix.grid, weights, i * 37);
           ctx.beginPath();
-          ctx.moveTo(drawX, yStart);
-          ctx.lineTo(drawX, yEnd);
+          const dxCursor = cx - baseX;
+          if (dxCursor * dxCursor < radiusSq) {
+            // Lens only the part of the line inside the circular field.
+            const half = Math.sqrt(radiusSq - dxCursor * dxCursor);
+            const yStart = Math.min(
+              height,
+              Math.max(
+                0,
+                Math.floor((cy - half) / GRID_SAMPLE_STEP) * GRID_SAMPLE_STEP,
+              ),
+            );
+            const yEnd = Math.max(
+              0,
+              Math.min(
+                height,
+                Math.ceil((cy + half) / GRID_SAMPLE_STEP) * GRID_SAMPLE_STEP,
+              ),
+            );
+            ctx.moveTo(baseX, 0);
+            ctx.lineTo(baseX, yStart);
+            for (let y = yStart; y <= yEnd; y += GRID_SAMPLE_STEP) {
+              gridBendInto(baseX, y, cx, cy, bend, radius);
+              ctx.lineTo(baseX + bend.dx, y + bend.dy);
+            }
+            gridBendInto(baseX, yEnd, cx, cy, bend, radius);
+            ctx.lineTo(baseX + bend.dx, yEnd + bend.dy);
+            ctx.lineTo(baseX, height);
+          } else {
+            ctx.moveTo(baseX, 0);
+            ctx.lineTo(baseX, height);
+          }
           ctx.stroke();
         }
         for (let i = 0; i < horizontalCount; i += 1) {
           const baseY = i * spacing;
-          // Shift line toward cursor
-          const dist = cursor.current.y - baseY;
-          const d = dist * dist;
-          let shiftY = 0;
-          if (d < cursorInfluence * cursorInfluence) {
-            const progress = 1 - Math.sqrt(d) / cursorInfluence;
-            shiftY = (cursor.current.y - baseY) * progress * 0.45;
-          }
-          const drawY = baseY + shiftY;
-          const xStart = 0;
-          const xEnd = width;
           ctx.strokeStyle = pickColorFromWeights(
             mix.grid,
             weights,
             i * 97 + 500,
           );
           ctx.beginPath();
-          ctx.moveTo(xStart, drawY);
-          ctx.lineTo(xEnd, drawY);
+          const dyCursor = cy - baseY;
+          if (dyCursor * dyCursor < radiusSq) {
+            // Lens only the part of the line inside the circular field.
+            const half = Math.sqrt(radiusSq - dyCursor * dyCursor);
+            const xStart = Math.min(
+              width,
+              Math.max(
+                0,
+                Math.floor((cx - half) / GRID_SAMPLE_STEP) * GRID_SAMPLE_STEP,
+              ),
+            );
+            const xEnd = Math.max(
+              0,
+              Math.min(
+                width,
+                Math.ceil((cx + half) / GRID_SAMPLE_STEP) * GRID_SAMPLE_STEP,
+              ),
+            );
+            ctx.moveTo(0, baseY);
+            ctx.lineTo(xStart, baseY);
+            for (let x = xStart; x <= xEnd; x += GRID_SAMPLE_STEP) {
+              gridBendInto(x, baseY, cx, cy, bend, radius);
+              ctx.lineTo(x + bend.dx, baseY + bend.dy);
+            }
+            gridBendInto(xEnd, baseY, cx, cy, bend, radius);
+            ctx.lineTo(xEnd + bend.dx, baseY + bend.dy);
+            ctx.lineTo(width, baseY);
+          } else {
+            ctx.moveTo(0, baseY);
+            ctx.lineTo(width, baseY);
+          }
           ctx.stroke();
         }
       }
     };
 
     const size = { width: 0, height: 0, dpr: 1 };
+
+    let needsPaint = true;
+    const markDirty = () => {
+      needsPaint = true;
+    };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -217,37 +265,66 @@ export function AmbientBackground() {
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-      paint();
+      needsPaint = true;
     };
 
     const mouseMove = (event: MouseEvent) => {
+      if (
+        event.clientX === cursor.current.x &&
+        event.clientY === cursor.current.y
+      ) {
+        return;
+      }
       cursor.current = {
         x: event.clientX,
         y: event.clientY,
       };
+      needsPaint = true;
     };
     window.addEventListener("mousemove", mouseMove);
 
     resize();
 
+    // Repaint only when the cursor or the look changed. Moving the cursor
+    // still paints every animation frame, so the lens follows at 60 fps.
+    let lastX = Number.NaN;
+    let lastY = Number.NaN;
+    let lastPattern: string | undefined;
+    let lastTheme: string | undefined;
     const animationLoop = () => {
-      paint();
+      const root = document.documentElement;
+      const pattern = root.dataset.pattern;
+      const theme = root.dataset.theme;
+      if (
+        needsPaint ||
+        cursor.current.x !== lastX ||
+        cursor.current.y !== lastY ||
+        pattern !== lastPattern ||
+        theme !== lastTheme
+      ) {
+        needsPaint = false;
+        lastX = cursor.current.x;
+        lastY = cursor.current.y;
+        lastPattern = pattern;
+        lastTheme = theme;
+        paint();
+      }
       rafRef = requestAnimationFrame(animationLoop);
     };
 
     requestAnimationFrame(animationLoop);
 
     window.addEventListener("resize", resize);
-    window.addEventListener("storage", paint);
-    window.addEventListener("symposium:background-mix", paint);
+    window.addEventListener("storage", markDirty);
+    window.addEventListener("symposium:background-mix", markDirty);
 
     return () => {
       runningRef.current = false;
       cancelAnimationFrame(rafRef);
       window.removeEventListener("mousemove", mouseMove);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("storage", paint);
-      window.removeEventListener("symposium:background-mix", paint);
+      window.removeEventListener("storage", markDirty);
+      window.removeEventListener("symposium:background-mix", markDirty);
     };
   }, [phone, isHydrated]);
 
