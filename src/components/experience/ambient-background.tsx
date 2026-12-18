@@ -16,8 +16,6 @@ const GRID_SPACING_DESKTOP = 88;
 const GRID_SPACING_PHONE = 64;
 const DOT_RADIUS_BASE = 1.25;
 
-const cursorX = 0;
-const cursorY = 0;
 const cursorInfluence = 150;
 
 function clampTheme(value: string | undefined): ThemeId {
@@ -96,8 +94,6 @@ export function AmbientBackground() {
     const context = canvas.getContext("2d");
     if (!context) return;
     const ctx = context;
-    const size = { width: 0, height: 0, dpr: 1 };
-    runningRef.current = false;
 
     const currentMix = () => {
       const saved = readSavedBackgroundMix();
@@ -126,22 +122,6 @@ export function AmbientBackground() {
         return dx * dx + dy * dy;
       };
 
-      // Perpendicular distance from cursor to vertical line at x=baseX
-      // For a vertical line, closest point is (baseX, cursor.current.y)
-      const verticalLineDistSq = (baseX: number) => {
-        const dx = cursor.current.x - baseX;
-        const dy = cursor.current.y - cursor.current.y; // = 0
-        return dx * dx;
-      };
-
-      // Perpendicular distance from cursor to horizontal line at y=baseY
-      // For a horizontal line, closest point is (cursor.current.x, baseY)
-      const horizontalLineDistSq = (baseY: number) => {
-        const dx = cursor.current.x - cursor.current.x; // = 0
-        const dy = cursor.current.y - baseY;
-        return dy * dy;
-      };
-
       if (pattern === "dots") {
         const spacing = compact ? DOT_SPACING_PHONE : DOT_SPACING_DESKTOP;
         const cols = Math.ceil(width / spacing) + 1;
@@ -154,14 +134,22 @@ export function AmbientBackground() {
             const baseY = row * spacing;
             const d = cursorDistSq(baseX, baseY);
             let radius = DOT_RADIUS_BASE;
-            if (d < cursorInfluence * cursorInfluence) {
+            let posX = baseX;
+            let posY = baseY;
+            if (d < cursorInfluence * cursorInfluence && d > 0.001) {
               // Expand dots near cursor, push away like ferrofluid
               const progress = 1 - Math.sqrt(d) / cursorInfluence;
-              radius = DOT_RADIUS_BASE * (1 + progress * 3);
+              radius = DOT_RADIUS_BASE * (1 + progress * 2.5);
+              // Push dot away from cursor
+              const dx = baseX - cursor.current.x;
+              const dy = baseY - cursor.current.y;
+              const push = progress * 14;
+              posX = baseX + (dx / Math.max(Math.sqrt(d), 0.001)) * push;
+              posY = baseY + (dy / Math.max(Math.sqrt(d), 0.001)) * push;
             }
             ctx.fillStyle = pickColorFromWeights(mix.dots, weights, index);
             ctx.beginPath();
-            ctx.arc(baseX, baseY, radius, 0, Math.PI * 2);
+            ctx.arc(posX, posY, radius, 0, Math.PI * 2);
             ctx.fill();
             index += 1;
           }
@@ -173,44 +161,50 @@ export function AmbientBackground() {
         const horizontalCount = Math.ceil(height / spacing) + 1;
         for (let i = 0; i < verticalCount; i += 1) {
           const baseX = i * spacing;
-          // Push grid lines toward cursor using true perpendicular distance
-          const d = verticalLineDistSq(baseX);
-          let offset = 0;
+          // Shift line toward cursor
+          const dist = cursor.current.x - baseX;
+          const d = dist * dist;
+          let shiftX = 0;
           if (d < cursorInfluence * cursorInfluence) {
             const progress = 1 - Math.sqrt(d) / cursorInfluence;
-            offset = progress * 30;
+            shiftX = (cursor.current.x - baseX) * progress * 0.45;
           }
-          const yStart = -offset;
-          const yEnd = height + offset;
+          const drawX = baseX + shiftX;
+          const yStart = 0;
+          const yEnd = height;
           ctx.strokeStyle = pickColorFromWeights(mix.grid, weights, i * 37);
           ctx.beginPath();
-          ctx.moveTo(baseX, yStart);
-          ctx.lineTo(baseX, yEnd);
+          ctx.moveTo(drawX, yStart);
+          ctx.lineTo(drawX, yEnd);
           ctx.stroke();
         }
         for (let i = 0; i < horizontalCount; i += 1) {
           const baseY = i * spacing;
-          // Push grid lines toward cursor using true perpendicular distance
-          const d = horizontalLineDistSq(baseY);
-          let offset = 0;
+          // Shift line toward cursor
+          const dist = cursor.current.y - baseY;
+          const d = dist * dist;
+          let shiftY = 0;
           if (d < cursorInfluence * cursorInfluence) {
             const progress = 1 - Math.sqrt(d) / cursorInfluence;
-            offset = progress * 30;
+            shiftY = (cursor.current.y - baseY) * progress * 0.45;
           }
-          const xStart = -offset;
-          const xEnd = width + offset;
+          const drawY = baseY + shiftY;
+          const xStart = 0;
+          const xEnd = width;
           ctx.strokeStyle = pickColorFromWeights(
             mix.grid,
             weights,
             i * 97 + 500,
           );
           ctx.beginPath();
-          ctx.moveTo(xStart, baseY);
-          ctx.lineTo(xEnd, baseY);
+          ctx.moveTo(xStart, drawY);
+          ctx.lineTo(xEnd, drawY);
           ctx.stroke();
         }
       }
     };
+
+    const size = { width: 0, height: 0, dpr: 1 };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -255,7 +249,7 @@ export function AmbientBackground() {
       window.removeEventListener("storage", paint);
       window.removeEventListener("symposium:background-mix", paint);
     };
-  }, [phone]);
+  }, [phone, isHydrated]);
 
   if (!isHydrated) {
     // During hydration, render canvas branch to match server HTML exactly
@@ -264,7 +258,9 @@ export function AmbientBackground() {
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 -z-10"
-          style={{ background: "var(--background-gradient, var(--background))" }}
+          style={{
+            background: "var(--background-gradient, var(--background))",
+          }}
         />
         <canvas
           ref={canvasRef}

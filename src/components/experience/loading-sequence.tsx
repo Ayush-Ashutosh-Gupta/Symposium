@@ -51,11 +51,11 @@ export function LoadingSequence() {
     // story. The hard cap still anchors to the first clock reading,
     // so a hung page can never hold the overlay past the cap.
     const t0 = performance.now();
-  const timers: number[] = [];
-  const at = (ms: number, fn: () => void) => {
-    const delay = Math.max(0, ms - (performance.now() - t0));
-    timers.push(window.setTimeout(fn, delay));
-  };
+    const timers: number[] = [];
+    const at = (ms: number, fn: () => void) => {
+      const delay = Math.max(0, ms - (performance.now() - t0));
+      timers.push(window.setTimeout(fn, delay));
+    };
 
     // No session memory – always play the full show on every visit.
     const startShow = () => {
@@ -242,15 +242,39 @@ export function LoadingSequence() {
             </radialGradient>
             {/* Lit bead: bright core, soft rim, so no orb reads as a hole. */}
             <radialGradient id="boot-orb-core">
-              <stop offset="0%" stopColor="var(--graph-node-dot)" stopOpacity="0.5" />
-              <stop offset="52%" stopColor="var(--graph-node-dot)" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="var(--graph-node-dot)" stopOpacity="0.05" />
+              <stop
+                offset="0%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.5"
+              />
+              <stop
+                offset="52%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.16"
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--graph-node-dot)"
+                stopOpacity="0.05"
+              />
             </radialGradient>
             {/* Royal blue bead for the I, bright core to a smooth rim. */}
             <radialGradient id="boot-orb-core-i">
-              <stop offset="0%" stopColor="oklch(0.84 0.12 250)" stopOpacity="1" />
-              <stop offset="46%" stopColor="oklch(0.62 0.23 264)" stopOpacity="1" />
-              <stop offset="100%" stopColor="oklch(0.5 0.22 266)" stopOpacity="1" />
+              <stop
+                offset="0%"
+                stopColor="oklch(0.84 0.12 250)"
+                stopOpacity="1"
+              />
+              <stop
+                offset="46%"
+                stopColor="oklch(0.62 0.23 264)"
+                stopOpacity="1"
+              />
+              <stop
+                offset="100%"
+                stopColor="oklch(0.5 0.22 266)"
+                stopOpacity="1"
+              />
             </radialGradient>
           </defs>
           {/* Two calm rings leave the seed like a quiet sonar ping. */}
@@ -355,9 +379,11 @@ export function LoadingSequence() {
             y1={BOOT_STAGE.cy + 84}
             x2={BOOT_STAGE.cx + 186}
             y2={BOOT_STAGE.cy + 84}
-            style={{
-              "--boot-rule-delay": `${t.wordLinksStartMs + 120}ms`,
-            } as React.CSSProperties}
+            style={
+              {
+                "--boot-rule-delay": `${t.wordLinksStartMs + 120}ms`,
+              } as React.CSSProperties
+            }
           />
         </svg>
       </div>
