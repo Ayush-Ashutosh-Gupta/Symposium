@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
 import { deleteEntityAction } from "@/app/(app)/workspace/actions";
@@ -20,6 +20,7 @@ import type { Stage2 } from "@/lib/entities/content";
 import type { EntityRecord } from "@/lib/entities/queries";
 import { draftObservation } from "@/lib/ai/service";
 import { resolveModelId } from "@/lib/ai/model-store";
+import { runObservationFlow } from "@/lib/ai/observation-flow";
 
 type WholeDraft = {
   stage1?: never;
@@ -52,6 +53,8 @@ export function DetailScreen({
   const [wholeBusy, setWholeBusy] = useState(false);
   const [wholeError, setWholeError] = useState<string | null>(null);
   const [wholeProgress, setWholeProgress] = useState(0);
+  const [wholeLabel, setWholeLabel] = useState("");
+  const autoStartedRef = useRef(false);
 
   function notify(label: string) {
     setNotices((current) =>
@@ -107,7 +110,8 @@ export function DetailScreen({
     if (wholeBusy) return;
     setWholeBusy(true);
     setWholeError(null);
-    setWholeProgress(5);
+    setWholeProgress(0);
+    setWholeLabel("Starting the Observation");
     try {
       const relatedTitles = guest
         ? guest.stats.entities.map((e) => e.title)
@@ -122,13 +126,82 @@ export function DetailScreen({
       ]
         .filter(Boolean)
         .join("\n\n");
-      const result = await draftObservation({
-        title: entity.title,
-        note: entity.note ?? "",
-        relatedTitles,
-        context: aiContext,
-        model: resolveModelId(),
-        onProgress: setWholeProgress,
+      const result = await runObservationFlow({
+        draft: (report) =>
+          draftObservation({
+            title: entity.title,
+            note: entity.note ?? "",
+            relatedTitles,
+            context: aiContext,
+            model: resolveModelId(),
+            onProgress: report,
+          }),
+        save: async (generated, step) => {
+          const draft = generated as unknown as WholeDraft;
+          if (guest) {
+            step(74, "Saving the Observation");
+            const saved = await guest.saveWholeObservation({
+              id: entity.id,
+              stage1: draft.stage1,
+              stage2: draft.stage2 as never,
+              tags: draft.tags,
+              summary: draft.summary,
+              selfString: draft.selfString,
+              relatedTitles: draft.relatedTitles,
+            });
+            return saved.ok
+              ? { ok: true }
+              : {
+                  ok: false,
+                  message: saved.message ?? "The Observation was not saved.",
+                };
+          }
+          const {
+            saveStage1Action,
+            saveStage2Action,
+            saveObservationExtrasAction,
+          } = await import("@/app/(app)/workspace/actions");
+          step(74, "Saving Stage 1");
+          const a = await saveStage1Action({
+            id: entity.id,
+            stage1: draft.stage1,
+          });
+          if (!a.ok) {
+            return {
+              ok: false,
+              message: a.message ?? "Stage 1 was not saved.",
+            };
+          }
+          step(84, "Saving hidden Stage 2");
+          const b = await saveStage2Action({
+            id: entity.id,
+            stage2: draft.stage2,
+          });
+          if (!b.ok) {
+            return {
+              ok: false,
+              message: b.message ?? "Stage 2 was not saved.",
+            };
+          }
+          step(93, "Saving tags, links and summary");
+          const extrasResult = await saveObservationExtrasAction({
+            id: entity.id,
+            tags: draft.tags,
+            summary: draft.summary,
+            selfString: draft.selfString,
+            relatedTitles: draft.relatedTitles,
+          });
+          return extrasResult.ok
+            ? { ok: true }
+            : {
+                ok: false,
+                message: extrasResult.message ?? "The details were not saved.",
+              };
+        },
+        onProgress: (update) => {
+          setWholeProgress(update.percent);
+          setWholeLabel(update.label);
+        },
       });
       if (!result.ok) {
         setWholeProgress(0);
@@ -137,59 +210,12 @@ export function DetailScreen({
         notify(msg);
         return;
       }
-      const draft = result.data as unknown as WholeDraft;
-      const warning = result.data.partial;
-      const saved = guest
-        ? await guest.saveWholeObservation({
-            id: entity.id,
-            stage1: draft.stage1,
-            stage2: draft.stage2 as never,
-            tags: draft.tags,
-            summary: draft.summary,
-            selfString: draft.selfString,
-            relatedTitles: draft.relatedTitles,
-          })
-        : await (async () => {
-            const {
-              saveStage1Action,
-              saveStage2Action,
-              saveObservationExtrasAction,
-            } = await import("@/app/(app)/workspace/actions");
-            setWholeProgress(88);
-            const a = await saveStage1Action({
-              id: entity.id,
-              stage1: draft.stage1,
-            });
-            if (!a.ok) return a;
-            setWholeProgress(93);
-            const b = await saveStage2Action({
-              id: entity.id,
-              stage2: draft.stage2,
-            });
-            if (!b.ok) return b;
-            setWholeProgress(97);
-            const extrasResult = await saveObservationExtrasAction({
-              id: entity.id,
-              tags: draft.tags,
-              summary: draft.summary,
-              selfString: draft.selfString,
-              relatedTitles: draft.relatedTitles,
-            });
-            return extrasResult;
-          })();
-      if (saved.ok) {
-        setWholeProgress(100);
-        notify(
-          warning ??
-            "Whole Observation made. Stage 1 is ready and Stage 2 stays hidden.",
-        );
-        router.refresh();
-      } else {
-        setWholeProgress(0);
-        const msg = saved.message ?? "Could not save the generated text.";
-        setWholeError(msg);
-        notify(msg);
-      }
+      setWholeProgress(100);
+      notify(
+        result.data.partial ??
+          "Whole Observation made. Stage 1 is ready and Stage 2 stays hidden.",
+      );
+      router.refresh();
     } catch {
       setWholeProgress(0);
       const msg =
@@ -198,9 +224,21 @@ export function DetailScreen({
       notify(msg);
     } finally {
       setWholeBusy(false);
-      window.setTimeout(() => setWholeProgress(0), 1200);
+      window.setTimeout(() => {
+        setWholeProgress(0);
+        setWholeLabel("");
+      }, 1200);
     }
   }
+
+  // An empty Observation makes itself on open: no second Generate click.
+  useEffect(() => {
+    if (!looksEmpty || autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    void generateWhole();
+    // Only when the entry first looks empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [looksEmpty]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -210,38 +248,41 @@ export function DetailScreen({
             Make the whole Observation in one step
           </h2>
           <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
-            One AI generation fills Stage 1 and saves Stage 2 hidden. You do not
-            need to ask again and again.
+            One AI generation fills Stage 1 and saves Stage 2 hidden. It starts
+            by itself and runs to the end, so there is no second Generate step.
           </p>
           {wholeError ? (
             <div role="alert" className="flex flex-col gap-2">
               <p className="text-xs leading-relaxed text-foreground/85">
                 {wholeError}
               </p>
+              <button
+                type="button"
+                disabled={wholeBusy}
+                onClick={() => void generateWhole()}
+                className="glass-raised sheen inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
+              >
+                {wholeBusy ? "Making…" : "Try again"}
+              </button>
             </div>
           ) : null}
-          <button
-            type="button"
-            disabled={wholeBusy}
-            onClick={() => void generateWhole()}
-            className="glass-raised sheen inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-border-strong/25 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
-          >
-            {wholeBusy
-              ? "Making…"
-              : wholeError
-                ? "Try again"
-                : "Generate whole Observation"}
-          </button>
           {wholeBusy || wholeProgress > 0 ? (
             <div className="flex w-full max-w-md flex-col gap-1.5">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+              <div
+                role="progressbar"
+                aria-label="Generating whole Observation"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={wholeProgress}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+              >
                 <div
                   className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
                   style={{ width: `${wholeProgress}%` }}
                 />
               </div>
               <span className="font-mono text-[0.6rem] tracking-[0.18em] text-muted-foreground uppercase">
-                Generating whole Observation… {wholeProgress}%
+                {wholeLabel || "Generating whole Observation"}… {wholeProgress}%
               </span>
             </div>
           ) : null}

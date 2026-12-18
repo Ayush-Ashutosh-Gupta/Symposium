@@ -8,6 +8,15 @@ import {
 } from "@/lib/theme/background-mix";
 import { type ThemeId } from "@/lib/theme/presets";
 import { GRID_LENS_RADIUS, gridBendInto } from "@/lib/theme/grid-lens";
+import {
+  MAX_STRING_THREADS,
+  STRING_RADIUS,
+  buildFloatDots,
+  floatDotPosition,
+  selectStringThreads,
+  type FloatDot,
+  type FloatDotPoint,
+} from "@/lib/theme/float-strings";
 import { useDevice } from "@/hooks/use-device";
 
 const MAX_DPR = 2;
@@ -51,7 +60,7 @@ export function AmbientBackground() {
   const glowRef = useRef<HTMLDivElement>(null);
   const device = useDevice();
   const phone = device !== "desktop";
-  const cursor = useRef({ x: 0, y: 0 });
+  const cursor = useRef({ x: 0, y: 0, seen: false });
   const [isHydrated, setIsHydrated] = useState(false);
   const didUpdateRef = useRef(false);
 
@@ -105,12 +114,18 @@ export function AmbientBackground() {
       );
     };
 
+    let floatDots: FloatDot[] = [];
+    let floatDotKey = "";
+    let dotPoints: FloatDotPoint[] = [];
+    let paletteKey = "";
+    const palette = { dot: "", glow: "", thread: "" };
+
     const paint = () => {
       const { width, height, dpr } = size;
       if (width === 0 || height === 0) return;
-      const mix = currentMix();
+      const rawPattern = document.documentElement.dataset.pattern;
       const pattern =
-        document.documentElement.dataset.pattern === "dots" ? "dots" : "grid";
+        rawPattern === "dots" || rawPattern === "strings" ? rawPattern : "grid";
       const compact = width < 640;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -125,6 +140,7 @@ export function AmbientBackground() {
       };
 
       if (pattern === "dots") {
+        const mix = currentMix();
         const spacing = compact ? DOT_SPACING_PHONE : DOT_SPACING_DESKTOP;
         const cols = Math.ceil(width / spacing) + 1;
         const rows = Math.ceil(height / spacing) + 1;
@@ -156,7 +172,95 @@ export function AmbientBackground() {
             index += 1;
           }
         }
+      } else if (pattern === "strings") {
+        const key = `${width}x${height}`;
+        if (floatDotKey !== key) {
+          floatDotKey = key;
+          floatDots = buildFloatDots(width, height);
+          dotPoints = floatDots.map(() => ({ x: 0, y: 0 }));
+        }
+        const themeKey = document.documentElement.dataset.theme ?? "";
+        if (paletteKey !== themeKey) {
+          paletteKey = themeKey;
+          const styles = getComputedStyle(document.documentElement);
+          const accent =
+            styles.getPropertyValue("--accent-signal").trim() || "currentColor";
+          const node =
+            styles.getPropertyValue("--graph-node-stroke").trim() ||
+            "currentColor";
+          const fg =
+            styles.getPropertyValue("--foreground").trim() || "currentColor";
+          palette.dot = `color-mix(in oklab, ${accent} 28%, ${node})`;
+          palette.glow = accent;
+          palette.thread = `color-mix(in oklab, ${accent} 55%, ${fg})`;
+        }
+        const t = performance.now() / 1000;
+        for (let i = 0; i < floatDots.length; i += 1) {
+          floatDotPosition(floatDots[i], t, dotPoints[i]);
+        }
+        // All floating dots in one path: cheap even on a large screen.
+        ctx.fillStyle = palette.dot;
+        ctx.globalAlpha = 0.52;
+        ctx.beginPath();
+        for (let i = 0; i < floatDots.length; i += 1) {
+          const p = dotPoints[i];
+          ctx.moveTo(p.x + floatDots[i].size, p.y);
+          ctx.arc(p.x, p.y, floatDots[i].size, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        if (cursor.current.seen) {
+          const cx = cursor.current.x;
+          const cy = cursor.current.y;
+          const threads = selectStringThreads(
+            dotPoints,
+            cx,
+            cy,
+            STRING_RADIUS,
+            MAX_STRING_THREADS,
+          );
+          ctx.lineCap = "round";
+          for (const thread of threads) {
+            const dx = cx - thread.x;
+            const dy = cy - thread.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const bow =
+              Math.min(10, len * 0.06) * (thread.index % 2 === 0 ? 1 : -1);
+            const mx = (thread.x + cx) / 2 + nx * bow;
+            const my = (thread.y + cy) / 2 + ny * bow;
+            ctx.beginPath();
+            ctx.moveTo(thread.x, thread.y);
+            ctx.quadraticCurveTo(mx, my, cx, cy);
+            // Soft glass glow, then a fine bright thread.
+            ctx.strokeStyle = palette.glow;
+            ctx.globalAlpha = 0.05 + 0.13 * thread.falloff;
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+            ctx.strokeStyle = palette.thread;
+            ctx.globalAlpha = 0.2 + 0.6 * thread.falloff;
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+          // Attached dots pick up a small accent halo.
+          ctx.fillStyle = palette.glow;
+          for (const thread of threads) {
+            ctx.globalAlpha = 0.18 + 0.42 * thread.falloff;
+            ctx.beginPath();
+            ctx.arc(
+              thread.x,
+              thread.y,
+              floatDots[thread.index].size + 1.3,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
       } else {
+        const mix = currentMix();
         const spacing = compact ? GRID_SPACING_PHONE : GRID_SPACING_DESKTOP;
         const weights = entryWeights(mix.grid);
         const verticalCount = Math.ceil(width / spacing) + 1;
@@ -278,15 +382,22 @@ export function AmbientBackground() {
       cursor.current = {
         x: event.clientX,
         y: event.clientY,
+        seen: true,
       };
       needsPaint = true;
     };
     window.addEventListener("mousemove", mouseMove);
+    const mouseLeave = () => {
+      if (!cursor.current.seen) return;
+      cursor.current = { ...cursor.current, seen: false };
+      needsPaint = true;
+    };
+    document.addEventListener("mouseleave", mouseLeave);
 
     resize();
 
-    // Repaint only when the cursor or the look changed. Moving the cursor
-    // still paints every animation frame, so the lens follows at 60 fps.
+    // Grid and dots repaint only when the cursor or the look changed. The
+    // floating strings pattern drifts all the time, so it paints each frame.
     let lastX = Number.NaN;
     let lastY = Number.NaN;
     let lastPattern: string | undefined;
@@ -297,6 +408,7 @@ export function AmbientBackground() {
       const theme = root.dataset.theme;
       if (
         needsPaint ||
+        pattern === "strings" ||
         cursor.current.x !== lastX ||
         cursor.current.y !== lastY ||
         pattern !== lastPattern ||
@@ -322,6 +434,7 @@ export function AmbientBackground() {
       runningRef.current = false;
       cancelAnimationFrame(rafRef);
       window.removeEventListener("mousemove", mouseMove);
+      document.removeEventListener("mouseleave", mouseLeave);
       window.removeEventListener("resize", resize);
       window.removeEventListener("storage", markDirty);
       window.removeEventListener("symposium:background-mix", markDirty);

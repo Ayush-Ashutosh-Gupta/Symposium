@@ -12,6 +12,7 @@ import {
 import {
   applyPattern,
   DEFAULT_PATTERN,
+  parsePattern,
   readSavedPattern,
   savePattern,
   type BackgroundPattern,
@@ -70,8 +71,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
       const painted = document.documentElement.dataset.pattern;
       const savedPattern =
-        (painted as BackgroundPattern | undefined) ?? readSavedPattern();
-      if (savedPattern === "dots") setPatternState("dots");
+        parsePattern(painted) ?? readSavedPattern() ?? DEFAULT_PATTERN;
+      if (savedPattern !== DEFAULT_PATTERN) setPatternState(savedPattern);
       const savedGradient = readSavedGradient();
       if (savedGradient) {
         applyGradient(savedGradient);

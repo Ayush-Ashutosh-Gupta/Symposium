@@ -15,16 +15,18 @@ const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
 const layout = readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8");
 
 describe("background pattern choice", () => {
-  it("offers exactly grid and dots, grid by default", () => {
-    expect(BACKGROUND_PATTERNS).toEqual(["grid", "dots"]);
+  it("offers grid, dots and strings, grid by default", () => {
+    expect(BACKGROUND_PATTERNS).toEqual(["grid", "dots", "strings"]);
     expect(DEFAULT_PATTERN).toBe("grid");
     expect(patternLabel("dots")).toBe("Dotted");
     expect(patternLabel("grid")).toBe("Grid");
+    expect(patternLabel("strings")).toBe("Strings");
   });
 
   it("parses only known patterns and keeps a versioned key", () => {
     expect(parsePattern("dots")).toBe("dots");
     expect(parsePattern("grid")).toBe("grid");
+    expect(parsePattern("strings")).toBe("strings");
     expect(parsePattern("waves")).toBeNull();
     expect(parsePattern(undefined)).toBeNull();
     expect(isPattern("dots")).toBe(true);
@@ -57,6 +59,7 @@ describe("background pattern choice", () => {
   it("applies the saved look before first paint", () => {
     expect(layout).toContain("symposium:pattern:v1");
     expect(layout).toContain("dataset.pattern");
+    expect(layout).toContain("strings");
     expect(layout).toContain("symposium:theme:v1");
     expect(layout).toContain("dataset.theme");
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Grid3x3, Grip } from "lucide-react";
+import { Grid3x3, Grip, Share2 } from "lucide-react";
 import { useTheme } from "@/components/theme/theme-provider";
 import {
   BACKGROUND_PATTERNS,
@@ -11,14 +11,17 @@ import { cn } from "@/lib/utils";
 const LABELS: Record<BackgroundPattern, string> = {
   grid: "Grid",
   dots: "Dotted",
+  strings: "Strings",
 };
 
 function Icon({ pattern }: { pattern: BackgroundPattern }) {
-  return pattern === "dots" ? (
-    <Grip className="size-3.5" aria-hidden="true" />
-  ) : (
-    <Grid3x3 className="size-3.5" aria-hidden="true" />
-  );
+  if (pattern === "dots") {
+    return <Grip className="size-3.5" aria-hidden="true" />;
+  }
+  if (pattern === "strings") {
+    return <Share2 className="size-3.5" aria-hidden="true" />;
+  }
+  return <Grid3x3 className="size-3.5" aria-hidden="true" />;
 }
 
 /**
