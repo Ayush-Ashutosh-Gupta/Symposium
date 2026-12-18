@@ -2018,6 +2018,17 @@ html[data-pattern="dots"] .ambient-pattern {
   opacity: 0.35;
 }
 
+html[data-pattern="strings"] .ambient-pattern {
+  background-image: radial-gradient(
+    circle at center,
+    var(--graph-node-stroke) 1.15px,
+    transparent 1.6px
+  );
+  background-size: 30px 30px;
+  background-position: 15px 15px;
+  opacity: 0.3;
+}
+
 /* Phones: the same patterns, a little tighter so they read at 390 px. */
 @media (max-width: 640px) {
   .ambient-pattern {

@@ -29,6 +29,8 @@ import {
   summariseAttachment,
 } from "@/lib/entities/attachment-files";
 import { uploadAttachmentAction } from "@/app/(app)/workspace/actions";
+import type { CreateEntityState } from "@/app/(app)/workspace/actions";
+import { runObservationFlow } from "@/lib/ai/observation-flow";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-border/10 bg-foreground/4 px-3.5 text-sm text-foreground transition-all duration-300 placeholder:text-muted-foreground/70 hover:border-border-strong/18 focus:border-border-strong/30 focus:bg-foreground/7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -46,6 +48,7 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
   const [generateWithAi, setGenerateWithAi] = useState(true);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProgress, setAiProgress] = useState(0);
+  const [aiLabel, setAiLabel] = useState("");
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -129,52 +132,166 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
 
     setSaving(true);
     setMessage(null);
+    const wantsAi = entityType === "observation" && generateWithAi;
+    const context = attachmentTextForContext(staged.map((s) => s.attachment));
+    let result: CreateEntityState | undefined;
     try {
-      // One click: make the AI draft first. If it fails, keep every input
-      // and show the clear message; nothing is saved without the draft.
-      const wantsAi = entityType === "observation" && generateWithAi;
-      let draft: Awaited<ReturnType<typeof draftObservation>> | null = null;
+      // One click makes and saves the whole Observation. The draft step
+      // retries a stalled or failed request by itself, then every save step
+      // runs to the end without another click.
       if (wantsAi) {
         setAiBusy(true);
-        setAiProgress(5);
-        const context = attachmentTextForContext(
-          staged.map((s) => s.attachment),
-        );
-        const r = await draftObservation({
-          title,
-          note,
-          relatedTitles: guest ? guest.stats.entities.map((e) => e.title) : [],
-          context,
-          model: resolveModelId(),
-          onProgress: setAiProgress,
+        setAiProgress(0);
+        setAiLabel("Starting the Observation");
+        const flow = await runObservationFlow({
+          draft: (report) =>
+            draftObservation({
+              title,
+              note,
+              relatedTitles: guest
+                ? guest.stats.entities.map((e) => e.title)
+                : [],
+              context,
+              model: resolveModelId(),
+              onProgress: report,
+            }),
+          save: async (draft, step) => {
+            if (guest) {
+              step(70, "Creating the entry");
+              const created = await guest.createEntity({
+                entityType,
+                title,
+                note,
+                stage1: draft.stage1,
+                stage2: draft.stage2,
+                tags: draft.tags,
+                summary: draft.summary,
+                selfString: draft.selfString,
+                relatedTitles: draft.relatedTitles,
+              });
+              if (created.status !== "saved" || !created.entityId) {
+                return {
+                  ok: false,
+                  message:
+                    created.message ?? "The entry was not saved. Try again.",
+                };
+              }
+              const { putGuestFile } =
+                await import("@/lib/guest/attachment-store");
+              for (let i = 0; i < staged.length; i += 1) {
+                const item = staged[i];
+                step(
+                  78 + Math.round(((i + 1) / staged.length) * 18),
+                  "Adding attachments",
+                );
+                await putGuestFile({
+                  id: item.attachment.id,
+                  blob: item.file,
+                  name: item.attachment.name,
+                  mimeType: item.attachment.mimeType,
+                });
+                await guest.addAttachment({
+                  id: created.entityId,
+                  attachment: item.attachment,
+                });
+              }
+              created.aiWarning = draft.partial;
+              result = created;
+              return { ok: true };
+            }
+            step(70, "Creating the entry");
+            const created = await createEntityAction({
+              entityType,
+              title,
+              note,
+              generateWithAi: false,
+              attachmentContextText: context,
+            });
+            if (created.status !== "saved" || !created.entityId) {
+              return {
+                ok: false,
+                message:
+                  created.message ?? "The entry was not saved. Try again.",
+              };
+            }
+            const id = created.entityId;
+            const {
+              saveStage1Action,
+              saveStage2Action,
+              saveObservationExtrasAction,
+            } = await import("@/app/(app)/workspace/actions");
+            step(78, "Saving Stage 1");
+            const stage1Saved = await saveStage1Action({
+              id,
+              stage1: draft.stage1,
+            });
+            if (!stage1Saved.ok) {
+              return {
+                ok: false,
+                message: stage1Saved.message ?? "Stage 1 was not saved.",
+              };
+            }
+            step(85, "Saving hidden Stage 2");
+            const stage2Saved = await saveStage2Action({
+              id,
+              stage2: draft.stage2,
+            });
+            if (!stage2Saved.ok) {
+              return {
+                ok: false,
+                message: stage2Saved.message ?? "Stage 2 was not saved.",
+              };
+            }
+            step(92, "Saving tags, links and summary");
+            const extrasSaved = await saveObservationExtrasAction({
+              id,
+              tags: draft.tags,
+              summary: draft.summary,
+              selfString: draft.selfString,
+              relatedTitles: draft.relatedTitles,
+            });
+            if (!extrasSaved.ok) {
+              return {
+                ok: false,
+                message: extrasSaved.message ?? "The details were not saved.",
+              };
+            }
+            for (let i = 0; i < staged.length; i += 1) {
+              const item = staged[i];
+              step(
+                94 + Math.round(((i + 1) / staged.length) * 5),
+                "Uploading attachments",
+              );
+              const base64 = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () =>
+                  resolve(String(reader.result ?? "").split(",")[1] ?? "");
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(item.file);
+              });
+              await uploadAttachmentAction({
+                entityId: id,
+                attachment: item.attachment,
+                fileBase64: base64,
+              });
+            }
+            created.aiWarning = draft.partial;
+            result = created;
+            return { ok: true };
+          },
+          onProgress: (update) => {
+            setAiProgress(update.percent);
+            setAiLabel(update.label);
+          },
         });
-        if (!r.ok) {
+        if (!flow.ok) {
           setAiProgress(0);
-          setMessage(r.message);
-          onError(r.message);
+          setMessage(flow.message);
+          onError(flow.message);
           return;
         }
-        draft = r;
-        setAiProgress(80);
-      }
-
-      let result;
-      if (guest) {
-        result = await guest.createEntity({
-          entityType,
-          title,
-          note,
-          ...(draft?.ok
-            ? {
-                stage1: draft.data.stage1,
-                stage2: draft.data.stage2,
-                tags: draft.data.tags,
-                summary: draft.data.summary,
-                selfString: draft.data.selfString,
-                relatedTitles: draft.data.relatedTitles,
-              }
-            : {}),
-        });
+      } else if (guest) {
+        result = await guest.createEntity({ entityType, title, note });
         if (result.status === "saved" && result.entityId) {
           const { putGuestFile } = await import("@/lib/guest/attachment-store");
           for (const item of staged) {
@@ -189,8 +306,6 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
               attachment: item.attachment,
             });
           }
-          if (draft?.ok) setAiProgress(100);
-          result.aiWarning = draft?.ok ? draft.data.partial : undefined;
         }
       } else {
         result = await createEntityAction({
@@ -198,38 +313,9 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
           title,
           note,
           generateWithAi: false,
-          attachmentContextText: attachmentTextForContext(
-            staged.map((s) => s.attachment),
-          ),
+          attachmentContextText: context,
         });
         if (result.status === "saved" && result.entityId) {
-          if (draft?.ok) {
-            setAiProgress(85);
-            const {
-              saveStage1Action,
-              saveStage2Action,
-              saveObservationExtrasAction,
-            } = await import("@/app/(app)/workspace/actions");
-            await saveStage1Action({
-              id: result.entityId,
-              stage1: draft.data.stage1,
-            });
-            setAiProgress(90);
-            await saveStage2Action({
-              id: result.entityId,
-              stage2: draft.data.stage2,
-            });
-            setAiProgress(95);
-            await saveObservationExtrasAction({
-              id: result.entityId,
-              tags: draft.data.tags,
-              summary: draft.data.summary,
-              selfString: draft.data.selfString,
-              relatedTitles: draft.data.relatedTitles,
-            });
-            result.aiWarning = draft.data.partial;
-            setAiProgress(100);
-          }
           for (const item of staged) {
             const base64 = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();
@@ -245,6 +331,12 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
             });
           }
         }
+      }
+      if (!result) {
+        setSaved(false);
+        setMessage("The entry was not saved. Try again.");
+        onError("The entry was not saved. Try again.");
+        return;
       }
       if (result.status === "saved") {
         const savedTitle = title.trim();
@@ -273,7 +365,10 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
     } finally {
       setSaving(false);
       setAiBusy(false);
-      window.setTimeout(() => setAiProgress(0), 800);
+      window.setTimeout(() => {
+        setAiProgress(0);
+        setAiLabel("");
+      }, 800);
     }
   }
 
@@ -502,16 +597,23 @@ export function CapturePanel({ onSaved, onError, onCreated, guest }: Props) {
         </label>
       ) : null}
 
-      {aiBusy ? (
+      {aiBusy || aiProgress > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+          <div
+            role="progressbar"
+            aria-label="Generating whole Observation"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={aiProgress}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+          >
             <div
               className="h-full rounded-full bg-[var(--accent-signal)] transition-all duration-300"
               style={{ width: `${aiProgress}%` }}
             />
           </div>
           <span className="font-mono text-[0.6rem] tracking-[0.18em] text-muted-foreground uppercase">
-            Generating whole Observation… {aiProgress}%
+            {aiLabel || "Generating whole Observation"}… {aiProgress}%
           </span>
         </div>
       ) : null}

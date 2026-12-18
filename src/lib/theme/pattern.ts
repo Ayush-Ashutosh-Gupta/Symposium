@@ -7,9 +7,13 @@
  * highlight.
  */
 
-export type BackgroundPattern = "grid" | "dots";
+export type BackgroundPattern = "grid" | "dots" | "strings";
 
-export const BACKGROUND_PATTERNS: BackgroundPattern[] = ["grid", "dots"];
+export const BACKGROUND_PATTERNS: BackgroundPattern[] = [
+  "grid",
+  "dots",
+  "strings",
+];
 
 export const DEFAULT_PATTERN: BackgroundPattern = "grid";
 
@@ -17,7 +21,7 @@ export const DEFAULT_PATTERN: BackgroundPattern = "grid";
 export const PATTERN_STORAGE_KEY = "symposium:pattern:v1";
 
 export function isPattern(value: unknown): value is BackgroundPattern {
-  return value === "grid" || value === "dots";
+  return value === "grid" || value === "dots" || value === "strings";
 }
 
 export function parsePattern(value: unknown): BackgroundPattern | null {
@@ -25,7 +29,9 @@ export function parsePattern(value: unknown): BackgroundPattern | null {
 }
 
 export function patternLabel(pattern: BackgroundPattern): string {
-  return pattern === "dots" ? "Dotted" : "Grid";
+  if (pattern === "dots") return "Dotted";
+  if (pattern === "strings") return "Strings";
+  return "Grid";
 }
 
 /** Read the saved choice. Client only. */

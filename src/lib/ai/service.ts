@@ -22,6 +22,7 @@ import {
   comparisonCompletenessError,
   type Comparison,
 } from "@/lib/entities/comparison";
+import { runWithRetry, type RetryOptions } from "@/lib/ai/observation-flow";
 
 export {
   comparisonDraftSchema,
@@ -138,15 +139,32 @@ function isStage1Complete(stage1: Stage1Draft): boolean {
   );
 }
 
+/** One AI request with automatic retries on stalls and failures. */
+async function askJsonResilient(
+  system: string,
+  user: string,
+  model: string | undefined,
+  askImpl: AskJson,
+  retry?: RetryOptions,
+): Promise<AiResult<unknown>> {
+  return runWithRetry(() => askImpl(system, user, model), retry) as Promise<
+    AiResult<unknown>
+  >;
+}
+
 /** One attempt at the whole Observation, reporting progress 0-100. */
-async function draftObservationOnce(input: {
-  title: string;
-  note?: string;
-  relatedTitles?: string[];
-  context?: string;
-  model?: string;
-  onProgress?: (value: number) => void;
-}): Promise<AiResult<ObservationDraft>> {
+async function draftObservationOnce(
+  input: {
+    title: string;
+    note?: string;
+    relatedTitles?: string[];
+    context?: string;
+    model?: string;
+    onProgress?: (value: number) => void;
+  },
+  askImpl: AskJson = askJson,
+  retry?: RetryOptions,
+): Promise<AiResult<ObservationDraft>> {
   const progress = input.onProgress;
   const note = (input.note ?? "").trim();
   const related = (input.relatedTitles ?? [])
@@ -156,17 +174,17 @@ async function draftObservationOnce(input: {
   const userText = `Topic: ${input.title}${note ? `\nNote: ${note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting related entries in this workspace (use exact titles): ${related.join(" | ")}` : ""}`;
   const startedAt = Date.now();
   progress?.(15);
-  const result = await askJson(
+  const result = await askJsonResilient(
     systemPromptForObservation(),
     userText,
     input.model,
+    askImpl,
+    retry,
   );
   progress?.(50);
-  // One click means one server call. If it failed after the server tried its
-  // free model chain, stop here with the server's message instead of
-  // cascading into more calls that would overrun the request budget.
+  // Each request above already retried itself on a stall or failure. If it
+  // still failed, stop with the plain message instead of repeating the step.
   if (!result.ok) {
-    progress?.(0);
     return result;
   }
   {
@@ -195,7 +213,6 @@ async function draftObservationOnce(input: {
   // The fallback steps each make their own server call. Only start them
   // while enough of the browser deadline is left to finish them.
   if (Date.now() - startedAt > 25_000) {
-    progress?.(0);
     return {
       ok: false,
       message:
@@ -204,20 +221,36 @@ async function draftObservationOnce(input: {
   }
   progress?.(55);
   const [s1, extrasDraft] = await Promise.all([
-    draftStage1(input.title, input.context, input.model),
-    draftObservationExtras({ ...input, context: input.context }),
+    draftStage1(input.title, input.context, input.model, askImpl, retry),
+    draftObservationExtras(
+      { ...input, context: input.context },
+      askImpl,
+      retry,
+    ),
   ]);
   progress?.(70);
   if (isTerminalResult(s1)) return s1 as AiResult<ObservationDraft>;
   if (isTerminalResult(extrasDraft)) {
     return extrasDraft as AiResult<ObservationDraft>;
   }
-  let s2 = await draftStage2(input.title, input.context, input.model);
+  let s2 = await draftStage2(
+    input.title,
+    input.context,
+    input.model,
+    askImpl,
+    retry,
+  );
   progress?.(82);
   if (isTerminalResult(s2)) return s2 as AiResult<ObservationDraft>;
   if (s2.ok && !isComplete(s2.data)) {
     progress?.(86);
-    s2 = await draftStage2(input.title, input.context, input.model);
+    s2 = await draftStage2(
+      input.title,
+      input.context,
+      input.model,
+      askImpl,
+      retry,
+    );
     progress?.(90);
   }
   const extras = extrasDraft.ok
@@ -258,20 +291,32 @@ export async function draftObservation(input: {
   context?: string;
   model?: string;
   onProgress?: (value: number) => void;
+  /** Test hook: replaces the browser transport. */
+  ask?: AskJson;
+  /** Test hook: retry timing and attempt count. */
+  retry?: RetryOptions;
 }): Promise<AiResult<ObservationDraft>> {
   input.onProgress?.(5);
-  const result = await draftObservationOnce(input);
-  input.onProgress?.(result.ok ? 100 : 0);
+  const result = await draftObservationOnce(
+    input,
+    input.ask ?? askJson,
+    input.retry,
+  );
+  if (result.ok) input.onProgress?.(100);
   return result;
 }
 
-async function draftObservationExtras(input: {
-  title: string;
-  note?: string;
-  relatedTitles?: string[];
-  context?: string;
-  model?: string;
-}): Promise<
+async function draftObservationExtras(
+  input: {
+    title: string;
+    note?: string;
+    relatedTitles?: string[];
+    context?: string;
+    model?: string;
+  },
+  askImpl: AskJson = askJson,
+  retry?: RetryOptions,
+): Promise<
   AiResult<{
     tags: string[];
     summary: string;
@@ -283,10 +328,12 @@ async function draftObservationExtras(input: {
     .map((title) => title.trim())
     .filter(Boolean)
     .slice(0, 40);
-  const result = await askJson(
+  const result = await askJsonResilient(
     `Suggest tags and connections for one Observation. ${JSON_RULES} Keys: tags (3 to 5 short lowercase single words from the topic, no spaces), summary (1 sentence), selfString ({title, interpretation}; one tentative personal connection, editable), relatedTitles (exact titles from the list only with a shared claim, or []). Link only when the entries truly share a tag, a word in both texts, a source, or a Connection. Quote the shared word inside double quotes in the shared field. If unsure, leave relatedTitles empty.`,
     `Topic: ${input.title}${input.note ? `\nNote: ${input.note}` : ""}${contextBlock(input.context)}${related.length ? `\nExisting entries: ${related.join(" | ")}` : ""}`,
     input.model,
+    askImpl,
+    retry,
   );
   if (!result.ok) return result;
   const parsed = observationDraftSchema.safeParse(result.data);
@@ -413,11 +460,15 @@ export async function draftStage1(
   title: string,
   context?: string,
   model?: string,
+  askImpl: AskJson = askJson,
+  retry?: RetryOptions,
 ): Promise<AiResult<Stage1Draft>> {
-  const result = await askJson(
+  const result = await askJsonResilient(
     `You write heuristic introductions that invite curiosity. ${JSON_RULES} ${CONTEXT_RULE} Fields: hook (a short conceptual hook), centralQuestion (one central problem), questions (list of investigative questions), initialUnderstanding (a gentle first explanation), reasonsToInvestigate (list).`,
     `Topic: ${title}${contextBlock(context)}`,
     model,
+    askImpl,
+    retry,
   );
   if (!result.ok) return result;
   const parsed = stage1DraftSchema.safeParse(result.data);
@@ -434,12 +485,16 @@ export async function draftStage2(
   title: string,
   context?: string,
   model?: string,
+  askImpl: AskJson = askJson,
+  retry?: RetryOptions,
 ): Promise<AiResult<Stage2Draft>> {
   const ask = async () => {
-    const result = await askJson(
+    const result = await askJsonResilient(
       `You write deep explanations. ${JSON_RULES} ${CONTEXT_RULE} Fields: explanation (a full paragraph, at least 40 characters), principles (list), mechanisms, history, mathematics, applications (list), examples (list), relatedConcepts (list), furtherQuestions (list), sources (list of {label,url}; leave empty unless you are certain of the URL).`,
       `Topic: ${title}${contextBlock(context)}`,
       model,
+      askImpl,
+      retry,
     );
     if (!result.ok) return result;
     const parsed = stage2DraftSchema.safeParse(result.data);

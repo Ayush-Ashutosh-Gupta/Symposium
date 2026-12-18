@@ -13,12 +13,13 @@ import {
   clampPos,
   fitTransform,
   layoutCards,
-  linkAnchors,
   linkPath,
   type CardPos,
   type SavedLayout,
 } from "@/lib/canvas/layout";
 import { buildCanvasModel, type CanvasCard } from "@/lib/canvas/model";
+import { webNodeSize, webThreadsForLinks } from "@/lib/canvas/web-view";
+import { useThemeOptional } from "@/components/theme/theme-provider";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -41,62 +42,6 @@ function linkKey(sourceId: string, targetId: string): string {
   return sourceId < targetId
     ? `${sourceId}|${targetId}`
     : `${targetId}|${sourceId}`;
-}
-
-type Point = { x: number; y: number };
-
-type WebStrands = {
-  main: string;
-  left: string;
-  right: string;
-  rungs: { x1: number; y1: number; x2: number; y2: number }[];
-};
-
-function quadPoint(p0: Point, c: Point, p1: Point, t: number): Point {
-  const u = 1 - t;
-  return {
-    x: u * u * p0.x + 2 * u * t * c.x + t * t * p1.x,
-    y: u * u * p0.y + 2 * u * t * c.y + t * t * p1.y,
-  };
-}
-
-/**
- * Silk for one thread: a bowed main cord, two flanking filaments that pinch
- * at the anchors, and short cross threads stitched along the curve. All of
- * it is plain geometry, so the web stays crisp at any zoom.
- */
-function buildWebStrands(from: Point, to: Point, sag: number): WebStrands {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  const cx = (from.x + to.x) / 2;
-  const cy = (from.y + to.y) / 2 + sag;
-  const control = { x: cx, y: cy };
-  const off = Math.min(10, 3.5 + len * 0.04);
-  const main = `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
-  const left = `M ${from.x} ${from.y} Q ${cx + nx * off * 2} ${cy + ny * off * 2} ${to.x} ${to.y}`;
-  const right = `M ${from.x} ${from.y} Q ${cx - nx * off * 2} ${cy - ny * off * 2} ${to.x} ${to.y}`;
-  const count = Math.max(3, Math.min(7, Math.round(len / 68)));
-  const rungs: WebStrands["rungs"] = [];
-  for (let i = 1; i <= count; i++) {
-    const t = i / (count + 1);
-    const p = quadPoint(from, control, to, t);
-    const tx = 2 * (1 - t) * (cx - from.x) + 2 * t * (to.x - cx);
-    const ty = 2 * (1 - t) * (cy - from.y) + 2 * t * (to.y - cy);
-    const tl = Math.hypot(tx, ty) || 1;
-    const rnx = -ty / tl;
-    const rny = tx / tl;
-    const half = off * 0.9;
-    rungs.push({
-      x1: p.x - rnx * half,
-      y1: p.y - rny * half,
-      x2: p.x + rnx * half,
-      y2: p.y + rny * half,
-    });
-  }
-  return { main, left, right, rungs };
 }
 
 /**
@@ -199,8 +144,11 @@ export function CanvasScreen({
   });
   const pinchRef = useRef<{ dist: number; scale: number } | null>(null);
 
-  const cursorRef = useRef({ x: 0, y: 0 });
-  const rafRef = useRef<number>(0);
+  const chipElsRef = useRef(new Map<string, SVGGElement>());
+  const webDirtyRef = useRef(true);
+  const webRequestDrawRef = useRef<() => void>(() => {});
+  const themeCtx = useThemeOptional();
+  const themeId = themeCtx?.theme ?? "";
 
   const [view, setView] = useState<"canvas" | "list">(() => {
     if (typeof window === "undefined") return "canvas";
@@ -286,6 +234,8 @@ export function CanvasScreen({
   const liveRef = useRef(live);
   useEffect(() => {
     liveRef.current = live;
+    webDirtyRef.current = true;
+    webRequestDrawRef.current();
   }, [live]);
   const transformRef = useRef(transform);
   useEffect(() => {
@@ -332,16 +282,17 @@ export function CanvasScreen({
   }, []);
 
   /*
-   * Web view silk lives on one canvas behind the chips. It paints when the
-   * transform changes (pointer moves) and on theme/selection change.
-   * Uses one requestAnimationFrame loop for pointer-driven updates so the
-   * strands ride the GPU pan without per-frame repaints. Never uses shadows
-   * or blur. Cursor attraction is applied as a lightweight transform.
+   * Web view threads live on one canvas behind the nodes and chips. The draw
+   * loop reads the live positions every frame, so a dragged node pulls its
+   * threads in real time. It repaints only when something changed: a drag,
+   * a new live layout, selection or theme. No blur filters or shadows.
    */
   useEffect(() => {
     if (!webMode) return;
     const canvas = webCanvasRef.current;
     if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, Math.round(bounds.w * dpr));
@@ -351,126 +302,114 @@ export function CanvasScreen({
       canvas.height = ch;
     }
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const styles = getComputedStyle(document.documentElement);
+    const accent =
+      styles.getPropertyValue("--accent-signal").trim() || "currentColor";
+    const foreground =
+      styles.getPropertyValue("--foreground").trim() || "currentColor";
+    const edge = styles.getPropertyValue("--graph-edge").trim() || foreground;
+    const underColor = `color-mix(in oklab, ${accent} 50%, ${foreground})`;
+    const glowColor = `color-mix(in oklab, ${accent} 62%, ${foreground})`;
+    const threadColor = `color-mix(in oklab, ${edge} 58%, ${foreground} 42%)`;
 
-    // Cursor position for strand attraction (canvas-relative)
-    cursorRef.current = { x: bounds.w / 2, y: bounds.h / 2 };
-    const cursor = cursorRef.current;
-    const attract = (px: number, py: number, cx: number, cy: number) => {
-      const dx = px - cx;
-      const dy = py - cy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const force = Math.min(1, dist / 200);
-      const offset = force * 30; // pixels to shift node toward cursor
-      const nx = cx + (dx / dist) * offset;
-      const ny = cy + (dy / dist) * offset;
-      return { x: nx, y: ny };
+    const radiusById = new Map<string, number>();
+    for (const card of model.cards) {
+      radiusById.set(card.id, webNodeSize(card.linkCount) / 2);
+    }
+
+    let raf = 0;
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(draw);
     };
-
     const draw = () => {
+      raf = 0;
+      if (!webDirtyRef.current) return;
+      webDirtyRef.current = false;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, bounds.w, bounds.h);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      const styles = getComputedStyle(document.documentElement);
-      const accent =
-        styles.getPropertyValue("--accent-signal").trim() || "currentColor";
-      const foreground =
-        styles.getPropertyValue("--foreground").trim() || "currentColor";
-      const edge =
-        styles.getPropertyValue("--graph-edge").trim() || "currentColor";
-      const mix = (p: number) => {
-        ctx.strokeStyle = `color-mix(in oklab, ${accent} ${p}%, ${foreground})`;
-        return ctx.strokeStyle;
-      };
-      const underColor = mix(50);
-      const glowColor = mix(62);
-      const cordColor = `color-mix(in oklab, ${edge} 55%, ${foreground} 45%)`;
+      const threads = webThreadsForLinks(
+        model.links,
+        liveRef.current,
+        radiusById,
+      );
 
-      model.links.forEach((link, index) => {
-        const a = live.get(link.sourceId);
-        const b = live.get(link.targetId);
-        if (!a || !b) return;
-        // Attract anchors toward cursor for subtle cursor interaction
-        const a2 = attract(a.x, a.y, cursor.x, cursor.y);
-        const b2 = attract(b.x, b.y, cursor.x, cursor.y);
-        const anchors = linkAnchors(
-          { ...a2, w: CARD_W, h: CARD_H },
-          { ...b2, w: CARD_W, h: CARD_H },
-        );
-        const sag = Math.min(
-          80,
-          Math.hypot(
-            anchors.to.x - anchors.from.x,
-            anchors.to.y - anchors.from.y,
-          ) * 0.16,
-        );
-        const strands = buildWebStrands(anchors.from, anchors.to, sag);
+      threads.forEach(({ link, thread }, index) => {
         const key = linkKey(link.sourceId, link.targetId);
+        const chip = chipElsRef.current.get(key);
+        if (chip) {
+          chip.setAttribute(
+            "transform",
+            `translate(${thread.label.x},${thread.label.y})`,
+          );
+        }
         const active =
           selectedLink === key ||
           selectedId === link.sourceId ||
           selectedId === link.targetId;
-        const main = new Path2D(strands.main);
-
-        // Wide low-alpha glows replace SVG blur filters and drop shadows.
+        const trace = () => {
+          ctx.beginPath();
+          ctx.moveTo(thread.start.x, thread.start.y);
+          ctx.quadraticCurveTo(
+            thread.control.x,
+            thread.control.y,
+            thread.end.x,
+            thread.end.y,
+          );
+        };
+        // Wide low-alpha glass glow, then the fine thread and a soft pulse.
+        trace();
         ctx.strokeStyle = underColor;
-        ctx.globalAlpha = active ? 0.26 : 0.2;
-        ctx.lineWidth = 13;
-        ctx.stroke(main);
-
-        ctx.strokeStyle = glowColor;
-        ctx.globalAlpha = active ? 0.4 : 0.32;
-        ctx.lineWidth = 5.5;
-        ctx.stroke(main);
-
-        ctx.strokeStyle = cordColor;
-        ctx.globalAlpha = active ? 1 : 0.6;
-        ctx.lineWidth = 1.15;
-        ctx.stroke(new Path2D(strands.left));
-        ctx.stroke(new Path2D(strands.right));
-
-        ctx.globalAlpha = active ? 0.9 : 0.48;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (const rung of strands.rungs) {
-          ctx.moveTo(rung.x1, rung.y1);
-          ctx.lineTo(rung.x2, rung.y2);
-        }
+        ctx.globalAlpha = active ? 0.24 : 0.14;
+        ctx.lineWidth = 10;
         ctx.stroke();
 
-        ctx.strokeStyle = active ? accent : cordColor;
-        ctx.globalAlpha = active ? 1 : 0.66;
-        ctx.lineWidth = active ? 3.5 : 2.4;
-        ctx.stroke(main);
+        trace();
+        ctx.strokeStyle = glowColor;
+        ctx.globalAlpha = active ? 0.36 : 0.22;
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = active ? accent : threadColor;
+        ctx.globalAlpha = active ? 1 : 0.72;
+        ctx.lineWidth = active ? 2.2 : 1.25;
+        ctx.stroke();
 
         ctx.strokeStyle = accent;
-        ctx.globalAlpha = active ? 0.55 : 0.3;
-        ctx.lineWidth = 1.7;
-        ctx.setLineDash([14, 58]);
+        ctx.globalAlpha = active ? 0.55 : 0.26;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([10, 46]);
         ctx.lineDashOffset = index * 13;
-        ctx.stroke(main);
+        trace();
+        ctx.stroke();
         ctx.setLineDash([]);
       });
       ctx.globalAlpha = 1;
-      rafRef.current = requestAnimationFrame(draw);
+      if (webDirtyRef.current) schedule();
     };
 
-    draw();
+    webRequestDrawRef.current = () => {
+      webDirtyRef.current = true;
+      schedule();
+    };
+    webDirtyRef.current = true;
+    schedule();
     return () => {
-      window.removeEventListener("mousemove", () => {});
-      cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(raf);
+      webRequestDrawRef.current = () => {};
     };
   }, [
     webMode,
-    live,
     bounds.w,
     bounds.h,
     model.links,
+    model.cards,
     selectedId,
     selectedLink,
+    themeId,
   ]);
 
   // Escape clears the open card detail (and link detail), like the
@@ -646,10 +585,19 @@ export function CanvasScreen({
         bounds,
       );
       liveRef.current.set(drag.cardId, next);
+      webDirtyRef.current = true;
+      webRequestDrawRef.current();
       const el = cardElsRef.current.get(drag.cardId);
       if (el) {
-        el.style.left = `${next.x}px`;
-        el.style.top = `${next.y}px`;
+        if (webMode) {
+          const card = model.cards.find((c) => c.id === drag.cardId);
+          const size = webNodeSize(card?.linkCount ?? 0);
+          el.style.left = `${next.x + CARD_W / 2 - size / 2}px`;
+          el.style.top = `${next.y + CARD_H / 2 - size / 2}px`;
+        } else {
+          el.style.left = `${next.x}px`;
+          el.style.top = `${next.y}px`;
+        }
       }
     } else {
       paintTransform({
@@ -1034,6 +982,10 @@ export function CanvasScreen({
                           />
                         ) : null}
                         <g
+                          ref={(el) => {
+                            if (el) chipElsRef.current.set(key, el);
+                            else chipElsRef.current.delete(key);
+                          }}
                           transform={`translate(${chip.x},${chip.y})`}
                           className="pointer-events-auto cursor-pointer"
                           role="button"
@@ -1106,7 +1058,7 @@ export function CanvasScreen({
                       const cy = pos.y + CARD_H / 2;
                       const active = card.id === selectedId;
                       // Heavier nodes for the hubs: each link adds weight.
-                      const size = 32 + Math.min(card.linkCount, 7) * 4.5;
+                      const size = webNodeSize(card.linkCount);
                       return (
                         <article
                           key={card.id}
