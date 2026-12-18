@@ -8,10 +8,7 @@ import {
   type WebNode,
 } from "@/lib/boot/scene";
 
-const BOOT_KEY = "symposium:booted";
-
-/*
- * Built once per module load. The scene is pure data, so sharing it is
+/* Built once per module load. The scene is pure data, so sharing it is
  * safe and keeps render free of refs.
  */
 const SCENE = buildBootScene();
@@ -23,37 +20,8 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-function hasSeenBoot(): boolean {
-  try {
-    return sessionStorage.getItem(BOOT_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markBooted(): void {
-  try {
-    sessionStorage.setItem(BOOT_KEY, "1");
-  } catch {
-    // Storage blocked: the intro simply plays again next load.
-  }
-  document.documentElement.dataset.booted = "true";
-}
-
 type Phase = "waiting" | "loading" | "leaving" | "done";
 
-/**
- * First-load sequence. One orb drifts to the centre, strings grow a
- * web of orbs in three waves, a few orbs fall away, and the rest slide
- * into the word Symposium made of orbs and thin strings. It plays
- * once per browser session; the pre-paint script in the root layout
- * hides the overlay at once when the session already saw it.
- *
- * Reliability: every path ends. Timers target absolute deadlines, so
- * a late script only shortens the show. A tap or key press skips, a
- * hard timer caps the whole thing, and the CSS fallback in
- * globals.css fades the overlay away even if this script never runs.
- */
 export function LoadingSequence() {
   const scene = SCENE;
 
@@ -73,7 +41,6 @@ export function LoadingSequence() {
     const finish = () => {
       if (doneRef.current) return;
       doneRef.current = true;
-      markBooted();
       setPhase("done");
     };
 
@@ -84,29 +51,22 @@ export function LoadingSequence() {
     // story. The hard cap still anchors to the first clock reading,
     // so a hung page can never hold the overlay past the cap.
     const t0 = performance.now();
+  const timers: number[] = [];
+  const at = (ms: number, fn: () => void) => {
+    const delay = Math.max(0, ms - (performance.now() - t0));
+    timers.push(window.setTimeout(fn, delay));
+  };
 
-    if (hasSeenBoot()) {
-      markBooted();
-      const frame = window.requestAnimationFrame(() => setPhase("done"));
-      return () => window.cancelAnimationFrame(frame);
-    }
-
-    const timers: number[] = [];
-    // Fire at an absolute point on the timeline. A script that starts
-    // late fires sooner, never later than the hard cap.
-    const at = (targetMs: number, fn: () => void) => {
-      const delay = Math.max(0, targetMs - (performance.now() - t0));
-      timers.push(window.setTimeout(fn, delay));
-    };
-
-    // The clock keeps its first reading: late gate opening plays the
-    // parts of the story that still fit, shorter, never longer.
+    // No session memory – always play the full show on every visit.
     const startShow = () => {
       setPhase("loading");
       if (reduced) {
-        at(BOOT_TIMELINE.reducedLeaveMs, () => setPhase("leaving"));
-        at(BOOT_TIMELINE.reducedDoneMs, finish);
-        at(BOOT_TIMELINE.hardCapMs, finish);
+        const reducedLeaveMs = BOOT_TIMELINE.reducedLeaveMs;
+        const reducedDoneMs = BOOT_TIMELINE.reducedDoneMs;
+        const hardCapMs = BOOT_TIMELINE.hardCapMs;
+        at(reducedLeaveMs, () => setPhase("leaving"));
+        at(reducedDoneMs, finish);
+        at(hardCapMs, finish);
         return;
       }
       at(BOOT_TIMELINE.leaveAtMs, () => setPhase("leaving"));
@@ -282,39 +242,15 @@ export function LoadingSequence() {
             </radialGradient>
             {/* Lit bead: bright core, soft rim, so no orb reads as a hole. */}
             <radialGradient id="boot-orb-core">
-              <stop
-                offset="0%"
-                stopColor="var(--graph-node-dot)"
-                stopOpacity="0.5"
-              />
-              <stop
-                offset="52%"
-                stopColor="var(--graph-node-dot)"
-                stopOpacity="0.16"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--graph-node-dot)"
-                stopOpacity="0.05"
-              />
+              <stop offset="0%" stopColor="var(--graph-node-dot)" stopOpacity="0.5" />
+              <stop offset="52%" stopColor="var(--graph-node-dot)" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="var(--graph-node-dot)" stopOpacity="0.05" />
             </radialGradient>
             {/* Royal blue bead for the I, bright core to a smooth rim. */}
             <radialGradient id="boot-orb-core-i">
-              <stop
-                offset="0%"
-                stopColor="oklch(0.84 0.12 250)"
-                stopOpacity="1"
-              />
-              <stop
-                offset="46%"
-                stopColor="oklch(0.62 0.23 264)"
-                stopOpacity="1"
-              />
-              <stop
-                offset="100%"
-                stopColor="oklch(0.5 0.22 266)"
-                stopOpacity="1"
-              />
+              <stop offset="0%" stopColor="oklch(0.84 0.12 250)" stopOpacity="1" />
+              <stop offset="46%" stopColor="oklch(0.62 0.23 264)" stopOpacity="1" />
+              <stop offset="100%" stopColor="oklch(0.5 0.22 266)" stopOpacity="1" />
             </radialGradient>
           </defs>
           {/* Two calm rings leave the seed like a quiet sonar ping. */}
@@ -419,14 +355,20 @@ export function LoadingSequence() {
             y1={BOOT_STAGE.cy + 84}
             x2={BOOT_STAGE.cx + 186}
             y2={BOOT_STAGE.cy + 84}
-            style={
-              {
-                "--boot-rule-delay": `${t.wordLinksStartMs + 120}ms`,
-              } as React.CSSProperties
-            }
+            style={{
+              "--boot-rule-delay": `${t.wordLinksStartMs + 120}ms`,
+            } as React.CSSProperties}
           />
         </svg>
       </div>
     </div>
   );
+}
+
+/* Default exports for lazy loading */
+export const LoadingSequenceLazy = LoadingSequence;
+
+/* Hook for tests */
+export function resetBootState(): void {
+  // No-op: the intro plays on every load without session memory.
 }
