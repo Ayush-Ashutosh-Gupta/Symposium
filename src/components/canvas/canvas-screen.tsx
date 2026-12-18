@@ -199,6 +199,9 @@ export function CanvasScreen({
   });
   const pinchRef = useRef<{ dist: number; scale: number } | null>(null);
 
+  const cursorRef = useRef({ x: 0, y: 0 });
+  const rafRef = useRef<number>(0);
+
   const [view, setView] = useState<"canvas" | "list">(() => {
     if (typeof window === "undefined") return "canvas";
     try {
@@ -352,19 +355,7 @@ export function CanvasScreen({
     if (!ctx) return;
 
     // Cursor position for strand attraction (canvas-relative)
-    const cursorRef = useRef({ x: bounds.w / 2, y: bounds.h / 2 });
-    useEffect(() => {
-      const onMove = (e: MouseEvent) => {
-        const rect = canvas.getBoundingClientRect();
-        cursorRef.current = {
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        };
-      };
-      window.addEventListener("mousemove", onMove);
-      return () => window.removeEventListener("mousemove", onMove);
-    }, []);
-
+    cursorRef.current = { x: bounds.w / 2, y: bounds.h / 2 };
     const cursor = cursorRef.current;
     const attract = (px: number, py: number, cx: number, cy: number) => {
       const dx = px - cx;
@@ -377,7 +368,6 @@ export function CanvasScreen({
       return { x: nx, y: ny };
     };
 
-    const rafRef = useRef<number>(0);
     const draw = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, bounds.w, bounds.h);
