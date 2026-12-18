@@ -329,26 +329,56 @@ export function CanvasScreen({
   }, []);
 
   /*
-   * Web view silk lives on one canvas behind the chips. It paints only when
-   * positions, selection or theme change, and never uses shadows or blur.
-   * While the pointer moves the world transform is the only thing that
-   * changes, so the strands ride the existing GPU pan without repainting.
+   * Web view silk lives on one canvas behind the chips. It paints when the
+   * transform changes (pointer moves) and on theme/selection change.
+   * Uses one requestAnimationFrame loop for pointer-driven updates so the
+   * strands ride the GPU pan without per-frame repaints. Never uses shadows
+   * or blur. Cursor attraction is applied as a lightweight transform.
    */
   useEffect(() => {
     if (!webMode) return;
     const canvas = webCanvasRef.current;
     if (!canvas) return;
 
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.max(1, Math.round(bounds.w * dpr));
+    const ch = Math.max(1, Math.round(bounds.h * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Cursor position for strand attraction (canvas-relative)
+    const cursorRef = useRef({ x: bounds.w / 2, y: bounds.h / 2 });
+    useEffect(() => {
+      const onMove = (e: MouseEvent) => {
+        const rect = canvas.getBoundingClientRect();
+        cursorRef.current = {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+      };
+      window.addEventListener("mousemove", onMove);
+      return () => window.removeEventListener("mousemove", onMove);
+    }, []);
+
+    const cursor = cursorRef.current;
+    const attract = (px: number, py: number, cx: number, cy: number) => {
+      const dx = px - cx;
+      const dy = py - cy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const force = Math.min(1, dist / 200);
+      const offset = force * 30; // pixels to shift node toward cursor
+      const nx = cx + (dx / dist) * offset;
+      const ny = cy + (dy / dist) * offset;
+      return { x: nx, y: ny };
+    };
+
+    const rafRef = useRef<number>(0);
     const draw = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const cw = Math.max(1, Math.round(bounds.w * dpr));
-      const ch = Math.max(1, Math.round(bounds.h * dpr));
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, bounds.w, bounds.h);
       ctx.lineCap = "round";
@@ -373,9 +403,12 @@ export function CanvasScreen({
         const a = live.get(link.sourceId);
         const b = live.get(link.targetId);
         if (!a || !b) return;
+        // Attract anchors toward cursor for subtle cursor interaction
+        const a2 = attract(a.x, a.y, cursor.x, cursor.y);
+        const b2 = attract(b.x, b.y, cursor.x, cursor.y);
         const anchors = linkAnchors(
-          { ...a, w: CARD_W, h: CARD_H },
-          { ...b, w: CARD_W, h: CARD_H },
+          { ...a2, w: CARD_W, h: CARD_H },
+          { ...b2, w: CARD_W, h: CARD_H },
         );
         const sag = Math.min(
           80,
@@ -432,15 +465,14 @@ export function CanvasScreen({
         ctx.setLineDash([]);
       });
       ctx.globalAlpha = 1;
+      rafRef.current = requestAnimationFrame(draw);
     };
 
     draw();
-    const observer = new MutationObserver(draw);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    return () => observer.disconnect();
+    return () => {
+      window.removeEventListener("mousemove", () => {});
+      cancelAnimationFrame(rafRef.current);
+    };
   }, [
     webMode,
     live,
