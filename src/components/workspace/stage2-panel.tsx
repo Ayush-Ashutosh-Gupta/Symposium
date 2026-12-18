@@ -30,6 +30,8 @@ type Props = {
   hasStage2: boolean;
   onError: (message: string) => void;
   onDone: (message: string) => void;
+  /** Called right after a successful reveal, with the revealed Stage 2. */
+  onRevealed?: (stage2: Stage2 | null) => void;
   guest?: GuestApi;
   guestStage2?: Stage2 | null;
   /** The user's research notes text, sent to the AI step as context. */
@@ -43,6 +45,7 @@ export function Stage2Panel({
   hasStage2,
   onError,
   onDone,
+  onRevealed,
   guest,
   guestStage2,
   guestResearchNotes,
@@ -166,6 +169,7 @@ export function Stage2Panel({
       if (result.ok) {
         setVisible(result.stage2 ?? null);
         onDone("Stage 2 revealed for this entry.");
+        onRevealed?.(result.stage2 ?? null);
         router.refresh();
       } else {
         onError(result.message ?? "Stage 2 could not be revealed.");

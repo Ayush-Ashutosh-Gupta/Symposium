@@ -12,6 +12,8 @@ type Props = {
   initialText: string;
   onError: (message: string) => void;
   onDone: (message: string) => void;
+  /** Called after a successful save with the latest saved text. */
+  onSaved?: (text: string) => void;
   guest?: GuestApi;
   /** Account path save. Guest path saves through guest.saveResearchNotes. */
   onSaveAccount?: (text: string) => Promise<{ ok: boolean; message?: string }>;
@@ -32,6 +34,7 @@ export function ResearchNotesPanel({
   initialText,
   onError,
   onDone,
+  onSaved,
   guest,
   onSaveAccount,
 }: Props) {
@@ -68,6 +71,7 @@ export function ResearchNotesPanel({
         setSavedText(text);
         setJustSaved(true);
         onDone("Research notes saved.");
+        onSaved?.(text);
         if (timer.current) window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setJustSaved(false), 2400);
       } else {

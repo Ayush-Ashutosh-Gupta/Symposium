@@ -3,12 +3,29 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
-import { deleteEntityAction } from "@/app/(app)/workspace/actions";
+import {
+  deleteEntityAction,
+  saveGuideReviewAction,
+} from "@/app/(app)/workspace/actions";
 import { EntityEditor } from "@/components/workspace/entity-editor";
 import { AttachmentsPanel } from "@/components/workspace/attachments-panel";
 import { ComparisonPanel } from "@/components/workspace/comparison-panel";
 import { ResearchNotesPanel } from "@/components/workspace/research-notes-panel";
 import { Stage2Panel } from "@/components/workspace/stage2-panel";
+import {
+  GuideDock,
+  type GuideTrigger,
+} from "@/components/workspace/guide-dock";
+import {
+  guideReviewSchema,
+  type GuideReview,
+} from "@/lib/entities/guide-review";
+import {
+  buildStage2Text,
+  guideIconState,
+  type GuideWork,
+} from "@/lib/guide/guide";
+import { pickGuidePersona } from "@/lib/guide/personas";
 import { FocusHourglass } from "@/components/liquid-glass/focus-hourglass";
 import {
   NotificationStack,
@@ -54,6 +71,9 @@ export function DetailScreen({
   const [wholeError, setWholeError] = useState<string | null>(null);
   const [wholeProgress, setWholeProgress] = useState(0);
   const [wholeLabel, setWholeLabel] = useState("");
+  const [localReview, setLocalReview] = useState<GuideReview | null>(null);
+  const [guideTrigger, setGuideTrigger] = useState<GuideTrigger | null>(null);
+  const guideNonceRef = useRef(0);
   const autoStartedRef = useRef(false);
 
   function notify(label: string) {
@@ -67,6 +87,60 @@ export function DetailScreen({
         ...current,
       ].slice(0, 4),
     );
+  }
+
+  const rawGuideReview = (entity.content as Record<string, unknown>)
+    .guideReview;
+  const parsedGuideReview = guideReviewSchema.safeParse(rawGuideReview);
+  const savedReview =
+    localReview ?? (parsedGuideReview.success ? parsedGuideReview.data : null);
+  const guideState = guideIconState({
+    entityType: entity.entityType,
+    hasBeenSaved: true,
+    revealedAt: entity.revealedAt,
+  });
+  const guidePersona = pickGuidePersona({
+    title: entity.title,
+    note: entity.note,
+  });
+  const hiddenStage2Text =
+    !entity.revealedAt && guestStage2 ? buildStage2Text(guestStage2) : null;
+  const revealedStage2Text =
+    entity.revealedAt && guestStage2 ? buildStage2Text(guestStage2) : null;
+
+  function triggerGuideSave(work?: Partial<GuideWork>) {
+    if (entity.entityType !== "observation") return;
+    guideNonceRef.current += 1;
+    setGuideTrigger({
+      nonce: guideNonceRef.current,
+      kind: "save",
+      work,
+    });
+  }
+
+  function triggerGuideReveal(stage2: Stage2 | null) {
+    if (entity.entityType !== "observation") return;
+    guideNonceRef.current += 1;
+    setGuideTrigger({
+      nonce: guideNonceRef.current,
+      kind: "reveal",
+      stage2Text: buildStage2Text(stage2),
+    });
+  }
+
+  async function persistGuideReview(
+    review: GuideReview,
+  ): Promise<{ ok: boolean; message?: string }> {
+    const result = guest
+      ? await guest.saveGuideReview({ id: entity.id, review })
+      : await saveGuideReviewAction({ id: entity.id, review });
+    if (result.ok) {
+      setLocalReview(review);
+      notify(`Saved the review from ${review.personaName}.`);
+      router.refresh();
+      return { ok: true };
+    }
+    return { ok: false, message: result.message };
   }
 
   const showStage2 =
@@ -296,6 +370,7 @@ export function DetailScreen({
             all={all}
             onError={notify}
             onDone={notify}
+            onSaved={(work) => triggerGuideSave(work)}
           />
           <AttachmentsPanel
             entityId={entity.id}
@@ -303,6 +378,15 @@ export function DetailScreen({
             guest={guest}
             onError={notify}
             onDone={notify}
+            onAttachmentsChange={(next) =>
+              triggerGuideSave({
+                attachments: next.map((item) => ({
+                  name: item.name,
+                  extractedText: item.extractedText,
+                  summary: item.summary,
+                })),
+              })
+            }
           />
           <ResearchNotesPanel
             entityId={entity.id}
@@ -314,6 +398,7 @@ export function DetailScreen({
             guest={guest}
             onError={notify}
             onDone={notify}
+            onSaved={(text) => triggerGuideSave({ researchNotes: text })}
             onSaveAccount={async (text) => {
               const { saveResearchNotesAction } =
                 await import("@/app/(app)/workspace/actions");
@@ -335,6 +420,7 @@ export function DetailScreen({
               hasStage2={entity.hasStage2}
               onError={notify}
               onDone={notify}
+              onRevealed={(stage2) => triggerGuideReveal(stage2)}
             />
           ) : null}
           {showStage2 ? (
@@ -412,6 +498,24 @@ export function DetailScreen({
           </section>
         </aside>
       </div>
+      {entity.entityType === "observation" ? (
+        <GuideDock
+          observation={{
+            id: entity.id,
+            title: entity.title,
+            note: entity.note,
+            content: rawContent,
+            revealedAt: entity.revealedAt,
+          }}
+          persona={guidePersona}
+          iconState={guideState}
+          savedReview={savedReview}
+          revealedStage2Text={revealedStage2Text}
+          hiddenStage2Text={hiddenStage2Text}
+          trigger={guideTrigger}
+          onSaveReview={persistGuideReview}
+        />
+      ) : null}
     </div>
   );
 }

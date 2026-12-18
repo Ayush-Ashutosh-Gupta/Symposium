@@ -12,6 +12,8 @@ import {
   parseComparison,
   type Comparison,
 } from "@/lib/entities/comparison";
+import { guideReviewSchema } from "@/lib/entities/guide-review";
+import { hideGuideReviewBeforeReveal } from "@/lib/entities/guide-review";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { CreateEntityInput } from "@/lib/entities/validation";
 import {
@@ -54,6 +56,34 @@ export type EntityRecord = {
 export type EntityDetail = EntityRecord & {
   stage1: import("@/lib/entities/content").Stage1 | null;
 };
+
+/**
+ * Save the guide's final review on an Observation. It merges into the latest
+ * saved content on the server so it never overwrites fresh user edits.
+ */
+export async function saveGuideReview(
+  userId: string,
+  id: string,
+  rawReview: unknown,
+): Promise<QueryResult<import("@/lib/entities/guide-review").GuideReview>> {
+  const parsed = guideReviewSchema.safeParse(rawReview);
+  if (!parsed.success) return fail("The review is not valid.");
+  const existing = await getEntity(userId, id);
+  if (!existing.ok) return existing;
+  if (existing.data.entityType !== "observation") {
+    return fail("Only Observations carry a guide review.");
+  }
+  if (!existing.data.revealedAt) {
+    return fail("Reveal Stage 2 first. The full review opens after that.");
+  }
+  const content = existing.data.content as Record<string, unknown>;
+  const saved = await updateEntityContent(userId, id, {
+    ...content,
+    guideReview: parsed.data,
+  });
+  if (!saved.ok) return saved;
+  return { ok: true, data: parsed.data };
+}
 
 /**
  * Save the AI extras of a whole Observation: tags, summary, the suggested
@@ -204,6 +234,11 @@ function toRecord(row: {
   created_at: string;
   updated_at: string;
 }): EntityRecord {
+  const parsedContent = parseContent(row.entity_type, row.content);
+  const content = hideGuideReviewBeforeReveal(
+    parsedContent as unknown as Record<string, unknown>,
+    row.revealed_at !== null,
+  ) as unknown as EntityRecord["content"];
   return {
     id: row.id,
     entityType: row.entity_type,
@@ -211,7 +246,7 @@ function toRecord(row: {
     note: row.summary,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    content: parseContent(row.entity_type, row.content),
+    content,
     revealedAt: row.revealed_at,
     hasStage2:
       row.stage2_content != null &&

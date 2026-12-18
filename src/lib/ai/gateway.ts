@@ -8,8 +8,8 @@ import {
 import {
   buildModelChain,
   classifyUpstreamError,
+  createStreamReplyAccumulator,
   extractFencedBlocks,
-  extractReply,
   extractUpstreamMessage,
   parseJsonObjectLoose,
   parseModelList,
@@ -38,7 +38,9 @@ import {
  *   AI_MODEL             primary model (must be free; server default applies)
  *   AI_FALLBACK_MODELS   comma-separated fallbacks (server defaults apply)
  *   AI_MAX_ATTEMPTS      models tried per request, 1..8 (default 4)
- *   AI_TIMEOUT_MS        per-attempt timeout, 3000..30000 (default 28000)
+ *   AI_TIMEOUT_MS        idle stall timeout per attempt, 3000..30000 (default 20000).
+ *                        The timer resets on every streamed chunk, so a long
+ *                        reply that keeps streaming stays safe.
  *   AI_TOTAL_BUDGET_MS   whole request deadline, 5000..55000 (default 50000)
  *   AI_MAX_TOKENS        completion budget, 512..6000 (default 3000)
  *   AI_RATE_LIMIT_MAX    requests per client IP per window (default 40)
@@ -100,7 +102,7 @@ export function readGatewayConfig(
     maxAttempts: parsePositiveInt(env.AI_MAX_ATTEMPTS, 4, 1, 8),
     attemptTimeoutMs: parsePositiveInt(
       env.AI_TIMEOUT_MS,
-      28_000,
+      20_000,
       3_000,
       30_000,
     ),
@@ -311,7 +313,9 @@ function buildUpstreamBody(
   return JSON.stringify({
     model,
     messages: request.messages,
-    stream: false,
+    // Stream the reply so the stall timer resets on every chunk. A long
+    // answer that keeps streaming keeps its full deadline.
+    stream: true,
     max_tokens: maxTokens,
     // Free reasoning models otherwise spend the token budget thinking and
     // return truncated or empty content. Models that require reasoning
@@ -339,8 +343,15 @@ export async function runGatewayChat(input: {
   requestId?: string;
   config?: GatewayConfig;
   now?: () => number;
+  /** "text" returns plain text for the helper chat; "json" parses an object. */
+  mode?: "json" | "text";
+  /** Called with each streamed text delta when the upstream streams. */
+  onDelta?: (delta: string) => void;
+  /** Called before a fresh model attempt clears earlier streamed text. */
+  onReset?: () => void;
 }): Promise<GatewayResult> {
   const config = input.config ?? readGatewayConfig();
+  const mode = input.mode ?? "json";
   const now = input.now ?? Date.now;
   const requestId = input.requestId ?? newRequestId();
   const startedAt = now();
@@ -462,22 +473,32 @@ export async function runGatewayChat(input: {
       break;
     }
     const model = chain[index];
+    if (mode === "text" && index > 0) input.onReset?.();
     const timeoutMs = Math.min(config.attemptTimeoutMs, remaining);
     const { key, slot } = pickKey(config.keys, now());
     const attemptStarted = now();
     const controller = new AbortController();
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // Idle stall timer: it resets on response headers and on every streamed
+    // chunk. Nothing for timeoutMs means the attempt is stalled and aborts.
+    const armTimer = () => {
+      if (timedOut) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+    };
+    armTimer();
 
     let response: Response | null = null;
     let bodyText = "";
     let fetchError: unknown = null;
+    const accumulator = createStreamReplyAccumulator();
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      Accept: "application/json",
+      Accept: "text/event-stream, application/json",
     };
     if (key) headers.Authorization = `Bearer ${key}`;
 
@@ -489,16 +510,42 @@ export async function runGatewayChat(input: {
         signal: controller.signal,
         cache: "no-store",
       });
-      bodyText = await response.text();
+      armTimer();
+      if (!response.ok) {
+        bodyText = await response.text();
+      } else if (response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          if (chunk.value?.byteLength) {
+            armTimer();
+            accumulator.push(
+              decoder.decode(chunk.value, { stream: true }),
+              mode === "text" ? input.onDelta : undefined,
+            );
+          }
+        }
+        accumulator.push(
+          decoder.decode(),
+          mode === "text" ? input.onDelta : undefined,
+        );
+      } else {
+        accumulator.push(
+          await response.text(),
+          mode === "text" ? input.onDelta : undefined,
+        );
+      }
     } catch (error) {
       fetchError = error;
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
     }
 
     const durationMs = now() - attemptStarted;
 
-    if (!response) {
+    if (!response || (fetchError && response.ok)) {
       const isTimeout =
         timedOut ||
         (fetchError instanceof Error &&
@@ -632,19 +679,10 @@ export async function runGatewayChat(input: {
       continue;
     }
 
-    // 2xx: read the reply and accept it only when it contains a JSON object.
-    let payload: unknown = null;
-    try {
-      payload = bodyText ? JSON.parse(bodyText) : null;
-    } catch {
-      payload = null;
-    }
-    const reply = extractReply(payload);
+    // 2xx: take the accumulated streamed reply (or plain JSON body).
+    const reply = accumulator.result();
     if (!reply) {
-      const payloadError =
-        payload && typeof payload === "object" && "error" in payload
-          ? extractUpstreamMessage(bodyText)
-          : "";
+      const payloadError = bodyText ? extractUpstreamMessage(bodyText) : "";
       const attempt: AttemptLog = {
         index,
         model,
@@ -719,7 +757,12 @@ export async function runGatewayChat(input: {
       continue;
     }
 
-    const parsed = parseJsonObjectLoose(reply.text);
+    let parsed: Record<string, unknown> | null = null;
+    if (mode === "text") {
+      parsed = { text: reply.text };
+    } else {
+      parsed = parseJsonObjectLoose(reply.text);
+    }
     if (!parsed) {
       const head = reply.text.slice(0, 80).replace(/\s+/g, " ");
       const fenced = extractFencedBlocks(reply.text).length;
@@ -727,11 +770,16 @@ export async function runGatewayChat(input: {
         ...baseAttempt,
         outcome: "bad_reply",
         errorCode:
-          reply.finishReason === "length"
-            ? "truncated_json"
-            : "unparseable_json",
+          mode === "text"
+            ? "empty_content"
+            : reply.finishReason === "length"
+              ? "truncated_json"
+              : "unparseable_json",
         retryable: true,
-        detail: `json parse failed (finish=${reply.finishReason || "none"}, fenced=${fenced}, head=${head})`,
+        detail:
+          mode === "text"
+            ? "empty text reply"
+            : `json parse failed (finish=${reply.finishReason || "none"}, fenced=${fenced}, head=${head})`,
       };
       attempts.push(attempt);
       log(

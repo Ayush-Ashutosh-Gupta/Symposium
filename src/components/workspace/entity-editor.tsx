@@ -15,6 +15,7 @@ import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import type { GuestApi } from "@/lib/guest/api";
 import type { EntityRecord } from "@/lib/entities/queries";
 import type { Stage1 } from "@/lib/entities/content";
+import type { GuideWork } from "@/lib/guide/guide";
 import { entityTypeMeta } from "@/lib/entities/format";
 import {
   draftStage1,
@@ -37,10 +38,19 @@ type Props = {
   all: EntityRecord[];
   onError: (message: string) => void;
   onDone: (message: string) => void;
+  /** Called after every successful save, with the latest saved fields. */
+  onSaved?: (work: Partial<GuideWork>) => void;
   guest?: GuestApi;
 };
 
-export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
+export function EntityEditor({
+  entity,
+  all,
+  onError,
+  onDone,
+  onSaved,
+  guest,
+}: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(entity.title);
   const [summary, setSummary] = useState(entity.note ?? "");
@@ -163,6 +173,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
         });
     if (result.ok) {
       onDone(exists ? "Link removed." : "Link added.");
+      onSaved?.({});
       router.refresh();
     } else onError(result.message ?? "The link was not saved.");
   }
@@ -182,6 +193,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
         });
     if (result.ok) {
       onDone("Members updated.");
+      onSaved?.({});
       router.refresh();
     } else onError(result.message ?? "The member was not saved.");
   }
@@ -238,6 +250,27 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
       }
       setSaved(true);
       onDone(`Saved “${title.trim()}”.`);
+      onSaved?.({
+        title: title.trim(),
+        note: summary,
+        ...(isObservation
+          ? {
+              stage1: {
+                hook,
+                centralQuestion,
+                questions: questionsText
+                  .split("\n")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                initialUnderstanding,
+                reasonsToInvestigate: reasonsText
+                  .split("\n")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              },
+            }
+          : {}),
+      });
       router.refresh();
       window.setTimeout(() => setSaved(false), 2400);
     } catch {
@@ -266,6 +299,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
       : await saveStage1Action({ id: entity.id, stage1 });
     if (result.ok) {
       onDone("Stage 1 saved.");
+      onSaved?.({ stage1 });
       router.refresh();
     } else onError(result.message ?? "Stage 1 was not saved.");
   }
@@ -375,6 +409,7 @@ export function EntityEditor({ entity, all, onError, onDone, guest }: Props) {
         );
         setDraftProgress(100);
         onDone("Whole Observation made. Stage 2 stays hidden.");
+        onSaved?.({ stage1: d, tags: whole.tags });
         router.refresh();
         return;
       }

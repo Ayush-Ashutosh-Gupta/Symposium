@@ -18,6 +18,7 @@ import {
   saveGuestStage1,
   saveGuestStage2,
   saveGuestResearchNotes,
+  saveGuestGuideReview,
   updateGuestContent,
   updateGuestMeta,
   addGuestAttachment,
@@ -94,6 +95,10 @@ export type GuestApi = {
     id: string;
     comparison: Comparison;
     answerText: string;
+  }) => Promise<GuestActionState>;
+  saveGuideReview: (input: {
+    id: string;
+    review: import("@/lib/entities/guide-review").GuideReview;
   }) => Promise<GuestActionState>;
   notebook: (input: {
     id: string;
@@ -249,6 +254,13 @@ export function createGuestApi(apply: ApplyFn, state: GuestState): GuestApi {
     async saveComparison(input) {
       const result = apply((s) =>
         saveGuestComparison(s, input.id, input.comparison, input.answerText),
+      );
+      return result.ok ? { ok: true } : { ok: false, message: result.message };
+    },
+
+    async saveGuideReview(input) {
+      const result = apply((s) =>
+        saveGuestGuideReview(s, input.id, input.review),
       );
       return result.ok ? { ok: true } : { ok: false, message: result.message };
     },

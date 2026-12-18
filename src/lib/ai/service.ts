@@ -23,6 +23,15 @@ import {
   type Comparison,
 } from "@/lib/entities/comparison";
 import { runWithRetry, type RetryOptions } from "@/lib/ai/observation-flow";
+import {
+  buildFinalReviewPrompt,
+  buildPreRevealPrompt,
+  guardPreRevealMessage,
+  makeGuideReview,
+  type GuideWork,
+} from "@/lib/guide/guide";
+import type { GuidePersona } from "@/lib/guide/personas";
+import type { GuideReview } from "@/lib/entities/guide-review";
 
 export {
   comparisonDraftSchema,
@@ -640,4 +649,104 @@ export async function draftComparison(
   input: ComparisonInput,
 ): Promise<AiResult<Comparison>> {
   return draftComparisonWith(input, askJson);
+}
+
+/* --------------------------- Historical guide --------------------------- */
+
+const guideMessageSchema = z.object({
+  message: z.string().trim().min(1).max(4000),
+});
+
+const guideReviewDraftSchema = z.object({
+  right: z.array(z.string().trim().min(1).max(800)).max(8).default([]),
+  close: z.array(z.string().trim().min(1).max(800)).max(8).default([]),
+  different: z.array(z.string().trim().min(1).max(800)).max(8).default([]),
+  closeness: z.number().min(0).max(100),
+  efficiency: z.number().min(0).max(100),
+  verdict: z.string().trim().min(1).max(2000),
+});
+
+/**
+ * Short in-character mid-research feedback before the Stage 2 reveal.
+ * The prompt contains only the user's own saved work. When the hidden Stage 2
+ * text is known (guest mode), a reply that copies it is rejected.
+ */
+export async function draftGuideMessage(input: {
+  persona: GuidePersona;
+  work: GuideWork;
+  hiddenStage2?: string | null;
+  model?: string;
+  ask?: AskJson;
+  retry?: RetryOptions;
+}): Promise<AiResult<{ message: string }>> {
+  const prompt = buildPreRevealPrompt(input.persona, input.work);
+  const result = await askJsonResilient(
+    prompt.system,
+    prompt.user,
+    input.model,
+    input.ask ?? askJson,
+    input.retry,
+  );
+  if (!result.ok) return result;
+  const parsed = guideMessageSchema.safeParse(result.data);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "bad_reply",
+      message: "The guide paused. Nothing was saved. Try again.",
+    };
+  }
+  const safe = guardPreRevealMessage(parsed.data.message, input.hiddenStage2);
+  if (!safe) {
+    return {
+      ok: false,
+      code: "bad_reply",
+      message: "The guide held back the answer. Try again.",
+    };
+  }
+  return { ok: true, data: { message: safe } };
+}
+
+/** Full in-character review after the Stage 2 reveal. */
+export async function draftGuideReview(input: {
+  persona: GuidePersona;
+  work: GuideWork;
+  stage2Text: string;
+  model?: string;
+  ask?: AskJson;
+  retry?: RetryOptions;
+}): Promise<AiResult<GuideReview>> {
+  const prompt = buildFinalReviewPrompt(
+    input.persona,
+    input.work,
+    input.stage2Text,
+  );
+  const result = await askJsonResilient(
+    prompt.system,
+    prompt.user,
+    input.model,
+    input.ask ?? askJson,
+    input.retry,
+  );
+  if (!result.ok) return result;
+  const parsed = guideReviewDraftSchema.safeParse(result.data);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "bad_reply",
+      message: "The review came back incomplete. Nothing was saved. Try again.",
+    };
+  }
+  return {
+    ok: true,
+    data: makeGuideReview({
+      persona: input.persona,
+      right: parsed.data.right,
+      close: parsed.data.close,
+      different: parsed.data.different,
+      closeness: Math.round(parsed.data.closeness),
+      efficiency: Math.round(parsed.data.efficiency),
+      verdict: parsed.data.verdict,
+    }),
+  };
 }

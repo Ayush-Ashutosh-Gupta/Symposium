@@ -4,6 +4,7 @@ import {
   MAX_ATTACHMENTS_PER_ENTRY,
 } from "@/lib/entities/attachments";
 import { comparisonSchema } from "@/lib/entities/comparison";
+import { guideReviewSchema } from "@/lib/entities/guide-review";
 
 /**
  * Validated content shapes stored in `entities.content` (JSONB).
@@ -173,6 +174,8 @@ export const observationContentSchema = notebookSchema.extend({
     reasonsToInvestigate: [],
   }),
   sources: z.array(sourceSchema).max(50).default([]),
+  /** Final review from the historical guide, saved after the Stage 2 reveal. */
+  guideReview: guideReviewSchema.optional(),
 });
 
 export const connectionContentSchema = notebookSchema.extend({

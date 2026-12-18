@@ -300,6 +300,108 @@ export function extractReply(payload: unknown): ExtractedReply | null {
   return { text, finishReason, resolvedModel, reasoningChars };
 }
 
+export type StreamReplyAccumulator = {
+  /** Feed one raw chunk from the upstream body. */
+  push(chunk: string, onDelta?: (delta: string) => void): void;
+  /** Finish the stream and return the full reply, or null when empty. */
+  result(): ExtractedReply | null;
+};
+
+/**
+ * Accumulate a streamed upstream reply (SSE chunks) into one reply.
+ * Also accepts a plain JSON body from an upstream that ignores `stream`.
+ * Reasoning deltas are counted but never shown. A chunk may split a line or
+ * an event in any place, so a text buffer handles incomplete lines.
+ */
+export function createStreamReplyAccumulator(): StreamReplyAccumulator {
+  let raw = "";
+  let buffer = "";
+  let sawSse = false;
+  let content = "";
+  let reasoning = "";
+  let finishReason = "";
+  let resolvedModel = "";
+
+  const handleEvent = (payload: string, onDelta?: (delta: string) => void) => {
+    const trimmed = payload.trim();
+    if (!trimmed || trimmed === "[DONE]") return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return;
+    }
+    if (!isPlainObject(parsed)) return;
+    if (typeof parsed.model === "string" && parsed.model) {
+      resolvedModel = parsed.model;
+    }
+    const choices = parsed.choices;
+    if (!Array.isArray(choices) || choices.length === 0) return;
+    const first = choices[0];
+    if (!isPlainObject(first)) return;
+    if (typeof first.finish_reason === "string" && first.finish_reason) {
+      finishReason = first.finish_reason;
+    }
+    const delta = isPlainObject(first.delta) ? first.delta : null;
+    const message = isPlainObject(first.message) ? first.message : null;
+    const part = delta ?? message;
+    if (!part) return;
+    const textPart = contentToText(part.content);
+    if (textPart) {
+      content += textPart;
+      onDelta?.(textPart);
+    } else if (typeof first.text === "string" && first.text) {
+      content += first.text;
+      onDelta?.(first.text);
+    }
+    const reasoningPart =
+      contentToText(part.reasoning_content) || contentToText(part.reasoning);
+    if (reasoningPart) reasoning += reasoningPart;
+  };
+
+  const processLine = (line: string, onDelta?: (delta: string) => void) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) return;
+    sawSse = true;
+    handleEvent(trimmed.slice(5), onDelta);
+  };
+
+  return {
+    push(chunk, onDelta) {
+      if (!chunk) return;
+      raw += chunk;
+      buffer += chunk;
+      if (sawSse || buffer.includes("data:")) {
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? "";
+        for (const line of lines) processLine(line, onDelta);
+      }
+    },
+    result() {
+      if (sawSse || buffer.includes("data:")) {
+        if (buffer.trim()) {
+          for (const line of buffer.split(/\r?\n/)) processLine(line);
+          buffer = "";
+        }
+        const text = cleanContentText(content);
+        if (!text) return null;
+        return {
+          text,
+          finishReason,
+          resolvedModel,
+          reasoningChars: reasoning.length,
+        };
+      }
+      if (!raw.trim()) return null;
+      try {
+        return extractReply(JSON.parse(raw));
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
 /** Parse a Retry-After header (seconds or HTTP date) into milliseconds. */
 export function parseRetryAfterMs(
   header: string | null | undefined,

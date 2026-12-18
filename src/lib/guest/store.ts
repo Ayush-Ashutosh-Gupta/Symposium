@@ -36,6 +36,10 @@ import { cleanTags } from "@/lib/entities/content";
 import type { EntityRecord } from "@/lib/entities/queries";
 import { parseThemeId, type ThemeId } from "@/lib/theme/presets";
 import type { EntityType } from "@/lib/supabase/database.types";
+import {
+  guideReviewSchema,
+  type GuideReview,
+} from "@/lib/entities/guide-review";
 
 /**
  * Guest mode store (ADR 0007).
@@ -899,6 +903,28 @@ const storedStateSchema = z.object({
       focusSeconds: 0,
     }),
 });
+
+/** Save the guide's final review on a guest Observation after the reveal. */
+export function saveGuestGuideReview(
+  state: GuestState,
+  id: string,
+  raw: unknown,
+): GuestResult<GuideReview> {
+  const parsed = guideReviewSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: "The review is not valid." };
+  }
+  const next = clone(state);
+  const entity = findEntity(next, id);
+  if (!entity) return { ok: false, message: "That entry does not exist." };
+  if (entity.entityType !== "observation") {
+    return { ok: false, message: "Only Observations carry a guide review." };
+  }
+  const content = entity.content as Record<string, unknown>;
+  content.guideReview = parsed.data;
+  touch(entity);
+  return { ok: true, state: next, data: parsed.data };
+}
 
 /**
  * One-off cleanup for guest data saved by the old guessing links:

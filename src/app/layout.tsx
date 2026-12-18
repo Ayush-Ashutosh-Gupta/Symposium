@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { ChatDock } from "@/components/assistant/chat-dock";
 import { AmbientBackground } from "@/components/experience/ambient-background";
 import { DeviceSync } from "@/components/experience/device-sync";
 import { LoadingSequenceLazy } from "@/components/experience/loading-sequence-lazy";
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <GuestProvider>
             <ThemeGuestBridge />
             {children}
+            <ChatDock />
           </GuestProvider>
         </ThemeProvider>
       </body>

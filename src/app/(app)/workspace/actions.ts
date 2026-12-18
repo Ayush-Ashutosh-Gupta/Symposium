@@ -34,6 +34,7 @@ import {
   getEntity,
   removeAttachment,
   saveComparison,
+  saveGuideReview,
   updateProfile,
   updateSettings,
 } from "@/lib/entities/queries";
@@ -456,6 +457,23 @@ export async function saveObservationExtrasAction(input: {
 export type ComparisonActionState =
   | { ok: true; comparison: import("@/lib/entities/comparison").Comparison }
   | { ok: false; message: string };
+
+/** Save the guide's final review after the Stage 2 reveal. */
+export async function saveGuideReviewAction(input: {
+  id: string;
+  review: unknown;
+}): Promise<ActionState> {
+  const user = await requireUser();
+  if (!user)
+    return { ok: false, message: "Your session ended. Sign in again." };
+  const idResult = z.uuid().safeParse(input.id);
+  if (!idResult.success)
+    return { ok: false, message: "That entry does not exist." };
+  const result = await saveGuideReview(user.id, input.id, input.review);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/workspace");
+  return { ok: true };
+}
 
 /**
  * Compare the user's own answer with the record, and save the result with
