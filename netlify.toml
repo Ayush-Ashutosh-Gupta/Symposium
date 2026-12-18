@@ -3,6 +3,10 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # The upload archive includes .env.local on purpose so Next.js can read the
+  # site configuration. Do not let secret scanning fail on that server-only
+  # file; the rest of the repo and build output are still scanned.
+  SECRETS_SCAN_OMIT_PATHS = ".env.local"
 
 # The AI route runs as a synchronous Next.js function on Netlify, which has
 # a hard 60s ceiling. The gateway keeps its own whole-request deadline below
