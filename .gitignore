@@ -46,4 +46,5 @@ next-env.d.ts
 /sites-build/
 /.open-next/
 /.wrangler/
+/.netlify/
 /.env.local

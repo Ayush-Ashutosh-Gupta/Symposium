@@ -151,8 +151,11 @@ apply the migrations in `supabase/migrations`, then open `/setup`.
 
 ## Deployment
 
-The app builds with Next.js and deploys on Netlify using `netlify.toml` (Node
-22). OpenNext tooling for Cloudflare Workers is also kept in the project.
+The app builds with Next.js 16.5.3 and deploys on Netlify using `netlify.toml`
+(Node 22). Netlify requires Next.js 16.5.2 or later for its December 2026
+security fixes, and `SECRETS_SCAN_OMIT_PATHS` skips only the server-side
+`.env.local` file that can be included in an upload archive. OpenNext tooling
+for Cloudflare Workers is also kept in the project.
 `npm install` runs `scripts/patch-opennext.mjs` as a postinstall step; it disables
 manifest value factoring in `@opennextjs/cloudflare`, which caused a runtime
 `ReferenceError`. CI runs lint, typecheck, tests, format check and build on every
