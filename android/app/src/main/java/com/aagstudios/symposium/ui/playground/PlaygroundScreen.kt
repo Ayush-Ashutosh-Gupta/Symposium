@@ -1,0 +1,269 @@
+package com.aagstudios.symposium.ui.playground
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.core.Dates
+import com.aagstudios.symposium.data.CanvasStore
+import com.aagstudios.symposium.data.EntityRecord
+import com.aagstudios.symposium.data.PlaygroundStore
+import com.aagstudios.symposium.domain.CanvasModelRules
+import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.GraphRules
+import com.aagstudios.symposium.domain.PlaygroundBoard
+import com.aagstudios.symposium.domain.PlaygroundRules
+import com.aagstudios.symposium.domain.draftExpansion
+import com.aagstudios.symposium.ui.RootScreen
+import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.MessageBanner
+import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
+import com.aagstudios.symposium.work.JobStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+private const val ACTIVITY_LIMIT = 6
+
+@Composable
+fun PlaygroundScreen(vm: SymposiumRootViewModel) {
+    val state by vm.state.collectAsStateSafe()
+    val c = SymposiumTheme.colors
+    val context = LocalContext.current
+    val userId = state.session?.user?.id ?: ""
+    val canvasStore = remember(userId) { CanvasStore(context, userId) }
+    val playgroundStore = remember(userId) { PlaygroundStore(context, userId) }
+
+    var board by remember(userId) { mutableStateOf(playgroundStore.load()) }
+    var entities by remember(userId) { mutableStateOf<List<EntityRecord>>(emptyList()) }
+    var loading by remember(userId) { mutableStateOf(true) }
+    var loadError by remember(userId) { mutableStateOf<String?>(null) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var webMode by remember(userId) {
+        mutableStateOf(canvasStore.viewMode() == CanvasStore.VIEW_WEB)
+    }
+    var aiText by remember { mutableStateOf("") }
+    var aiBusy by remember { mutableStateOf(false) }
+    var focusLogged by remember { mutableStateOf(false) }
+    var activity by remember { mutableStateOf<List<String>>(emptyList()) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var noticeError by remember { mutableStateOf(false) }
+    var showObservations by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val model = remember(entities) { CanvasModelRules.buildCanvasModel(entities) }
+    val graph = remember(entities) { GraphRules.buildGraph(entities) }
+
+    suspend fun load() {
+        if (userId.isEmpty()) {
+            loading = false
+            return
+        }
+        loading = true
+        loadError = null
+        when (val result = vm.supabase().listEntitiesFull(userId)) {
+            is FlowResult.Ok -> entities = result.data
+            is FlowResult.Fail -> loadError = result.message
+        }
+        loading = false
+    }
+
+    LaunchedEffect(userId, refreshTick) { load() }
+
+    val now = state.job
+    LaunchedEffect(now?.status, now?.id, now?.entityId) {
+        if (now != null && now.status == JobStatus.SUCCEEDED) refreshTick++
+    }
+
+    fun showNotice(message: String, isError: Boolean, addToActivity: Boolean = true) {
+        notice = message
+        noticeError = isError
+        if (addToActivity && !isError) {
+            activity = (listOf(message) + activity).take(ACTIVITY_LIMIT)
+        }
+    }
+
+    fun saveBoard(next: PlaygroundBoard): Boolean {
+        if (!playgroundStore.save(next)) {
+            showNotice("The board could not be saved on this phone.", true, addToActivity = false)
+            return false
+        }
+        board = next
+        return true
+    }
+
+    fun expandAi() {
+        if (aiBusy) return
+        val input = PlaygroundRules.expansionInput(aiText, board)
+        if (input.isBlank()) {
+            showNotice("Write or add a note first, then ask AI to expand it.", true, addToActivity = false)
+            return
+        }
+        notice = null
+        aiBusy = true
+        scope.launch {
+            val result: FlowResult<String>? = try {
+                draftExpansion(vm.aiClient()::ask, input)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            when (result) {
+                null -> showNotice("The AI draft failed. Nothing was saved.", true, addToActivity = false)
+                is FlowResult.Ok -> {
+                    val next = PlaygroundRules.addNote(
+                        board,
+                        "AI expansion: ${result.data}",
+                        UUID.randomUUID().toString(),
+                        Dates.nowIso(System.currentTimeMillis()),
+                    )
+                    if (next == null || !playgroundStore.save(next)) {
+                        showNotice("The expansion could not be saved here.", true, addToActivity = false)
+                    } else {
+                        board = next
+                        aiText = ""
+                        showNotice(
+                            "AI expansion added as a new note. Review it before you keep it.",
+                            false,
+                            addToActivity = false,
+                        )
+                    }
+                }
+                is FlowResult.Fail -> {
+                    val message = result.message.ifBlank {
+                        "No AI draft was returned. Nothing was saved."
+                    }
+                    showNotice(message, true, addToActivity = false)
+                }
+            }
+            aiBusy = false
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                ScreenHeader(
+                    title = "Playground",
+                    subtitle = "Canvas, graph and practice board",
+                    onBack = vm::back,
+                )
+                Spacer(Modifier.height(12.dp))
+
+                MessageBanner(
+                    message = notice,
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = noticeError,
+                )
+                if (notice != null) Spacer(Modifier.height(10.dp))
+
+                if (loading && entities.isEmpty()) {
+                    Text(
+                        "Loading your canvas…",
+                        style = Type.small,
+                        color = c.mutedText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                } else if (loadError != null && entities.isEmpty()) {
+                    Text(
+                        loadError ?: "",
+                        style = Type.small,
+                        color = c.mutedText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    CanvasSection(
+                        model = model,
+                        graph = graph,
+                        store = canvasStore,
+                        webMode = webMode,
+                        onToggleWebMode = {
+                            val next = !webMode
+                            canvasStore.setViewMode(
+                                if (next) CanvasStore.VIEW_WEB else CanvasStore.VIEW_NORMAL,
+                            )
+                            webMode = next
+                        },
+                        onOpenObservation = { id ->
+                            showObservations = false
+                            vm.navigate(RootScreen.Detail(id))
+                        },
+                        onOpenEntry = { id -> vm.navigate(RootScreen.Detail(id)) },
+                        onOpenWorkspace = { vm.back() },
+                        onShowObservations = { showObservations = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    PlaygroundBoardSection(
+                        board = board,
+                        aiText = aiText,
+                        aiBusy = aiBusy,
+                        focusLogged = focusLogged,
+                        activity = activity,
+                        onSave = { next -> saveBoard(next) },
+                        onNotice = { message, isError ->
+                            showNotice(message, isError, addToActivity = !isError)
+                        },
+                        onAiTextChange = { aiText = it },
+                        onExpandAi = { expandAi() },
+                        onLogFocus = {
+                            val next = PlaygroundRules.logFocus(board, 1500.0)
+                            if (saveBoard(next)) {
+                                focusLogged = true
+                                showNotice("25-minute focus session logged.", false)
+                            }
+                        },
+                        onMakeObservation = { vm.navigate(RootScreen.NewObservation) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+
+        if (showObservations) {
+            ObservationsOverlay(
+                entities = entities,
+                onClose = { showObservations = false },
+                onOpenObservation = { id ->
+                    showObservations = false
+                    vm.navigate(RootScreen.Detail(id))
+                },
+            )
+        }
+    }
+}

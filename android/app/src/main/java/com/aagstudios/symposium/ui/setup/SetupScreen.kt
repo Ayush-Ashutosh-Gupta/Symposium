@@ -1,0 +1,126 @@
+package com.aagstudios.symposium.ui.setup
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.core.ConfigRules
+import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassTextField
+import com.aagstudios.symposium.ui.components.MessageBanner
+import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
+
+@Composable
+fun SetupScreen(vm: SymposiumRootViewModel, canGoBack: Boolean) {
+    val state by vm.state.collectAsStateSafe()
+    val c = SymposiumTheme.colors
+    var supabaseUrl by remember(state.config.supabaseUrl) { mutableStateOf(state.config.supabaseUrl) }
+    var anonKey by remember(state.config.supabaseAnonKey) { mutableStateOf(state.config.supabaseAnonKey) }
+    var websiteUrl by remember(state.config.websiteUrl) { mutableStateOf(state.config.websiteUrl) }
+    var urlError by remember { mutableStateOf<String?>(null) }
+    var keyError by remember { mutableStateOf<String?>(null) }
+    var siteError by remember { mutableStateOf<String?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        ScreenHeader(
+            title = "Connect Symposium",
+            subtitle = "Public client keys for this device",
+            onBack = if (canGoBack) ({ vm.back() }) else null,
+        )
+        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+            Text(
+                "Symposium uses Supabase for accounts and entries, and the Symposium-AI route for generation. Add the public values here.",
+                style = Type.small,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(14.dp))
+            GlassTextField(
+                label = "SUPABASE URL",
+                value = supabaseUrl,
+                onValueChange = { supabaseUrl = it; urlError = null },
+                placeholder = "https://your-project.supabase.co",
+                error = urlError,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            Spacer(Modifier.height(12.dp))
+            GlassTextField(
+                label = "SUPABASE ANON KEY",
+                value = anonKey,
+                onValueChange = { anonKey = it; keyError = null },
+                placeholder = "Public anon key",
+                error = keyError,
+                singleLine = false,
+                minHeight = 72.dp,
+            )
+            Spacer(Modifier.height(12.dp))
+            GlassTextField(
+                label = "WEBSITE URL",
+                value = websiteUrl,
+                onValueChange = { websiteUrl = it; siteError = null },
+                placeholder = "https://your-site.example",
+                error = siteError,
+                helper = "The deployed Symposium website. The app calls its AI route.",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Use only the public anon key. Never paste a service role key or any private key.",
+                style = Type.small,
+                color = c.mutedText,
+            )
+        }
+        MessageBanner(message = formError)
+        PrimaryButton(
+            text = "Save and continue",
+            onClick = {
+                val cleanUrl = ConfigRules.cleanBaseUrl(supabaseUrl)
+                val cleanKey = ConfigRules.cleanKey(anonKey)
+                val cleanSite = ConfigRules.cleanBaseUrl(websiteUrl)
+                urlError = if (cleanUrl.isEmpty()) "Enter the full Supabase URL starting with https://" else null
+                keyError = if (cleanKey.isEmpty()) "Enter the Supabase anon key." else null
+                siteError = if (cleanSite.isEmpty()) "Enter the full website URL starting with https://" else null
+                if (urlError == null && keyError == null && siteError == null) {
+                    if (cleanKey.length < 20) {
+                        keyError = "That key looks too short. Copy the full anon key."
+                } else {
+                        vm.saveConfig(cleanUrl, cleanKey, cleanSite)
+                        vm.finishSetup()
+                    }
+                } else {
+                    formError = "Check the fields above and try again."
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}

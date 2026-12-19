@@ -1,0 +1,528 @@
+package com.aagstudios.symposium.ui.detail
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.core.Dates
+import com.aagstudios.symposium.core.Json
+import com.aagstudios.symposium.data.EntityRecord
+import com.aagstudios.symposium.data.EntityTypes
+import com.aagstudios.symposium.domain.EntityContent
+import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.SourceDraft
+import com.aagstudios.symposium.domain.Stage1Draft
+import com.aagstudios.symposium.domain.Stage2Draft
+import com.aagstudios.symposium.domain.hasAnyContent
+import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.BulletList
+import com.aagstudios.symposium.ui.components.GhostButton
+import com.aagstudios.symposium.ui.components.GlassShapeSmall
+import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.MessageBanner
+import com.aagstudios.symposium.ui.components.Pill
+import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.components.ProgressBar
+import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
+import com.aagstudios.symposium.ui.theme.entityColorFor
+import kotlinx.coroutines.launch
+
+private val DangerColor = Color(0xFFE06A6A)
+
+@Composable
+fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
+    val state by vm.state.collectAsStateSafe()
+    val c = SymposiumTheme.colors
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    val userId = state.session?.user?.id
+
+    var loading by remember { mutableStateOf(true) }
+    var record by remember { mutableStateOf<EntityRecord?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    var revealed by remember { mutableStateOf(false) }
+    var stage2 by remember { mutableStateOf<Stage2Draft?>(null) }
+    var stage2Busy by remember { mutableStateOf(false) }
+
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+
+    suspend fun load() {
+        if (userId.isNullOrBlank()) {
+            loading = false
+            loadError = "Sign in again to open this entry."
+            return
+        }
+        loading = true
+        loadError = null
+        when (val res = vm.supabase().getEntity(entityId, userId)) {
+            is FlowResult.Ok -> {
+                record = res.data
+                loading = false
+                // A revealed entry shows Stage 2 again when reopened.
+                if (res.data.hasStage2 && !res.data.revealedAt.isNullOrBlank()) {
+                    when (val rev = vm.supabase().revealStage2(entityId, userId, res.data.revealedAt)) {
+                        is FlowResult.Ok -> {
+                            stage2 = EntityContent.parseStage2FromJson(rev.data.stage2Json)
+                            revealed = true
+                        }
+                        is FlowResult.Fail -> {
+                            // Keep the entry visible even if Stage 2 could not be fetched now.
+                            actionError = rev.message
+                        }
+                    }
+                }
+            }
+            is FlowResult.Fail -> {
+                loading = false
+                loadError = res.message
+            }
+        }
+    }
+
+    LaunchedEffect(entityId, userId) {
+        load()
+    }
+
+    fun reveal() {
+        if (userId.isNullOrBlank() || stage2Busy) return
+        stage2Busy = true
+        actionError = null
+        scope.launch {
+            when (val res = vm.supabase().revealStage2(entityId, userId, Dates.nowIso())) {
+                is FlowResult.Ok -> {
+                    stage2 = EntityContent.parseStage2FromJson(res.data.stage2Json)
+                    revealed = true
+                    record = record?.copy(revealedAt = res.data.revealedAt ?: Dates.nowIso())
+                }
+                is FlowResult.Fail -> actionError = res.message
+            }
+            stage2Busy = false
+        }
+    }
+
+    fun hide() {
+        if (userId.isNullOrBlank() || stage2Busy) return
+        stage2Busy = true
+        actionError = null
+        scope.launch {
+            when (val res = vm.supabase().hideStage2(entityId, userId)) {
+                is FlowResult.Ok -> {
+                    revealed = false
+                    stage2 = null
+                    record = record?.copy(revealedAt = null)
+                }
+                is FlowResult.Fail -> actionError = res.message
+            }
+            stage2Busy = false
+        }
+    }
+
+    fun delete() {
+        if (userId.isNullOrBlank() || deleting) return
+        deleting = true
+        actionError = null
+        scope.launch {
+            when (val res = vm.supabase().deleteEntity(entityId, userId)) {
+                is FlowResult.Ok -> {
+                    deleting = false
+                    confirmDelete = false
+                    vm.back()
+                }
+                is FlowResult.Fail -> {
+                    deleting = false
+                    confirmDelete = false
+                    actionError = res.message
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+            ScreenHeader(
+                title = record?.let { EntityTypes.label(it.entityType) } ?: "Entry",
+                subtitle = "Reviewed against real history",
+                onBack = { vm.back() },
+            )
+            Spacer(Modifier.height(14.dp))
+
+            MessageBanner(message = actionError)
+            if (actionError != null) Spacer(Modifier.height(10.dp))
+
+            if (loading) {
+                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = c.accent,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text("Opening the entry", style = Type.body, color = c.text)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ProgressBar(percent = 60)
+                }
+            } else if (loadError != null) {
+                MessageBanner(
+                    message = loadError,
+                    onRetry = {
+                        scope.launch { load() }
+                    },
+                )
+            } else if (record != null) {
+                val rec = record!!
+                val content = remember(rec.id, rec.contentJson) { Json.parseObject(rec.contentJson) }
+                val stage1 = remember(rec.id, rec.contentJson) { EntityContent.parseStage1FromContent(content) }
+                val sources = remember(rec.id, rec.contentJson) { EntityContent.sourcesFromContent(content) }
+                val tags = remember(rec.id, rec.contentJson) { EntityContent.tagsFromContent(content) }
+
+                // Title block.
+                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(entityColorFor(c, rec.entityType)),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(EntityTypes.label(rec.entityType), style = Type.label, color = c.mutedText)
+                        Spacer(Modifier.weight(1f))
+                        Text(Dates.fullLabel(rec.createdAt), style = Type.small, color = c.mutedText)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(rec.title, style = Type.display, color = c.text)
+                    if (!rec.summary.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(rec.summary, style = Type.body, color = c.mutedText)
+                    }
+                    if (tags.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (tag in tags.take(6)) {
+                                Pill(text = tag, color = c.accent, filled = true)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Drafted with Symposium-AI", style = Type.small, color = c.mutedText.copy(alpha = 0.8f))
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Stage 1: visible sections.
+                if (stage1 != null && stage1.hasAnyContent()) {
+                    Stage1Card(stage1 = stage1, sources = sources, onOpenUrl = { url ->
+                        try {
+                            uriHandler.openUri(url)
+                        } catch (_: Throwable) {
+                            // No browser available. The link stays visible as text.
+                        }
+                    })
+                    Spacer(Modifier.height(14.dp))
+                }
+
+                // Hidden Stage 2.
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Stage2Card(
+                        hasStage2 = rec.hasStage2,
+                        revealed = revealed && stage2 != null,
+                        stage2 = stage2,
+                        busy = stage2Busy,
+                        onReveal = { reveal() },
+                        onHide = { hide() },
+                        onOpenUrl = { url ->
+                            try {
+                                uriHandler.openUri(url)
+                            } catch (_: Throwable) {
+                                // No browser available. The link stays visible as text.
+                            }
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(18.dp))
+                GhostButton(
+                    text = "Delete entry",
+                    icon = Icons.Rounded.DeleteOutline,
+                    tint = DangerColor,
+                    onClick = { confirmDelete = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        BackHandler(enabled = !deleting) { confirmDelete = false }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = !deleting,
+                    onClick = { confirmDelete = false },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true, shape = GlassShapeSmall) {
+                    Text("Delete this entry?", style = Type.title, color = c.text)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "This removes the observation, its hidden Stage 2 and its links from your workspace. This cannot be undone.",
+                        style = Type.small,
+                        color = c.mutedText,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton(
+                            text = "Keep it",
+                            onClick = { confirmDelete = false },
+                            enabled = !deleting,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PrimaryButton(
+                            text = if (deleting) "Deleting…" else "Delete",
+                            onClick = { delete() },
+                            loading = deleting,
+                            enabled = !deleting,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    val c = SymposiumTheme.colors
+    Text(text, style = Type.label, color = c.accent)
+}
+
+@Composable
+private fun TextSection(label: String, value: String) {
+    if (value.isBlank()) return
+    val c = SymposiumTheme.colors
+    SectionLabel(label)
+    Spacer(Modifier.height(6.dp))
+    Text(value, style = Type.body, color = c.text)
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun ListSection(label: String, items: List<String>) {
+    if (items.isEmpty()) return
+    SectionLabel(label)
+    Spacer(Modifier.height(8.dp))
+    BulletList(items)
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun SourcesSection(sources: List<SourceDraft>, onOpenUrl: (String) -> Unit) {
+    if (sources.isEmpty()) return
+    val c = SymposiumTheme.colors
+    SectionLabel("SOURCES")
+    Spacer(Modifier.height(8.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (source in sources) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
+                    .clickable { onOpenUrl(source.url) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    source.label.ifBlank { source.url },
+                    style = Type.bodyStrong,
+                    color = c.text,
+                )
+                Text(
+                    source.url,
+                    style = Type.small,
+                    color = c.accent,
+                    textDecoration = TextDecoration.Underline,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun Stage1Card(stage1: Stage1Draft, sources: List<SourceDraft>, onOpenUrl: (String) -> Unit) {
+    val c = SymposiumTheme.colors
+    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("STAGE 1", style = Type.label, color = c.accent, modifier = Modifier.weight(1f))
+            Text("Visible notes", style = Type.small, color = c.mutedText)
+        }
+        Spacer(Modifier.height(14.dp))
+        TextSection("HOOK", stage1.hook)
+        TextSection("CENTRAL QUESTION", stage1.centralQuestion)
+        ListSection("QUESTIONS", stage1.questions)
+        TextSection("INITIAL UNDERSTANDING", stage1.initialUnderstanding)
+        ListSection("REASONS TO INVESTIGATE", stage1.reasonsToInvestigate)
+        SourcesSection(sources = sources, onOpenUrl = onOpenUrl)
+    }
+}
+
+@Composable
+private fun Stage2Card(
+    hasStage2: Boolean,
+    revealed: Boolean,
+    stage2: Stage2Draft?,
+    busy: Boolean,
+    onReveal: () -> Unit,
+    onHide: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val c = SymposiumTheme.colors
+    if (!hasStage2) {
+        GlassSurface(modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Stage 2 was not saved for this entry.", style = Type.small, color = c.mutedText)
+            }
+        }
+        return
+    }
+    if (!revealed || stage2 == null) {
+        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("STAGE 2", style = Type.label, color = c.accent)
+                Spacer(Modifier.weight(1f))
+                Text("Hidden", style = Type.small, color = c.mutedText)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Deeper history and review", style = Type.title, color = c.text)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Stage 2 is written at the same time as Stage 1 and stays hidden until you reveal it. Reveal it after your own research to compare your understanding with the deeper explanation, mechanisms, history, mathematics and examples.",
+                style = Type.body,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton(
+                text = if (busy) "Revealing…" else "Reveal Stage 2",
+                icon = Icons.Rounded.Visibility,
+                onClick = onReveal,
+                loading = busy,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        return
+    }
+
+    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("STAGE 2", style = Type.label, color = c.accent, modifier = Modifier.weight(1f))
+            Text("Revealed review", style = Type.small, color = c.mutedText)
+        }
+        Spacer(Modifier.height(14.dp))
+        if (!stage2.hasAnyContent()) {
+            Text("Stage 2 is empty for this entry.", style = Type.body, color = c.mutedText)
+        } else {
+            TextSection("EXPLANATION", stage2.explanation)
+            ListSection("PRINCIPLES", stage2.principles)
+            TextSection("MECHANISMS", stage2.mechanisms)
+            TextSection("HISTORY", stage2.history)
+            TextSection("MATHEMATICS", stage2.mathematics)
+            ListSection("APPLICATIONS", stage2.applications)
+            ListSection("EXAMPLES", stage2.examples)
+            ListSection("RELATED CONCEPTS", stage2.relatedConcepts)
+            ListSection("FURTHER QUESTIONS", stage2.furtherQuestions)
+            SourcesSection(sources = stage2.sources, onOpenUrl = onOpenUrl)
+        }
+        Spacer(Modifier.height(14.dp))
+        GhostButton(
+            text = if (busy) "Hiding…" else "Hide Stage 2 again",
+            onClick = onHide,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}

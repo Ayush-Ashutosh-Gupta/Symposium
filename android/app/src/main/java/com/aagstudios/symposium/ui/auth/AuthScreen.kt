@@ -1,0 +1,200 @@
+package com.aagstudios.symposium.ui.auth
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.data.MSG_CONFIRM_EMAIL
+import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.Validation
+import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassTextField
+import com.aagstudios.symposium.ui.components.MessageBanner
+import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
+import kotlinx.coroutines.launch
+
+@Composable
+fun AuthScreen(vm: SymposiumRootViewModel) {
+    val c = SymposiumTheme.colors
+    val scope = rememberCoroutineScope()
+    var creating by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun submit() {
+        if (busy) return
+        emailError = Validation.email(email)
+        passwordError = Validation.password(password)
+        nameError = if (creating) Validation.displayName(displayName) else null
+        error = null
+        if (emailError != null || passwordError != null || nameError != null) return
+        busy = true
+        notice = null
+        scope.launch {
+            val client = vm.supabase()
+            if (creating) {
+                when (val result = client.signUp(email.trim(), password, displayName.trim())) {
+                    is FlowResult.Ok -> {
+                        val session = result.data
+                        if (session == null) {
+                            notice = MSG_CONFIRM_EMAIL
+                            creating = false
+                            password = ""
+                            displayName = ""
+                        } else {
+                            vm.onSignedIn(session)
+                        }
+                    }
+                    is FlowResult.Fail -> error = result.message
+                }
+            } else {
+                when (val result = client.signIn(email.trim(), password)) {
+                    is FlowResult.Ok -> vm.onSignedIn(result.data)
+                    is FlowResult.Fail -> error = result.message
+                }
+            }
+            busy = false
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 22.dp, vertical = 36.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("Symposium", style = Type.display, color = c.text)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Write observations. Research them. Have them reviewed against real history.",
+                style = Type.body,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(22.dp))
+            GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+                Text(
+                    if (creating) "Create account" else "Welcome back",
+                    style = Type.title,
+                    color = c.text,
+                )
+                Spacer(Modifier.height(14.dp))
+                if (creating) {
+                    GlassTextField(
+                        label = "DISPLAY NAME",
+                        value = displayName,
+                        onValueChange = { displayName = it; nameError = null },
+                        placeholder = "How the workspace greets you",
+                        error = nameError,
+                        enabled = !busy,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                GlassTextField(
+                    label = "EMAIL",
+                    value = email,
+                    onValueChange = { email = it; emailError = null },
+                    placeholder = "you@example.com",
+                    error = emailError,
+                    enabled = !busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                )
+                Spacer(Modifier.height(12.dp))
+                GlassTextField(
+                    label = "PASSWORD",
+                    value = password,
+                    onValueChange = { password = it; passwordError = null },
+                    placeholder = if (creating) "At least 8 characters" else "Your password",
+                    error = passwordError,
+                    enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                )
+                Spacer(Modifier.height(16.dp))
+                MessageBanner(message = notice, isError = false)
+                if (notice != null) Spacer(Modifier.height(10.dp))
+                MessageBanner(message = error)
+                if (error != null) Spacer(Modifier.height(10.dp))
+                PrimaryButton(
+                    text = when {
+                        busy && creating -> "Creating account…"
+                        busy -> "Signing in…"
+                        creating -> "Create account"
+                        else -> "Sign in"
+                    },
+                    onClick = { submit() },
+                    loading = busy,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = if (creating) "Already have an account? Sign in" else "No account yet? Create one",
+                    style = Type.small,
+                    color = c.accent,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !busy) {
+                            creating = !creating
+                            error = null
+                            notice = null
+                            emailError = null
+                            passwordError = null
+                            nameError = null
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Setup",
+                style = Type.small,
+                color = c.mutedText,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = !busy) { vm.navigate(com.aagstudios.symposium.ui.RootScreen.Setup) }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
