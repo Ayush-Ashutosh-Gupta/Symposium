@@ -12,6 +12,7 @@ import { MagneticSave } from "@/components/liquid-glass/magnetic-save";
 import { AutoTextarea } from "@/components/workspace/auto-textarea";
 import { RotateCcw } from "lucide-react";
 import { SplitConfirm } from "@/components/liquid-glass/split-confirm";
+import { ObservationVisuals } from "@/components/workspace/observation-visuals";
 import type { GuestApi } from "@/lib/guest/api";
 import type { Stage2 } from "@/lib/entities/content";
 import { cn } from "@/lib/utils";
@@ -109,6 +110,7 @@ export function Stage2Panel({
     relatedConcepts: [],
     furtherQuestions: [],
     sources: [],
+    visuals: [],
   };
   const [draft, setDraft] = useState<Stage2>(empty);
   const [principlesText, setPrinciplesText] = useState("");
@@ -321,6 +323,9 @@ export function Stage2Panel({
             <div className="flex flex-col gap-4 text-sm leading-relaxed">
               {shownStage2.explanation ? (
                 <p className="whitespace-pre-wrap">{shownStage2.explanation}</p>
+              ) : null}
+              {shownStage2.visuals?.length ? (
+                <ObservationVisuals visuals={shownStage2.visuals} />
               ) : null}
               {shownStage2.principles.length ? (
                 <Field label="Principles" items={shownStage2.principles} />

@@ -193,9 +193,13 @@ describe("guide final review", () => {
     expect(prompt.user).toContain(SECRET);
     expect(prompt.user).toContain("Tides seem to follow the Moon.");
     expect(prompt.system).toContain("closeness");
+    expect(prompt.system).toContain("historicalContext");
+    expect(prompt.system).toContain("factualAccuracy");
+    expect(prompt.user).toContain("Stage 1");
+    expect(prompt.user).toContain("Stage 2");
   });
 
-  it("validates and returns a full review in the persona voice", async () => {
+  it("validates and returns a full rich review in the persona voice", async () => {
     const result = await draftGuideReview({
       persona: pickGuidePersona({ title: work.title }),
       work,
@@ -203,12 +207,28 @@ describe("guide final review", () => {
       ask: async () => ({
         ok: true,
         data: {
-          right: ["You linked the Moon and the tides."],
-          close: ["You saw that both fall toward the Earth."],
-          different: ["The Moon does not simply fall down."],
+          verdictTitle: "Sound intuition, missing the inverse-square law.",
+          verdict:
+            "You are on the right path. Test the pull with distance before you settle on a rule.",
           closeness: 72,
           efficiency: 84,
-          verdict: "You are on the right path. Test the pull with distance.",
+          strengths: ["You linked the Moon and the tides."],
+          weaknesses: ["The Moon does not simply fall down."],
+          factualAccuracy: {
+            score: 68,
+            notes: ["Mass attracts mass is stated correctly."],
+          },
+          historicalContext:
+            "Newton combined Kepler's orbits with a universal pull in the 1680s.",
+          fixes: [
+            {
+              issue: "The pull is described as constant with distance.",
+              fix: "State that the pull weakens with the square of the distance.",
+            },
+          ],
+          nextSteps: [
+            "Compare the fall of an apple with the orbit of the Moon.",
+          ],
         },
       }),
       retry: { maxAttempts: 1 },
@@ -219,7 +239,57 @@ describe("guide final review", () => {
     expect(result.data.personaInitial).toBe("I");
     expect(result.data.closeness).toBe(72);
     expect(result.data.efficiency).toBe(84);
+    expect(result.data.verdictTitle).toContain("inverse-square");
+    expect(result.data.strengths).toEqual([
+      "You linked the Moon and the tides.",
+    ]);
+    expect(result.data.factualAccuracy.score).toBe(68);
+    expect(result.data.fixes).toHaveLength(1);
+    expect(result.data.nextSteps).toHaveLength(1);
+    expect(result.data.right).toEqual(result.data.strengths);
     expect(guideReviewSchema.safeParse(result.data).success).toBe(true);
+  });
+
+  it("asks once more when a review is missing required sections, then fails loud", async () => {
+    let calls = 0;
+    const result = await draftGuideReview({
+      persona: pickGuidePersona({ title: work.title }),
+      work,
+      stage2Text: SECRET,
+      ask: async () => {
+        calls += 1;
+        return {
+          ok: true,
+          data: { verdict: "Too short.", closeness: 50, efficiency: 50 },
+        };
+      },
+      retry: { maxAttempts: 1 },
+    });
+    expect(result.ok).toBe(false);
+    expect(calls).toBe(2);
+    if (!result.ok) expect(result.message).toContain("incomplete");
+  });
+
+  it("still reads an older saved review that has only the first fields", () => {
+    const old = {
+      personaKey: "newton",
+      personaName: "Isaac Newton",
+      personaInitial: "I",
+      right: ["You linked the Moon and tides."],
+      close: [],
+      different: ["The Moon does not simply fall down."],
+      closeness: 72,
+      efficiency: 84,
+      verdict: "You are on the right path.",
+      createdAt: "2026-01-02T00:00:00.000Z",
+    };
+    const parsed = guideReviewSchema.safeParse(old);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.strengths).toEqual([]);
+      expect(parsed.data.fixes).toEqual([]);
+      expect(parsed.data.right[0]).toContain("tides");
+    }
   });
 
   it("saves the final review on the Observation and can reopen it", () => {
@@ -256,11 +326,27 @@ describe("guide final review", () => {
       personaName: "Isaac Newton",
       personaInitial: "I",
       right: ["You linked the Moon and the tides."],
-      close: ["You saw that both fall toward the Earth."],
+      close: [],
       different: ["The Moon does not simply fall down."],
       closeness: 72,
       efficiency: 84,
+      verdictTitle: "Sound start.",
       verdict: "You are on the right path. Test the pull with distance.",
+      strengths: ["You linked the Moon and the tides."],
+      weaknesses: ["The Moon does not simply fall down."],
+      factualAccuracy: {
+        score: 68,
+        notes: ["Mass attracts mass is stated correctly."],
+      },
+      historicalContext:
+        "Newton combined Kepler's orbits with a universal pull in the 1680s.",
+      fixes: [
+        {
+          issue: "The pull is described as constant with distance.",
+          fix: "State that the pull weakens with the square of the distance.",
+        },
+      ],
+      nextSteps: ["Compare the falling apple with the Moon's orbit."],
       createdAt: "2026-01-02T00:00:00.000Z",
     };
     const saved = saveGuestGuideReview(state, id, review);

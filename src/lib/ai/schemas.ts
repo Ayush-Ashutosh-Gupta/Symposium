@@ -1,11 +1,21 @@
 import { z } from "zod";
 import { comparisonSchema } from "@/lib/entities/comparison";
 import type { Comparison } from "@/lib/entities/comparison";
+import {
+  cleanVisualList,
+  type ObservationVisual,
+} from "@/lib/entities/visuals";
 
 /** AI draft output shapes. Kept server-free so tests can import them. */
 
 export { comparisonSchema };
 export type { Comparison };
+
+/** AI visual lists: keep valid items, drop malformed ones, never fail the draft. */
+export const visualsDraftSchema = z.preprocess(
+  (value) => (Array.isArray(value) ? value : []),
+  z.array(z.unknown()).transform((items) => cleanVisualList(items)),
+);
 
 const shortStringList = (max: number) =>
   z
@@ -56,6 +66,7 @@ export const stage2DraftSchema = z.object({
     .max(20)
     .default([])
     .transform((items) => items.slice(0, 20)),
+  visuals: visualsDraftSchema,
 });
 
 export type Stage1Draft = z.infer<typeof stage1DraftSchema>;
@@ -80,6 +91,7 @@ export const emptyStage2Draft = {
   relatedConcepts: [] as string[],
   furtherQuestions: [] as string[],
   sources: [] as { label: string; url: string }[],
+  visuals: [] as ObservationVisual[],
 };
 
 /**

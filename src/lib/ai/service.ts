@@ -12,6 +12,7 @@ import {
   observationDraftSchema,
   stage1DraftSchema,
   stage2DraftSchema,
+  visualsDraftSchema,
   type ComparisonDraft,
   type ObservationDraft,
   type Stage1Draft,
@@ -32,6 +33,10 @@ import {
 } from "@/lib/guide/guide";
 import type { GuidePersona } from "@/lib/guide/personas";
 import type { GuideReview } from "@/lib/entities/guide-review";
+import {
+  missingVisualKinds,
+  type ObservationVisual,
+} from "@/lib/entities/visuals";
 
 export {
   comparisonDraftSchema,
@@ -203,12 +208,24 @@ async function draftObservationOnce(
       isStage1Complete(parsed.data.stage1) &&
       isComplete(parsed.data.stage2)
     ) {
+      // Fill any missing table, graph or diagram with one focused repair call
+      // when there is still enough of the browser deadline left.
+      const stage2 =
+        Date.now() - startedAt < 32_000
+          ? await ensureVisuals({
+              title: input.title,
+              stage2: parsed.data.stage2,
+              model: input.model,
+              askImpl,
+              retry,
+            })
+          : parsed.data.stage2;
       progress?.(100);
       return {
         ok: true,
         data: {
           stage1: parsed.data.stage1,
-          stage2: cleanSources(parsed.data.stage2),
+          stage2: cleanSources(stage2),
           tags: cleanDraftTags(parsed.data.tags),
           summary: parsed.data.summary,
           selfString: parsed.data.selfString.title.trim()
@@ -365,12 +382,63 @@ async function draftObservationExtras(
   };
 }
 
-function systemPromptForObservation(): string {
-  return `Make one whole Observation in one JSON reply. ${JSON_RULES} Keys: stage1, stage2, tags, summary, selfString, relatedTitles. stage1: hook, centralQuestion, questions, initialUnderstanding, reasonsToInvestigate. stage2: explanation, principles, mechanisms, history, mathematics, applications, examples, relatedConcepts, furtherQuestions, sources. Keep lists short (max 5 items each). rules: 1. tags must come from the topic text itself. 2. Only link to an entry the user already owns, by exact title from the list. Never invent a title. 3. Link only when the two entries truly share a tag, a word in both texts, the same source, or the same Connection. If unsure, do not link. 4. For each suggested title (at most 3), set shared to the exact quoted tag, word, source or Connection name the two entries share, for example "sky". The server checks this and drops the link if it is not true. 5. explanation in stage2 must be a full paragraph of at least 40 characters. If you cannot write it, leave it empty and the whole draft fails. 6. sources: [] unless certain. 7. Self-String: only when truly personal, title must be new.`;
-}
-
 const JSON_RULES =
   "Reply with one JSON object only. No markdown. Do not invent sources, links or citations. If you are unsure, use an empty string or an empty list for that field.";
+
+/** Shared rules that make generated observations carry real visuals. */
+const VISUALS_RULES =
+  'stage2.visuals is a REQUIRED list of 3 to 5 visuals that fit the topic and MUST include at least one table, at least one graph and at least one diagram, all built from the real facts and numbers in the explanation. Each visual is one of: (a) { kind: "table", title, caption, columns: [at least 2 column names], rows: [[cell, ...], ...] } with 2 to 8 columns and 2 to 12 rows of short real values; (b) { kind: "graph", chart: "bar" | "line" | "pie", title, caption, xLabel, yLabel, unit, labels: [category names], series: [{ name, values: [numbers] }] } where labels and every series have the same count of 2 to 8 entries, using real quantities, dates or comparisons, never invented numbers; (c) { kind: "diagram", diagram: "flow" | "cycle" | "layers" | "concept", title, caption, nodes: [{ id, label, detail }], edges: [{ from, to, label }] } with 2 to 6 nodes, short labels, real node ids in edges and nodes in order (flow shows a process, cycle a repeating loop, layers a top-to-bottom structure, concept a central idea and its parts). Do not repeat the same data in two visuals.';
+
+function systemPromptForObservation(): string {
+  return `Make one whole Observation in one JSON reply. ${JSON_RULES} Keys: stage1, stage2, tags, summary, selfString, relatedTitles. stage1: hook, centralQuestion, questions, initialUnderstanding, reasonsToInvestigate. stage2: explanation, principles, mechanisms, history, mathematics, applications, examples, relatedConcepts, furtherQuestions, sources, visuals. Keep lists short (max 5 items each). rules: 1. tags must come from the topic text itself. 2. Only link to an entry the user already owns, by exact title from the list. Never invent a title. 3. Link only when the two entries truly share a tag, a word in both texts, the same source, or the same Connection. If unsure, do not link. 4. For each suggested title (at most 3), set shared to the exact quoted tag, word, source or Connection name the two entries share, for example "sky". The server checks this and drops the link if it is not true. 5. explanation in stage2 must be a full paragraph of at least 40 characters. If you cannot write it, leave it empty and the whole draft fails. 6. sources: [] unless certain. 7. Self-String: only when truly personal, title must be new. 8. ${VISUALS_RULES}`;
+}
+
+/** One focused repair call: add only the missing visual kinds. */
+async function ensureVisuals(input: {
+  title: string;
+  stage2: Stage2Draft;
+  model?: string;
+  askImpl: AskJson;
+  retry?: RetryOptions;
+}): Promise<Stage2Draft> {
+  const missing = missingVisualKinds(input.stage2.visuals);
+  if (missing.length === 0) return input.stage2;
+  const context = [
+    input.stage2.explanation,
+    ...input.stage2.principles,
+    input.stage2.mechanisms,
+    input.stage2.history,
+    input.stage2.mathematics,
+    ...input.stage2.applications,
+    ...input.stage2.examples,
+  ]
+    .filter((part) => part.trim().length > 0)
+    .join("\n\n")
+    .slice(0, 8000);
+  const system = `Add the missing tables, graphs or diagrams to one study record. The missing kinds are: ${missing.join(", ")}. ${VISUALS_RULES} ${JSON_RULES} Reply with one JSON object with key visuals (the list of the missing visuals only).`;
+  const result = await askJsonResilient(
+    system,
+    `Topic: ${input.title}\n\nRecord:\n${context}`,
+    input.model,
+    input.askImpl,
+    input.retry,
+  );
+  if (!result.ok) return input.stage2;
+  const parsed = z
+    .object({ visuals: visualsDraftSchema })
+    .safeParse(result.data);
+  if (!parsed.success) return input.stage2;
+  const added: ObservationVisual[] = [];
+  for (const kind of missing) {
+    const found = parsed.data.visuals.find((visual) => visual.kind === kind);
+    if (found) added.push(found);
+  }
+  if (added.length === 0) return input.stage2;
+  return {
+    ...input.stage2,
+    visuals: [...input.stage2.visuals, ...added].slice(0, 6),
+  };
+}
 
 /**
  * One JSON reply through the same-origin server proxy (`/api/ai/chat`).
@@ -499,7 +567,7 @@ export async function draftStage2(
 ): Promise<AiResult<Stage2Draft>> {
   const ask = async () => {
     const result = await askJsonResilient(
-      `You write deep explanations. ${JSON_RULES} ${CONTEXT_RULE} Fields: explanation (a full paragraph, at least 40 characters), principles (list), mechanisms, history, mathematics, applications (list), examples (list), relatedConcepts (list), furtherQuestions (list), sources (list of {label,url}; leave empty unless you are certain of the URL).`,
+      `You write deep explanations. ${JSON_RULES} ${CONTEXT_RULE} Fields: explanation (a full paragraph, at least 40 characters), principles (list), mechanisms, history, mathematics, applications (list), examples (list), relatedConcepts (list), furtherQuestions (list), sources (list of {label,url}; leave empty unless you are certain of the URL), visuals. ${VISUALS_RULES}`,
       `Topic: ${title}${contextBlock(context)}`,
       model,
       askImpl,
@@ -513,7 +581,14 @@ export async function draftStage2(
         message:
           "The AI draft did not match the expected fields. Nothing was saved.",
       };
-    return { ok: true as const, data: cleanSources(parsed.data) };
+    const withVisuals = await ensureVisuals({
+      title,
+      stage2: parsed.data,
+      model,
+      askImpl,
+      retry,
+    });
+    return { ok: true as const, data: cleanSources(withVisuals) };
   };
   let best = await ask();
   // A wrong shape or an empty deep explanation gets one more try, unless the
@@ -658,12 +733,27 @@ const guideMessageSchema = z.object({
 });
 
 const guideReviewDraftSchema = z.object({
-  right: z.array(z.string().trim().min(1).max(800)).max(8).default([]),
-  close: z.array(z.string().trim().min(1).max(800)).max(8).default([]),
-  different: z.array(z.string().trim().min(1).max(800)).max(8).default([]),
+  verdictTitle: z.string().trim().max(160).default(""),
+  verdict: z.string().trim().min(1).max(2000),
   closeness: z.number().min(0).max(100),
   efficiency: z.number().min(0).max(100),
-  verdict: z.string().trim().min(1).max(2000),
+  strengths: z.array(z.string().trim().min(1).max(1000)).min(1).max(8),
+  weaknesses: z.array(z.string().trim().min(1).max(1000)).min(1).max(8),
+  factualAccuracy: z.object({
+    score: z.number().min(0).max(100),
+    notes: z.array(z.string().trim().min(1).max(800)).min(1).max(6),
+  }),
+  historicalContext: z.string().trim().min(1).max(2500),
+  fixes: z
+    .array(
+      z.object({
+        issue: z.string().trim().min(1).max(600),
+        fix: z.string().trim().min(1).max(900),
+      }),
+    )
+    .min(1)
+    .max(8),
+  nextSteps: z.array(z.string().trim().min(1).max(700)).min(1).max(8),
 });
 
 /**
@@ -721,32 +811,42 @@ export async function draftGuideReview(input: {
     input.work,
     input.stage2Text,
   );
-  const result = await askJsonResilient(
-    prompt.system,
-    prompt.user,
-    input.model,
-    input.ask ?? askJson,
-    input.retry,
-  );
-  if (!result.ok) return result;
-  const parsed = guideReviewDraftSchema.safeParse(result.data);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      code: "bad_reply",
-      message: "The review came back incomplete. Nothing was saved. Try again.",
-    };
+  // A reply that misses a section gets one fresh try before it fails loud.
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const result = await askJsonResilient(
+      prompt.system,
+      prompt.user,
+      input.model,
+      input.ask ?? askJson,
+      input.retry,
+    );
+    if (!result.ok) return result;
+    const parsed = guideReviewDraftSchema.safeParse(result.data);
+    if (parsed.success) {
+      return {
+        ok: true,
+        data: makeGuideReview({
+          persona: input.persona,
+          strengths: parsed.data.strengths,
+          weaknesses: parsed.data.weaknesses,
+          factualAccuracy: {
+            score: Math.round(parsed.data.factualAccuracy.score),
+            notes: parsed.data.factualAccuracy.notes,
+          },
+          historicalContext: parsed.data.historicalContext,
+          fixes: parsed.data.fixes,
+          nextSteps: parsed.data.nextSteps,
+          closeness: Math.round(parsed.data.closeness),
+          efficiency: Math.round(parsed.data.efficiency),
+          verdictTitle: parsed.data.verdictTitle,
+          verdict: parsed.data.verdict,
+        }),
+      };
+    }
   }
   return {
-    ok: true,
-    data: makeGuideReview({
-      persona: input.persona,
-      right: parsed.data.right,
-      close: parsed.data.close,
-      different: parsed.data.different,
-      closeness: Math.round(parsed.data.closeness),
-      efficiency: Math.round(parsed.data.efficiency),
-      verdict: parsed.data.verdict,
-    }),
+    ok: false,
+    code: "bad_reply",
+    message: "The review came back incomplete. Nothing was saved. Try again.",
   };
 }

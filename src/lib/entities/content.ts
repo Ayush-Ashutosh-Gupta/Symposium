@@ -5,6 +5,7 @@ import {
 } from "@/lib/entities/attachments";
 import { comparisonSchema } from "@/lib/entities/comparison";
 import { guideReviewSchema } from "@/lib/entities/guide-review";
+import { observationVisualSchema } from "@/lib/entities/visuals";
 
 /**
  * Validated content shapes stored in `entities.content` (JSONB).
@@ -141,6 +142,8 @@ export const stage2Schema = z.object({
   relatedConcepts: z.array(shortText(200)).max(50).default([]),
   furtherQuestions: z.array(shortText(500)).max(50).default([]),
   sources: z.array(sourceSchema).max(50).default([]),
+  /** Tables, graphs and diagrams generated with the deep explanation. */
+  visuals: z.array(observationVisualSchema).max(6).default([]),
   /**
    * Your answer against the record, scored. Lives with Stage 2, so it is
    * hidden until Stage 2 is revealed (ADR 0004, ADR 0010).

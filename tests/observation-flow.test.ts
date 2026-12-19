@@ -183,6 +183,33 @@ const fullDraft = {
     explanation:
       "Short wavelengths of light scatter more in the air than long ones, so the sky looks blue.",
     principles: ["Short waves scatter more"],
+    visuals: [
+      {
+        kind: "table",
+        title: "Scattering by colour",
+        columns: ["Colour", "Relative scattering"],
+        rows: [
+          ["Blue", 5.5],
+          ["Red", 1],
+        ],
+      },
+      {
+        kind: "graph",
+        chart: "bar",
+        title: "Scattering strength",
+        labels: ["Blue", "Red"],
+        series: [{ name: "Relative", values: [5.5, 1] }],
+      },
+      {
+        kind: "diagram",
+        diagram: "flow",
+        title: "Light path",
+        nodes: [
+          { id: "a", label: "Sunlight enters air" },
+          { id: "b", label: "Blue scatters more" },
+        ],
+      },
+    ],
   },
   tags: ["light", "sky"],
   summary: "Why the sky looks blue.",
@@ -281,7 +308,13 @@ describe("whole Observation draft service", () => {
           },
         };
       }
-      return { ok: true, data: { explanation: fullDraft.stage2.explanation } };
+      return {
+        ok: true,
+        data: {
+          explanation: fullDraft.stage2.explanation,
+          visuals: fullDraft.stage2.visuals,
+        },
+      };
     });
     const progress: number[] = [];
     const result = await draftObservation({
@@ -324,6 +357,7 @@ describe("whole Observation draft service", () => {
         ok: true,
         data: {
           explanation: attempt === 1 ? "" : fullDraft.stage2.explanation,
+          visuals: fullDraft.stage2.visuals,
         },
       };
     });

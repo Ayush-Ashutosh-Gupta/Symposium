@@ -262,6 +262,7 @@ export function buildDemoGuestState(): GuestState {
         "Why do wider tyres feel softer at the same pressure?",
       ],
       sources: [BRITANNICA, SCIENCE_MUSEUM],
+      visuals: [],
     },
   );
 

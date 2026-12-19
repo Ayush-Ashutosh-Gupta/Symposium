@@ -1,5 +1,6 @@
 import type { Stage1 } from "@/lib/entities/content";
 import type { GuideReview } from "@/lib/entities/guide-review";
+import type { ObservationVisual } from "@/lib/entities/visuals";
 
 /** The user's own saved work on one Observation. Never holds Stage 2 text. */
 export type GuideWork = {
@@ -133,8 +134,19 @@ export function buildFinalReviewPrompt(
   work: GuideWork,
   stage2Text: string,
 ): { system: string; user: string } {
-  const system = `You are ${persona.name}, a real historical figure (${persona.era}), speaking in the first person in your own era and tone: ${persona.voice}. The student has revealed the record and now receives your full review of their research. Use only the student's work and the record below. ${GUIDE_JSON_RULES} Keys: right (list of short strings: what the student got right), close (list: where the student's answer is close to what really happened), different (list: where the student's answer is different from what really happened), closeness (whole number 0 to 100: how close the student came), efficiency (whole number 0 to 100: how efficient the path was, direct and complete), verdict (a short final verdict in character). Be honest and specific, and stay in character.`;
-  const user = `Student's work:\n${buildUserWorkText(work).slice(0, 14000)}\n\nThe record (what really happened):\n${stage2Text.slice(0, 14000)}`;
+  const system = `You are ${persona.name}, a real historical figure (${persona.era}), speaking in the first person in your own era and tone: ${persona.voice}. The student has revealed the record and now receives your complete expert review of their research. Read the student's Stage 1 work, saved notes and attachments, and compare them with the Stage 2 record below. Write like a demanding but fair expert teacher in your own voice and era. Be specific: name or quote the student's own claims and the record's facts. Use only the student's work and the record below. Do not invent facts, dates, names, sources or quotes. ${GUIDE_JSON_RULES} Reply with one JSON object with exactly these keys:
+- verdictTitle (string, under 12 words: a clear one-line verdict)
+- verdict (string, 2 to 4 sentences: a clear final verdict in your voice)
+- closeness (whole number 0 to 100: how close the student came to the record)
+- efficiency (whole number 0 to 100: how direct and complete the student's path was)
+- strengths (list of 3 to 6 specific strings: what the student got right, with evidence from their work)
+- weaknesses (list of 3 to 6 specific strings: gaps, vague parts, unsupported claims or misconceptions)
+- factualAccuracy ({ score: whole number 0 to 100, notes: list of 2 to 5 specific strings checking which facts match the record and which differ from it })
+- historicalContext (string, 2 to 5 sentences: the real history behind the topic, how the idea developed, and where the student's work sits in it; use the record and do not invent dates or names)
+- fixes (list of 3 to 6 objects { issue, fix }: name one concrete problem in the student's work and the exact correction or step that fixes it)
+- nextSteps (list of 3 to 5 short actionable strings: what to study or do next, in order)
+Be honest and specific, and stay in character.`;
+  const user = `Student's Stage 1 work, notes and attachments:\n${buildUserWorkText(work).slice(0, 14000)}\n\nStage 2 record (what really happened):\n${stage2Text.slice(0, 16000)}`;
   return { system, user };
 }
 
@@ -192,6 +204,7 @@ export function buildStage2Text(
         examples?: string[];
         furtherQuestions?: string[];
         relatedConcepts?: string[];
+        visuals?: ObservationVisual[];
       }
     | null
     | undefined,
@@ -207,20 +220,60 @@ export function buildStage2Text(
     ...(stage2.examples ?? []),
     ...(stage2.furtherQuestions ?? []),
     ...(stage2.relatedConcepts ?? []),
+    ...(stage2.visuals ?? []).map(visualToText),
   ]
     .map((part) => (part ?? "").trim())
     .filter(Boolean)
     .join("\n\n");
 }
 
+/** Plain-text summary of one visual, for the guide review prompt. */
+function visualToText(visual: ObservationVisual): string {
+  if (visual.kind === "table") {
+    const rows = visual.rows
+      .map((row) =>
+        visual.columns
+          .map((column, index) => `${column}: ${row[index] ?? ""}`)
+          .join("; "),
+      )
+      .join(" | ");
+    return `Table "${visual.title}": ${rows}`;
+  }
+  if (visual.kind === "graph") {
+    const series = visual.series
+      .map(
+        (row) =>
+          `${row.name || "values"}: ${visual.labels
+            .map((label, index) => ({
+              label,
+              value: row.values[index],
+            }))
+            .map(({ label, value }) => `${label} ${value}${visual.unit}`)
+            .join(", ")}`,
+      )
+      .join("; ");
+    return `Graph "${visual.title}" (${visual.chart}): ${series}`;
+  }
+  const nodes = visual.nodes
+    .map((node) =>
+      node.detail ? `${node.label} (${node.detail})` : node.label,
+    )
+    .join("; ");
+  return `Diagram "${visual.title}" (${visual.diagram}): ${nodes}`;
+}
+
 /** Build the saved review object from validated AI fields and the persona. */
 export function makeGuideReview(input: {
   persona: import("@/lib/guide/personas").GuidePersona;
-  right: string[];
-  close: string[];
-  different: string[];
+  strengths: string[];
+  weaknesses: string[];
+  factualAccuracy: { score: number; notes: string[] };
+  historicalContext: string;
+  fixes: { issue: string; fix: string }[];
+  nextSteps: string[];
   closeness: number;
   efficiency: number;
+  verdictTitle?: string;
   verdict: string;
   createdAt?: string;
 }): GuideReview {
@@ -228,12 +281,20 @@ export function makeGuideReview(input: {
     personaKey: input.persona.key,
     personaName: input.persona.name,
     personaInitial: input.persona.initial,
-    right: input.right,
-    close: input.close,
-    different: input.different,
+    // Legacy fields mirror the rich ones so older readers stay useful.
+    right: input.strengths,
+    close: [],
+    different: input.weaknesses,
     closeness: input.closeness,
     efficiency: input.efficiency,
+    verdictTitle: input.verdictTitle ?? "",
     verdict: input.verdict,
+    strengths: input.strengths,
+    weaknesses: input.weaknesses,
+    factualAccuracy: input.factualAccuracy,
+    historicalContext: input.historicalContext,
+    fixes: input.fixes,
+    nextSteps: input.nextSteps,
     createdAt: input.createdAt ?? new Date().toISOString(),
   };
 }

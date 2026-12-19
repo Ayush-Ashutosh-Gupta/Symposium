@@ -10,10 +10,12 @@ import {
   startChatTurn,
 } from "@/lib/assistant/chat-state";
 import {
+  CHAT_SYSTEM_PROMPT,
   buildChatBody,
   requestChatReply,
   type ChatTurn,
 } from "@/lib/assistant/chat-client";
+import { MAX_SYSTEM_CHARS } from "@/lib/ai/gateway-pure";
 
 function sse(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -122,6 +124,27 @@ describe("assistant chat state", () => {
 });
 
 describe("assistant chat request helper", () => {
+  it("puts the full app knowledge base in the chat system context", () => {
+    expect(CHAT_SYSTEM_PROMPT.length).toBeLessThanOrEqual(MAX_SYSTEM_CHARS);
+    for (const fact of [
+      "Symposium",
+      "Stage 1",
+      "Stage 2",
+      "Porcelain Light",
+      "Plum Velvet",
+      "Grid",
+      "Strings",
+      "Playground",
+      "historical guide",
+      "helper chat",
+      "Row Level Security",
+      "AAG Studios - AAG AI Maniac Builder",
+    ]) {
+      expect(CHAT_SYSTEM_PROMPT.toLowerCase()).toContain(fact.toLowerCase());
+    }
+    expect(CHAT_SYSTEM_PROMPT).toContain("do not have that detail");
+  });
+
   it("packs the visible conversation into a system and a user message", () => {
     const turns: ChatTurn[] = [
       { role: "user", content: "What is an Observation?" },
@@ -131,6 +154,9 @@ describe("assistant chat request helper", () => {
     expect(body.messages).toHaveLength(2);
     expect(body.messages[0].role).toBe("system");
     expect(body.messages[0].content).toContain("Symposium-AI");
+    expect(body.messages[0].content).toContain(
+      "OBSERVATIONS: STAGE 1 AND HIDDEN STAGE 2",
+    );
     expect(body.messages[1].role).toBe("user");
     expect(body.messages[1].content).toContain("What is an Observation?");
     expect(body.messages[1].content).toContain("A personal research entry.");

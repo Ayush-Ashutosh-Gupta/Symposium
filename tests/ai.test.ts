@@ -4,6 +4,41 @@ import {
   stage1DraftSchema,
   stage2DraftSchema,
 } from "@/lib/ai/schemas";
+import { draftStage2 } from "@/lib/ai/service";
+import { missingVisualKinds } from "@/lib/entities/visuals";
+
+const tableVisual = {
+  kind: "table",
+  title: "Planet surface gravity",
+  caption: "Real values",
+  columns: ["Planet", "Gravity (m/s^2)"],
+  rows: [
+    ["Earth", 9.81],
+    ["Moon", 1.62],
+  ],
+};
+const graphVisual = {
+  kind: "graph",
+  chart: "bar",
+  title: "Gravity compared",
+  caption: "",
+  xLabel: "Body",
+  yLabel: "Gravity",
+  unit: "",
+  labels: ["Earth", "Moon"],
+  series: [{ name: "Surface gravity", values: [9.81, 1.62] }],
+};
+const diagramVisual = {
+  kind: "diagram",
+  diagram: "flow",
+  title: "Falling process",
+  caption: "",
+  nodes: [
+    { id: "a", label: "Mass attracts mass", detail: "" },
+    { id: "b", label: "Distance weakens pull", detail: "" },
+  ],
+  edges: [{ from: "a", to: "b", label: "then" }],
+};
 
 describe("AI draft schemas (M04, ADR 0011)", () => {
   it("accepts a Stage 1 draft with defaults for missing fields", () => {
@@ -108,5 +143,117 @@ describe("AI draft schemas (M04, ADR 0011)", () => {
       expect(parsed.data.selfString.title).toBe("");
       expect(parsed.data.relatedTitles).toEqual([]);
     }
+  });
+
+  it("parses real tables, graphs and diagrams and drops malformed visuals", () => {
+    const parsed = stage2DraftSchema.safeParse({
+      explanation: "Gravity pulls masses together.",
+      visuals: [
+        tableVisual,
+        graphVisual,
+        diagramVisual,
+        { kind: "table", title: "Broken", columns: ["Only one"], rows: [1] },
+        { kind: "unknown" },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.visuals.map((visual) => visual.kind)).toEqual([
+      "table",
+      "graph",
+      "diagram",
+    ]);
+    expect(missingVisualKinds(parsed.data.visuals)).toEqual([]);
+    const table = parsed.data.visuals[0];
+    if (table.kind === "table") {
+      expect(table.columns).toEqual(["Planet", "Gravity (m/s^2)"]);
+      expect(table.rows[0]).toEqual(["Earth", "9.81"]);
+    }
+  });
+
+  it("auto-links flow and cycle diagrams and drops a one-node diagram", () => {
+    const parsed = stage2DraftSchema.safeParse({
+      explanation: "A process.",
+      visuals: [
+        {
+          kind: "diagram",
+          diagram: "cycle",
+          title: "Water cycle",
+          nodes: [
+            { id: "a", label: "Evaporation" },
+            { id: "b", label: "Condensation" },
+            { id: "c", label: "Rain" },
+          ],
+        },
+        {
+          kind: "diagram",
+          diagram: "flow",
+          title: "Too small",
+          nodes: [{ id: "x", label: "Only one" }],
+        },
+        {
+          kind: "diagram",
+          diagram: "flow",
+          title: "Duplicate ids",
+          nodes: [
+            { id: "x", label: "One" },
+            { id: "x", label: "Two" },
+          ],
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.visuals).toHaveLength(1);
+    const cycle = parsed.data.visuals[0];
+    if (cycle.kind === "diagram") {
+      expect(cycle.edges).toHaveLength(3);
+    }
+  });
+
+  it("keeps old Stage 2 records usable with an empty visual list", () => {
+    const parsed = stage2DraftSchema.safeParse({
+      explanation: "Older saved Stage 2 text.",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.visuals).toEqual([]);
+  });
+
+  it("repairs missing visuals with one focused call during Stage 2 generation", async () => {
+    let calls = 0;
+    let repairSystem = "";
+    const result = await draftStage2(
+      "Gravity",
+      "",
+      undefined,
+      async (system) => {
+        calls += 1;
+        if (calls === 1) {
+          return {
+            ok: true,
+            data: {
+              explanation:
+                "Gravity pulls masses together and weakens with distance squared.",
+              visuals: [tableVisual],
+            },
+          };
+        }
+        repairSystem = system;
+        return {
+          ok: true,
+          data: { visuals: [graphVisual, diagramVisual] },
+        };
+      },
+      { maxAttempts: 1 },
+    );
+    expect(calls).toBe(2);
+    expect(repairSystem).toContain("graph, diagram");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.visuals.map((visual) => visual.kind)).toEqual([
+      "table",
+      "graph",
+      "diagram",
+    ]);
   });
 });

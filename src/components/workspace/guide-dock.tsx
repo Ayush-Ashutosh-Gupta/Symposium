@@ -1,7 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Feather, Loader2, RotateCcw, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Feather,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+  Wrench,
+  X,
+} from "lucide-react";
 import type { GuideReview } from "@/lib/entities/guide-review";
 import {
   mergeGuideWork,
@@ -245,7 +256,7 @@ export function GuideDock({
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          "glass-raised glass-edge-line fixed bottom-24 left-3 z-50 flex max-h-[min(70vh,560px)] w-[min(380px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl transition-all duration-300 ease-out motion-reduce:transition-none sm:left-4",
+          "glass-raised glass-edge-line fixed bottom-24 left-3 z-50 flex max-h-[min(82vh,680px)] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl transition-all duration-300 ease-out motion-reduce:transition-none sm:left-4",
           open
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none translate-y-4 opacity-0",
@@ -378,7 +389,7 @@ function ReviewBody({
     return (
       <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
         <Loader2 className="size-3.5 animate-spin" />
-        {personaName} is writing a full review…
+        {personaName} is writing a full expert review…
       </div>
     );
   }
@@ -410,21 +421,53 @@ function ReviewBody({
       </div>
     );
   }
+  const strengths =
+    review.strengths.length > 0 ? review.strengths : review.right;
+  const weaknesses =
+    review.weaknesses.length > 0
+      ? review.weaknesses
+      : [...review.different, ...review.close];
+  const accuracyNotes = review.factualAccuracy?.notes ?? [];
+  const accuracyScore = review.factualAccuracy?.score ?? 0;
+  const showAccuracy = accuracyNotes.length > 0 || accuracyScore > 0;
+  const hasRichSections =
+    strengths.length > 0 ||
+    weaknesses.length > 0 ||
+    showAccuracy ||
+    review.historicalContext.trim().length > 0 ||
+    review.fixes.length > 0 ||
+    review.nextSteps.length > 0;
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <span className="font-mono text-[0.5rem] tracking-[0.2em] text-muted-foreground uppercase">
-          Full review · after the reveal
-        </span>
-        <blockquote className="glass-quiet rounded-2xl rounded-bl-md border-l-2 border-l-[var(--accent-signal)]/50 px-3.5 py-3 text-sm leading-relaxed text-foreground/90">
-          {review.verdict}
-        </blockquote>
-      </div>
+      <span className="font-mono text-[0.5rem] tracking-[0.2em] text-muted-foreground uppercase">
+        Full review · after the reveal
+      </span>
 
-      <div className="flex flex-col gap-3">
+      <section className="glass-raised flex flex-col gap-2 rounded-2xl border-l-2 border-l-[var(--accent-signal)]/60 px-4 py-3.5">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[0.5rem] tracking-[0.18em] text-[var(--accent-signal)] uppercase">
+          <Feather className="size-3" aria-hidden="true" />
+          Final verdict
+        </span>
+        {review.verdictTitle ? (
+          <h3 className="font-heading text-base leading-snug tracking-tight text-foreground">
+            {review.verdictTitle}
+          </h3>
+        ) : null}
+        <p className="text-sm leading-relaxed text-foreground/90">
+          {review.verdict}
+        </p>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2">
         <Meter label="How close" value={review.closeness} />
         <Meter label="Efficient path" value={review.efficiency} />
-      </div>
+        {showAccuracy ? (
+          <div className="sm:col-span-2">
+            <Meter label="Factual accuracy" value={accuracyScore} />
+          </div>
+        ) : null}
+      </section>
 
       {loading ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -452,10 +495,135 @@ function ReviewBody({
         </div>
       ) : null}
 
-      <ReviewList title="What you got right" items={review.right} />
-      <ReviewList title="Where you are close" items={review.close} />
-      <ReviewList title="Where you differ" items={review.different} />
+      {strengths.length > 0 ? (
+        <ReviewList
+          title="Strengths"
+          icon={<Check className="size-3" aria-hidden="true" />}
+          items={strengths}
+          tone="positive"
+        />
+      ) : null}
+
+      {weaknesses.length > 0 ? (
+        <ReviewList
+          title="Weaknesses"
+          icon={<AlertTriangle className="size-3" aria-hidden="true" />}
+          items={weaknesses}
+          tone="attention"
+        />
+      ) : null}
+
+      {showAccuracy ? (
+        <section className="flex flex-col gap-2">
+          <SectionHeading
+            icon={<ShieldCheck className="size-3" aria-hidden="true" />}
+          >
+            Factual accuracy
+          </SectionHeading>
+          {accuracyNotes.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {accuracyNotes.map((note, index) => (
+                <li
+                  key={`accuracy-${index}`}
+                  className="glass-quiet rounded-xl px-3 py-2 text-xs leading-relaxed text-foreground/85"
+                >
+                  {note}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+
+      {review.historicalContext.trim() ? (
+        <section className="flex flex-col gap-2">
+          <SectionHeading
+            icon={<BookOpen className="size-3" aria-hidden="true" />}
+          >
+            Historical context
+          </SectionHeading>
+          <p className="glass-quiet rounded-xl px-3.5 py-3 text-xs leading-relaxed text-foreground/85">
+            {review.historicalContext}
+          </p>
+        </section>
+      ) : null}
+
+      {review.fixes.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <SectionHeading
+            icon={<Wrench className="size-3" aria-hidden="true" />}
+          >
+            Specific fixes
+          </SectionHeading>
+          <ol className="flex flex-col gap-2">
+            {review.fixes.map((item, index) => (
+              <li
+                key={`fix-${index}`}
+                className="glass-quiet flex flex-col gap-1.5 rounded-xl px-3.5 py-2.5"
+              >
+                <p className="text-xs leading-relaxed text-foreground/90">
+                  <span className="mr-1.5 font-mono text-[0.6rem] text-muted-foreground">
+                    {index + 1}.
+                  </span>
+                  {item.issue}
+                </p>
+                <p className="border-l-2 border-l-[var(--accent-signal)]/45 pl-2.5 text-xs leading-relaxed text-muted-foreground">
+                  <span className="font-mono text-[0.55rem] tracking-[0.14em] text-[var(--accent-signal)] uppercase">
+                    Fix{" "}
+                  </span>
+                  {item.fix}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {review.nextSteps.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <SectionHeading
+            icon={<ArrowRight className="size-3" aria-hidden="true" />}
+          >
+            Next steps
+          </SectionHeading>
+          <ol className="flex flex-col gap-1.5">
+            {review.nextSteps.map((step, index) => (
+              <li
+                key={`next-${index}`}
+                className="flex items-start gap-2.5 text-xs leading-relaxed text-foreground/85"
+              >
+                <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full border border-border/15 bg-foreground/5 font-mono text-[0.55rem] text-muted-foreground">
+                  {index + 1}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {!hasRichSections ? (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          This is an earlier saved review. Open the guide again after a new
+          reveal to get the full structured review.
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+function SectionHeading({
+  icon,
+  children,
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <h3 className="inline-flex items-center gap-1.5 font-mono text-[0.55rem] tracking-[0.18em] text-muted-foreground uppercase">
+      {icon}
+      {children}
+    </h3>
   );
 }
 
@@ -488,16 +656,43 @@ function Meter({ label, value }: { label: string; value: number }) {
   );
 }
 
-function ReviewList({ title, items }: { title: string; items: string[] }) {
+function ReviewList({
+  title,
+  icon,
+  items,
+  tone,
+}: {
+  title: string;
+  icon?: React.ReactNode;
+  items: string[];
+  tone?: "positive" | "attention";
+}) {
   if (items.length === 0) return null;
   return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="font-mono text-[0.55rem] tracking-[0.18em] text-muted-foreground uppercase">
-        {title}
-      </h3>
-      <ul className="flex list-disc flex-col gap-1 pl-4 text-xs leading-relaxed text-foreground/85">
+    <section className="flex flex-col gap-2">
+      <SectionHeading icon={icon}>{title}</SectionHeading>
+      <ul className="flex flex-col gap-1.5">
         {items.map((item, index) => (
-          <li key={`${title}-${index}`}>{item}</li>
+          <li
+            key={`${title}-${index}`}
+            className={cn(
+              "glass-quiet flex items-start gap-2 rounded-xl border-l-2 px-3 py-2 text-xs leading-relaxed text-foreground/85",
+              tone === "positive"
+                ? "border-l-[var(--accent-signal)]/55"
+                : "border-l-border-strong/40",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "mt-1.5 size-1.5 shrink-0 rounded-full",
+                tone === "positive"
+                  ? "bg-[var(--accent-signal)]"
+                  : "bg-muted-foreground/70",
+              )}
+            />
+            <span>{item}</span>
+          </li>
         ))}
       </ul>
     </section>
