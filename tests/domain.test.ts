@@ -215,6 +215,8 @@ describe("graph (M06)", () => {
     expect(graph.orphans.map((n) => n.id)).toEqual([id(4)]);
     expect(graph.hubs[0].id).toBe(id(1));
     expect(graph.hubs[0].degree).toBe(2);
+    const member = graph.edges.find((edge) => edge.kind === "member");
+    expect(member?.shared).toBe("“A” is a member of the Connection “C”.");
   });
 
   it("ignores links to entries outside the list", () => {

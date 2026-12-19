@@ -531,6 +531,7 @@ export function buildGraph(
     title: e.title,
   }));
   const ids = new Set(nodes.map((n) => n.id));
+  const titles = new Map(nodes.map((n) => [n.id, n.title]));
   const edges: GraphEdge[] = [];
   const degree = new Map<string, number>();
 
@@ -562,7 +563,7 @@ export function buildGraph(
             sourceId: entity.id,
             targetId: memberId,
             kind: "member",
-            shared: `“${entity.title}” is a member of the Connection “${entity.title}”.`,
+            shared: `“${titles.get(memberId) ?? "This entry"}” is a member of the Connection “${entity.title}”.`,
           });
           bump(entity.id);
           bump(memberId);
