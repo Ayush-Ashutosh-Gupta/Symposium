@@ -147,6 +147,32 @@ class CanvasModelTest {
     }
 
     @Test
+    fun buildCanvasModel_emptyList() {
+        val model = CanvasModelRules.buildCanvasModel(emptyList())
+        assertTrue(model.cards.isEmpty())
+        assertTrue(model.links.isEmpty())
+    }
+
+    @Test
+    fun buildCanvasModel_handlesMalformedContent() {
+        val bad = EntityRecord(
+            id = "bad",
+            entityType = EntityTypes.OBSERVATION,
+            title = "Bad",
+            summary = null,
+            contentJson = "{not json",
+            createdAt = "2026-01-01T00:00:00Z",
+            updatedAt = "2026-01-01T00:00:00Z",
+            revealedAt = null,
+            hasStage2 = false,
+        )
+        val model = CanvasModelRules.buildCanvasModel(listOf(bad))
+        assertEquals(1, model.cards.size)
+        assertEquals("GENERAL", model.cards[0].subject)
+        assertTrue(model.links.isEmpty())
+    }
+
+    @Test
     fun buildCanvasModel_handlesManySelfStrings() {
         for (n in listOf(1, 2, 5, 10)) {
             val list = (1..n).map { entity("s$it", EntityTypes.SELF_STRING, "String $it") }

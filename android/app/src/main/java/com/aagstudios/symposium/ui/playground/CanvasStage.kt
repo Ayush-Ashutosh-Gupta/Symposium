@@ -7,10 +7,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +53,7 @@ import com.aagstudios.symposium.data.CanvasStoreCodec
 import com.aagstudios.symposium.domain.Bounds
 import com.aagstudios.symposium.domain.CanvasLayout
 import com.aagstudios.symposium.domain.CanvasModel
+import com.aagstudios.symposium.domain.CanvasPositionHistory
 import com.aagstudios.symposium.domain.CardPos
 import com.aagstudios.symposium.domain.Transform
 import com.aagstudios.symposium.domain.WebView
@@ -96,6 +104,8 @@ fun CanvasStage(
     val positionsState = remember(ids) {
         mutableStateOf(CanvasLayout.layoutCards(ids, store?.positions() ?: emptyMap()))
     }
+    val history = remember<CanvasPositionHistory>(ids) { CanvasPositionHistory(positionsState.value) }
+    var historyRevision by remember { mutableStateOf(0) }
     val transformState = remember { mutableStateOf(Transform(1.0, 0.0, 0.0)) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var lastTapId by remember { mutableStateOf<String?>(null) }
@@ -246,7 +256,10 @@ fun CanvasStage(
                                 change.consume()
                             }
                         } finally {
-                            if (moved) persistPositions()
+                            if (moved) {
+                                persistPositions()
+                                if (history.push(positionsState.value)) historyRevision++
+                            }
                         }
                         if (!moved) {
                             val now = down.uptimeMillis
@@ -363,6 +376,37 @@ fun CanvasStage(
                 style = Type.label,
                 color = c.mutedText,
             )
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            IconButton(
+                enabled = history.canUndo() && historyRevision >= 0,
+                onClick = {
+                    history.undo()?.let {
+                        positionsState.value = it
+                        store?.savePositions(it.mapValues { CanvasStoreCodec.snap(it.value) })
+                        historyRevision++
+                    }
+                },
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo canvas move")
+            }
+            IconButton(
+                enabled = history.canRedo() && historyRevision >= 0,
+                onClick = {
+                    history.redo()?.let {
+                        positionsState.value = it
+                        store?.savePositions(it.mapValues { CanvasStoreCodec.snap(it.value) })
+                        historyRevision++
+                    }
+                },
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo canvas move")
+            }
         }
     }
 }

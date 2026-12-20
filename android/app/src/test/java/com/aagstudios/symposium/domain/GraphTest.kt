@@ -69,6 +69,46 @@ class GraphTest {
     }
 
     @Test
+    fun buildGraph_handlesMalformedContentAndSelfLinks() {
+        val bad = EntityRecord(
+            id = "bad",
+            entityType = EntityTypes.OBSERVATION,
+            title = "Bad",
+            summary = null,
+            contentJson = "{not json",
+            createdAt = "2026-01-01T00:00:00Z",
+            updatedAt = "2026-01-01T00:00:00Z",
+            revealedAt = null,
+            hasStage2 = false,
+        )
+        val selfLink = entity(
+            "self", EntityTypes.OBSERVATION, "Self",
+            JSONObject().put(
+                "links",
+                JSONArray()
+                    .put(JSONObject().put("targetId", "self").put("targetType", EntityTypes.OBSERVATION))
+                    .put("not an object")
+                    .put(JSONObject().put("targetType", EntityTypes.OBSERVATION)),
+            ),
+        )
+        val connection = entity(
+            "conn", EntityTypes.CONNECTION, "Conn",
+            JSONObject().put(
+                "memberIds",
+                JSONArray().put("self").put(42).put("missing"),
+            ),
+        )
+        val graph = GraphRules.buildGraph(listOf(bad, selfLink, connection))
+        assertEquals(3, graph.nodes.size)
+        assertEquals(1, graph.edges.size)
+        val edge = graph.edges[0]
+        assertEquals("conn", edge.sourceId)
+        assertEquals("self", edge.targetId)
+        assertEquals("member", edge.kind)
+        assertTrue(graph.orphans.map { it.id }.contains("bad"))
+    }
+
+    @Test
     fun buildGraph_emptyList() {
         val graph = GraphRules.buildGraph(emptyList())
         assertTrue(graph.nodes.isEmpty())
