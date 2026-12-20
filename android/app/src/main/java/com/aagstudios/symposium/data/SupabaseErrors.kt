@@ -14,6 +14,9 @@ const val MSG_SIGN_UP_FAILED = "The account could not be created. Check the emai
 const val MSG_NETWORK_FAILED = "Could not reach the Supabase server. Check your internet connection and try again."
 const val MSG_CONFIRM_EMAIL =
     "The account is created. Open the confirmation link in your email, then sign in."
+const val MSG_RESET_SENT =
+    "If an account exists for this email, Supabase has sent a password reset link. Open the link in your inbox to set a new password."
+const val MSG_RESET_FAILED = "The password reset link could not be sent."
 
 /** Clear, accurate messages for every Supabase network, auth and REST failure. */
 object SupabaseErrors {
@@ -88,6 +91,34 @@ object SupabaseErrors {
         val fallback = if (signUp) MSG_SIGN_UP_FAILED else MSG_SIGN_IN_FAILED
         val detail = detailSuffix(status, description)
         return Mapped("$fallback$detail", "auth")
+    }
+
+    /** Maps a non-2xx Supabase Auth password-reset response. */
+    fun passwordResetHttpError(status: Int, body: String): Mapped {
+        val parsed = Json.parseObject(body)
+        val code = (Json.optString(parsed, "error_code") ?: Json.optString(parsed, "error")).orEmpty().lowercase()
+        val description = safeMessage(parsed)
+        val lower = description.lowercase()
+
+        if (status == 540 || lower.contains("paused")) return Mapped(MSG_PAUSED, "paused")
+        if (status == 429 || code.contains("rate_limit") || lower.contains("rate limit")) {
+            return Mapped(MSG_RATE_LIMIT, "rate_limited")
+        }
+        if (code == "email_address_invalid" || lower.contains("unable to validate email") || lower.contains("invalid email")) {
+            return Mapped("Enter a valid email address.", "bad_request")
+        }
+        if (isBadKey(status, lower)) return Mapped(MSG_BAD_KEY, "bad_key")
+        if (status == 404) return Mapped(MSG_WRONG_URL, "wrong_url")
+        if (parsed == null || body.trimStart().startsWith("<")) {
+            return if (status in 500..599) Mapped("$MSG_SERVER (HTTP $status)", "server")
+            else Mapped(MSG_WRONG_URL, "wrong_url")
+        }
+        if (status in 500..599) return Mapped("$MSG_SERVER (HTTP $status)", "server")
+        if (status == 401 || status == 403) {
+            return Mapped("Supabase refused the request (HTTP $status). Check the public anon key in Setup.", "auth")
+        }
+        val detail = detailSuffix(status, description)
+        return Mapped("$MSG_RESET_FAILED$detail", "auth")
     }
 
     /** Maps a non-2xx PostgREST / database response. */

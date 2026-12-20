@@ -231,7 +231,7 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(stack = stack.dropLast(1)) }
     }
 
-    fun finishSetup() {
+    fun finishSetup(notice: String? = null) {
         val config = settings.config()
         val stack = _state.value.stack
         val updated = if (stack.firstOrNull() == RootScreen.Setup) {
@@ -243,7 +243,7 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             if (stack.size > 1) stack.dropLast(1) else stack
         }
-        _state.update { it.copy(config = config, stack = updated) }
+        _state.update { it.copy(config = config, stack = updated, notice = notice ?: it.notice) }
     }
 
     fun startObservation(title: String, note: String, related: List<String>) {

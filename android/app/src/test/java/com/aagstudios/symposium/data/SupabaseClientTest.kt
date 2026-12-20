@@ -196,6 +196,55 @@ class SupabaseClientTest {
     }
 
     @Test
+    fun passwordReset_postsEmailAndKeepsRealReasons() = runTest {
+        val script = ScriptedInterceptor { _, request, _ -> jsonResponse(request, 200, "{}") }
+        val ok = makeClient(script).requestPasswordReset(" a@b.com ")
+        assertTrue(ok is FlowResult.Ok)
+        assertEquals(1, script.requests.size)
+        val request = script.requests[0]
+        assertEquals("POST", request.method)
+        assertEquals("https://demo-project.supabase.co/auth/v1/recover", request.url.toString())
+        assertEquals("sb_publishable_test_key_1234567890", request.header("apikey"))
+        assertEquals("a@b.com", org.json.JSONObject(script.bodies[0]).getString("email"))
+
+        val limited = ScriptedInterceptor { _, request, _ ->
+            jsonResponse(request, 429, """{"error_code":"over_request_rate_limit","msg":"Request rate limit reached"}""")
+        }
+        val r1 = makeClient(limited).requestPasswordReset("a@b.com")
+        r1 as FlowResult.Fail
+        assertEquals("rate_limited", r1.code)
+        assertEquals(SupabaseErrors.MSG_RATE_LIMIT, r1.message)
+
+        val paused = ScriptedInterceptor { _, request, _ ->
+            jsonResponse(request, 540, """{"message":"Project is paused"}""")
+        }
+        val r2 = makeClient(paused).requestPasswordReset("a@b.com")
+        r2 as FlowResult.Fail
+        assertEquals("paused", r2.code)
+        assertEquals(SupabaseErrors.MSG_PAUSED, r2.message)
+
+        val invalid = ScriptedInterceptor { _, request, _ ->
+            jsonResponse(request, 422, """{"error_code":"email_address_invalid","msg":"Unable to validate email address"}""")
+        }
+        val r3 = makeClient(invalid).requestPasswordReset("a@b.com")
+        r3 as FlowResult.Fail
+        assertEquals("bad_request", r3.code)
+        assertEquals("Enter a valid email address.", r3.message)
+    }
+
+    @Test
+    fun passwordReset_retriesTransientFailuresThenSucceeds() = runTest {
+        val delays = ArrayList<Long>()
+        val script = ScriptedInterceptor { index, request, _ ->
+            if (index == 0) jsonResponse(request, 503, "Service Unavailable") else jsonResponse(request, 200, "{}")
+        }
+        val result = makeClient(script, delays = delays).requestPasswordReset("a@b.com")
+        assertTrue(result is FlowResult.Ok)
+        assertEquals(2, script.requests.size)
+        assertEquals(listOf(500L), delays)
+    }
+
+    @Test
     fun privateOrAiKeysAreRejectedBeforeAnyNetworkCall() = runTest {
         val script = ScriptedInterceptor { _, request, _ -> jsonResponse(request, 200, sessionJson) }
         val service = testConfig.copy(supabaseAnonKey = "sb_secret_abcdefghijklmnopqrstuvwx")

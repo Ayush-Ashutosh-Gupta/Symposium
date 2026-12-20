@@ -159,6 +159,26 @@ class SupabaseClient(
         return FlowResult.Ok(session)
     }
 
+    /**
+     * Asks Supabase to email a password reset link. Supabase answers 200 for
+     * known and unknown emails, so the app shows the same neutral success note.
+     */
+    suspend fun requestPasswordReset(email: String): FlowResult<Unit> {
+        setupProblem?.let { return FlowResult.Fail(it.message, it.code) }
+        val body = JSONObject().put("email", email.trim())
+        val request = publicHeaders(
+            Request.Builder().url("$base/auth/v1/recover").post(body.toString().toRequestBody(JSON_MEDIA)),
+        ).build()
+        val sent = send(request)
+        if (sent is FlowResult.Fail) return sent
+        val result = (sent as FlowResult.Ok).data
+        if (result.code !in 200..299) {
+            val mapped = SupabaseErrors.passwordResetHttpError(result.code, result.body)
+            return FlowResult.Fail(mapped.message, mapped.code)
+        }
+        return FlowResult.Ok(Unit)
+    }
+
     private suspend fun refreshLocked(current: Session): FlowResult<Session> {
         val body = JSONObject().put("refresh_token", current.refreshToken)
         val request = publicHeaders(

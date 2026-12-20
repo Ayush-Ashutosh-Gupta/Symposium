@@ -1,5 +1,10 @@
 package com.aagstudios.symposium.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,15 +33,18 @@ import com.aagstudios.symposium.domain.BackgroundStyles
 import com.aagstudios.symposium.domain.DeviceClass
 import com.aagstudios.symposium.ui.theme.SymposiumColors
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.sin
 
 /**
  * App backdrop, matched to the website.
  *
  * Laptop and PC windows get the website patterns (grid, dotted, strings) with
- * a pointer lens or threads. Phones and tablets get a lighter static backdrop
- * with soft glow and very faint dots, so low-end phones stay smooth.
+ * a pointer lens or threads. Phones and tablets get a lighter backdrop with a
+ * slow, soft glow and very faint static dots, so low-end phones stay smooth.
  */
 @Composable
 fun AmbientBackground(
@@ -84,7 +92,7 @@ private fun DrawScope.drawGlow(c: SymposiumColors, dark: Boolean) {
     )
 }
 
-/** Lighter static background for phones and tablets. */
+/** Lighter background for phones and tablets. Only the glow repaints; dots stay static. */
 @Composable
 private fun LightBackdrop(
     c: SymposiumColors,
@@ -93,23 +101,81 @@ private fun LightBackdrop(
     dotAlpha: Float,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        drawGlow(c, dark)
-        val spacing = spacingDp.dp.toPx()
-        val dotColor = c.mutedText.copy(alpha = (if (dark) 0.22f else 0.14f) * dotAlpha * 6f)
-        val radius = 1.1.dp.toPx()
-        var x = spacing * 0.5f
-        var col = 0
-        while (x < size.width) {
-            var y = spacing * 0.5f
-            while (y < size.height) {
-                val tint = if ((col + dotIndex(y, spacing)) % 5 == 0) c.accent.copy(alpha = dotColor.alpha) else dotColor
-                drawCircle(color = tint, radius = radius, center = Offset(x, y))
-                y += spacing
-            }
-            x += spacing
-            col++
+    Box(modifier = modifier) {
+        PhoneGlow(c, dark, Modifier.fillMaxSize())
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawStaticDots(c, dark, spacingDp, dotAlpha)
         }
+    }
+}
+
+/** Cheap drifting glow layer: two soft circles and the base fill, redrawn slowly. */
+@Composable
+private fun PhoneGlow(
+    c: SymposiumColors,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "phoneGlow")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(18000, easing = LinearEasing),
+        ),
+        label = "phoneGlowPhase",
+    )
+    Canvas(modifier = modifier) {
+        val period = phase * (2f * PI.toFloat())
+        val w = size.width
+        val h = size.height
+        drawRect(c.background)
+        val glow = if (dark) c.accent.copy(alpha = 0.14f) else c.accent.copy(alpha = 0.07f)
+        val bigR = max(w, h) * 0.55f
+        val top = Offset(w * (0.15f + 0.045f * sin(period)), h * (0.05f + 0.02f * cos(period)))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(glow, glow.copy(alpha = 0.04f), Color.Transparent),
+                center = top,
+                radius = bigR,
+            ),
+            radius = bigR,
+            center = top,
+        )
+        val r2 = max(w, h) * 0.5f
+        val bottom = Offset(w * (0.9f + 0.035f * sin(period + 2f)), h * (0.75f + 0.025f * cos(period * 0.8f)))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(glow.copy(alpha = glow.alpha * 0.7f), Color.Transparent),
+                center = bottom,
+                radius = r2,
+            ),
+            radius = r2,
+            center = bottom,
+        )
+    }
+}
+
+private fun DrawScope.drawStaticDots(
+    c: SymposiumColors,
+    dark: Boolean,
+    spacingDp: Int,
+    dotAlpha: Float,
+) {
+    val spacing = spacingDp.dp.toPx()
+    val dotColor = c.mutedText.copy(alpha = (if (dark) 0.22f else 0.14f) * dotAlpha * 6f)
+    val radius = 1.1.dp.toPx()
+    var x = spacing * 0.5f
+    var col = 0
+    while (x < size.width) {
+        var y = spacing * 0.5f
+        while (y < size.height) {
+            val tint = if ((col + dotIndex(y, spacing)) % 5 == 0) c.accent.copy(alpha = dotColor.alpha) else dotColor
+            drawCircle(color = tint, radius = radius, center = Offset(x, y))
+            y += spacing
+        }
+        x += spacing
+        col++
     }
 }
 

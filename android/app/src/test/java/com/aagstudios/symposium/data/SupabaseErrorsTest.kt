@@ -72,6 +72,38 @@ class SupabaseErrorsTest {
     }
 
     @Test
+    fun passwordResetHttpError_keepsRealReasons() {
+        val limited = SupabaseErrors.passwordResetHttpError(429, """{"error_code":"over_request_rate_limit","msg":"Request rate limit reached"}""")
+        assertEquals("rate_limited", limited.code)
+        assertEquals(SupabaseErrors.MSG_RATE_LIMIT, limited.message)
+
+        val paused = SupabaseErrors.passwordResetHttpError(540, """{"message":"Project is paused"}""")
+        assertEquals("paused", paused.code)
+        assertEquals(SupabaseErrors.MSG_PAUSED, paused.message)
+
+        val invalid = SupabaseErrors.passwordResetHttpError(422, """{"error_code":"email_address_invalid","msg":"Unable to validate email address"}""")
+        assertEquals("bad_request", invalid.code)
+        assertEquals("Enter a valid email address.", invalid.message)
+
+        val badKey = SupabaseErrors.passwordResetHttpError(401, """{"message":"Invalid API key"}""")
+        assertEquals("bad_key", badKey.code)
+        assertEquals(SupabaseErrors.MSG_BAD_KEY, badKey.message)
+
+        val wrongUrl = SupabaseErrors.passwordResetHttpError(404, "<html>404 Not Found</html>")
+        assertEquals("wrong_url", wrongUrl.code)
+        assertEquals(SupabaseErrors.MSG_WRONG_URL, wrongUrl.message)
+
+        val server = SupabaseErrors.passwordResetHttpError(503, "<html>Service Unavailable</html>")
+        assertEquals("server", server.code)
+        assertTrue(server.message.contains("HTTP 503"))
+
+        val other = SupabaseErrors.passwordResetHttpError(400, """{"msg":"Email sending is disabled"}""")
+        assertEquals("auth", other.code)
+        assertTrue(other.message.contains(MSG_RESET_FAILED))
+        assertTrue(other.message.contains("Email sending is disabled"))
+    }
+
+    @Test
     fun restHttpError_mapsDatabaseFailures() {
         val rls = SupabaseErrors.restHttpError(403, """{"code":"42501","message":"new row violates row-level security policy"}""")
         assertEquals("rls", rls.code)

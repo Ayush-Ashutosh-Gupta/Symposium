@@ -3,6 +3,7 @@ package com.aagstudios.symposium.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,6 +38,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +67,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -236,10 +240,12 @@ fun GlassButton(
         animationSpec = tween(GlassMotion.pressMillis),
         label = "buttonPress",
     )
+    // Loading keeps the active look, so the spinner stays readable on the button.
+    val active = enabled || loading
     val fg = when (variant) {
-        GlassButtonVariant.PRIMARY -> if (enabled) c.background else c.mutedText
-        GlassButtonVariant.SECONDARY -> if (enabled) c.text else c.mutedText.copy(alpha = 0.5f)
-        GlassButtonVariant.GHOST -> (tint ?: c.text).let { if (enabled) it else it.copy(alpha = 0.42f) }
+        GlassButtonVariant.PRIMARY -> if (active) c.background else c.mutedText
+        GlassButtonVariant.SECONDARY -> if (active) c.text else c.mutedText.copy(alpha = 0.5f)
+        GlassButtonVariant.GHOST -> (tint ?: c.text).let { if (active) it else it.copy(alpha = 0.42f) }
     }
     val shape = GlassRadii.control
     val minHeight = when {
@@ -249,7 +255,7 @@ fun GlassButton(
     }
     val background = when (variant) {
         GlassButtonVariant.PRIMARY -> {
-            if (enabled) {
+            if (active) {
                 Modifier
                     .clip(shape)
                     .background(
@@ -372,11 +378,26 @@ fun GlassTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    trailingContentDescription: String? = null,
+    onTrailingClick: (() -> Unit)? = null,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
 ) {
     val c = SymposiumTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val trailingAction = onTrailingClick
+    val trailingGlyph = trailingIcon
+    val hasTrailing = trailingGlyph != null && trailingAction != null
+    val tightVertical = hasTrailing && singleLine
+    // Wait for the IME resize before scrolling the focused field into view.
+    LaunchedEffect(focused) {
+        if (focused) {
+            delay(120)
+            bringIntoView.bringIntoView()
+        }
+    }
     val shape = GlassRadii.field
     val borderColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
@@ -404,7 +425,7 @@ fun GlassTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
             decorationBox = { inner ->
                 Row(
                     modifier = Modifier
@@ -418,7 +439,12 @@ fun GlassTextField(
                             borderColor = borderColor,
                         )
                         .border(1.dp, borderColor, shape)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(
+                            start = 14.dp,
+                            end = if (hasTrailing) 6.dp else 14.dp,
+                            top = if (tightVertical) 5.dp else 12.dp,
+                            bottom = if (tightVertical) 5.dp else 12.dp,
+                        ),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 ) {
                     if (leadingIcon != null) {
@@ -437,6 +463,30 @@ fun GlassTextField(
                         }
                         inner()
                     }
+                    if (trailingGlyph != null && trailingAction != null) {
+                        Spacer(Modifier.width(4.dp))
+                        val trailingInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = trailingInteraction,
+                                    indication = ripple(color = c.accent.copy(alpha = 0.14f), bounded = true),
+                                    enabled = enabled,
+                                    role = Role.Button,
+                                    onClick = trailingAction,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                trailingGlyph,
+                                contentDescription = trailingContentDescription,
+                                tint = if (enabled) c.mutedText else c.mutedText.copy(alpha = 0.4f),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
                 }
             },
         )
@@ -447,6 +497,36 @@ fun GlassTextField(
             Spacer(Modifier.height(5.dp))
             Text(helper, style = Type.small, color = c.mutedText)
         }
+    }
+}
+
+/** Small fade-and-rise entrance used on welcome and setup screens. */
+@Composable
+fun GlassReveal(
+    modifier: Modifier = Modifier,
+    delayMillis: Int = 0,
+    offsetDp: Dp = 16.dp,
+    content: @Composable () -> Unit,
+) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(420, delayMillis, easing = GlassMotion.EaseOut),
+        label = "revealAlpha",
+    )
+    val offset by animateDpAsState(
+        targetValue = if (shown) 0.dp else offsetDp,
+        animationSpec = tween(460, delayMillis, easing = GlassMotion.EaseOut),
+        label = "revealOffset",
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            this.alpha = alpha
+            translationY = offset.toPx()
+        },
+    ) {
+        content()
     }
 }
 
