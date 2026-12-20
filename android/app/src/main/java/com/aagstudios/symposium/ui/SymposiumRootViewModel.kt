@@ -29,6 +29,8 @@ sealed interface RootScreen {
     data object Workspace : RootScreen
     data object NewObservation : RootScreen
     data object Playground : RootScreen
+    data object Guide : RootScreen
+    data object Helper : RootScreen
     data class Detail(val entityId: String) : RootScreen
 }
 

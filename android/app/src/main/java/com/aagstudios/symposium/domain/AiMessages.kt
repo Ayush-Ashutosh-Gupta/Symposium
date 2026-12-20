@@ -48,3 +48,8 @@ sealed interface AiReply {
 }
 
 typealias AskJson = suspend (system: String, user: String) -> AiReply
+
+/** One chat message sent to Symposium-AI. Role is "system", "user" or "assistant". */
+data class AiMessage(val role: String, val content: String)
+
+typealias AskChat = suspend (messages: List<AiMessage>) -> AiReply

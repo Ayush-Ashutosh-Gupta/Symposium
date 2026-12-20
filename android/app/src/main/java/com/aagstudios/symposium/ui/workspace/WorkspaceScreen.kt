@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +52,7 @@ import com.aagstudios.symposium.domain.FlowResult
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassSurface
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.Pill
@@ -159,6 +162,26 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                             job = now,
                             onRetry = { vm.startObservation(now.title, now.note, now.relatedTitles) },
                             onDismiss = { vm.dismissJob() },
+                        )
+                    }
+                }
+
+                item(key = "assist") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        GhostButton(
+                            text = "Study guide",
+                            icon = Icons.Rounded.School,
+                            onClick = { vm.navigate(RootScreen.Guide) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        GhostButton(
+                            text = "Helper",
+                            icon = Icons.Rounded.SupportAgent,
+                            onClick = { vm.navigate(RootScreen.Helper) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }

@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aagstudios.symposium.ui.auth.AuthScreen
+import com.aagstudios.symposium.ui.chat.GuideChatScreen
+import com.aagstudios.symposium.ui.chat.HelperChatScreen
 import com.aagstudios.symposium.ui.components.AmbientBackground
 import com.aagstudios.symposium.ui.detail.DetailScreen
 import com.aagstudios.symposium.ui.newentry.NewObservationScreen
@@ -67,6 +69,8 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                         is RootScreen.Workspace -> WorkspaceScreen(vm = vm)
                         is RootScreen.NewObservation -> NewObservationScreen(vm = vm)
                         is RootScreen.Playground -> PlaygroundScreen(vm = vm)
+                        is RootScreen.Guide -> GuideChatScreen(vm = vm)
+                        is RootScreen.Helper -> HelperChatScreen(vm = vm)
                         is RootScreen.Detail -> DetailScreen(vm = vm, entityId = screen.entityId)
                     }
                 }

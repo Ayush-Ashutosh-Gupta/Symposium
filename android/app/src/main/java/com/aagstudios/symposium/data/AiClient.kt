@@ -1,5 +1,6 @@
 package com.aagstudios.symposium.data
 
+import com.aagstudios.symposium.domain.AiMessage
 import com.aagstudios.symposium.domain.AiReply
 import com.aagstudios.symposium.domain.aiErrorMessage
 import com.aagstudios.symposium.domain.isAiErrorCode
@@ -70,17 +71,20 @@ class AiClient(
     private val http: OkHttpClient = Http.client,
 ) {
     suspend fun ask(system: String, user: String): AiReply {
+        return askMessages(listOf(AiMessage("system", system), AiMessage("user", user)))
+    }
+
+    /** Sends a full chat message list, such as a system prompt plus a chat thread. */
+    suspend fun askMessages(messages: List<AiMessage>): AiReply {
         val origin = websiteUrl().trim().trimEnd('/')
         if (origin.isEmpty()) {
             return AiReply.Fail("not_configured", aiErrorMessage("not_configured"))
         }
-        val payload = JSONObject()
-            .put(
-                "messages",
-                org.json.JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", system))
-                    .put(JSONObject().put("role", "user").put("content", user)),
-            )
+        val encoded = org.json.JSONArray()
+        for (message in messages) {
+            encoded.put(JSONObject().put("role", message.role).put("content", message.content))
+        }
+        val payload = JSONObject().put("messages", encoded)
         val request = try {
             Request.Builder()
                 .url("$origin/api/ai/chat")
