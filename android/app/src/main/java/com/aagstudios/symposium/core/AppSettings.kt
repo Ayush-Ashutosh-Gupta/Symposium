@@ -178,6 +178,18 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_GUEST, enabled).apply()
     }
 
+    fun notificationsEnabled(): Boolean = prefs.getBoolean(KEY_NOTIFICATIONS, true)
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS, enabled).apply()
+    }
+
+    fun onboardingSeen(): Boolean = prefs.getBoolean(KEY_ONBOARDING_SEEN, false)
+
+    fun setOnboardingSeen(seen: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_SEEN, seen).apply()
+    }
+
     private companion object {
         const val KEY_SUPABASE_URL = "supabase_url"
         const val KEY_SUPABASE_KEY = "supabase_anon_key"
@@ -185,5 +197,7 @@ class AppSettings(context: Context) {
         const val KEY_THEME = "theme_id"
         const val KEY_PATTERN = "pattern_id"
         const val KEY_GUEST = "guest_mode"
+        const val KEY_NOTIFICATIONS = "notifications_enabled"
+        const val KEY_ONBOARDING_SEEN = "onboarding_seen"
     }
 }

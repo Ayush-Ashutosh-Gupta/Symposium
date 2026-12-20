@@ -81,7 +81,9 @@ import com.aagstudios.symposium.ui.components.ProgressBar
 import com.aagstudios.symposium.ui.components.RoundIconButton
 import com.aagstudios.symposium.ui.components.SecondaryButton
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
+import com.aagstudios.symposium.ui.profile.OnboardingOverlay
 import com.aagstudios.symposium.ui.profile.ProfileOverlay
+import com.aagstudios.symposium.ui.profile.SettingsOverlay
 import com.aagstudios.symposium.ui.profile.ThemePickerOverlay
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
@@ -115,6 +117,8 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     var tab by remember { mutableIntStateOf(0) }
     var profileOpen by remember { mutableStateOf(false) }
     var themeOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var onboardingDismissed by remember { mutableStateOf(vm.onboardingSeen()) }
     var pendingDelete by remember { mutableStateOf<EntitySummary?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -404,6 +408,10 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                 profileOpen = false
                 vm.openAccount()
             },
+            onOpenSettings = {
+                profileOpen = false
+                settingsOpen = true
+            },
         )
     }
     if (themeOpen) {
@@ -413,6 +421,22 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
             onPick = { vm.setTheme(it) },
             onPickPattern = { vm.setBackgroundPattern(it) },
             onClose = { themeOpen = false },
+        )
+    }
+    if (settingsOpen) {
+        SettingsOverlay(
+            vm = vm,
+            currentThemeId = state.themeId,
+            currentPattern = state.patternId,
+            onPickTheme = { vm.setTheme(it) },
+            onPickPattern = { vm.setBackgroundPattern(it) },
+            onClose = { settingsOpen = false },
+        )
+    }
+    if (!onboardingDismissed) {
+        OnboardingOverlay(
+            vm = vm,
+            onFinish = { onboardingDismissed = true },
         )
     }
 }

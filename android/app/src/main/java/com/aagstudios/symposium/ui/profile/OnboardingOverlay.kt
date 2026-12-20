@@ -1,0 +1,120 @@
+package com.aagstudios.symposium.ui.profile
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.components.SecondaryButton
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
+
+private data class OnboardingStep(val title: String, val body: String)
+
+private val ONBOARDING_STEPS = listOf(
+    OnboardingStep("What Symposium is", "Symposium keeps your observations, self-observations, connections and self-strings in one personal workspace."),
+    OnboardingStep("Observations", "Write an observation and Symposium-AI prepares Stage 1 and a hidden Stage 2. Reveal Stage 2 when you are ready."),
+    OnboardingStep("Symposium-AI", "Use the study guide and helper chats for step-by-step help. Your data stays yours."),
+)
+
+@Composable
+fun OnboardingOverlay(
+    vm: SymposiumRootViewModel,
+    onFinish: () -> Unit,
+) {
+    val c = SymposiumTheme.colors
+    var step by remember { mutableIntStateOf(0) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(240)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                strong = true,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Welcome to Symposium", style = Type.title, color = c.text, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                    Text(ONBOARDING_STEPS[step].title, style = Type.bodyStrong, color = c.accent, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                    Text(ONBOARDING_STEPS[step].body, style = Type.body, color = c.mutedText, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (i in ONBOARDING_STEPS.indices) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (i == step) 10.dp else 7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (i == step) c.accent else c.mutedText.copy(alpha = 0.4f)),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        SecondaryButton(
+                            text = "Skip",
+                            onClick = {
+                                vm.markOnboardingSeen()
+                                onFinish()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        PrimaryButton(
+                            text = if (step == ONBOARDING_STEPS.lastIndex) "Start" else "Next",
+                            onClick = {
+                                if (step == ONBOARDING_STEPS.lastIndex) {
+                                    vm.markOnboardingSeen()
+                                    onFinish()
+                                } else {
+                                    step++
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -60,6 +60,7 @@ fun ProfileOverlay(
     onClose: () -> Unit,
     onOpenSetup: () -> Unit,
     onOpenAuth: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     displayName: String = "",
 ) {
     val state by vm.state.collectAsStateSafe()
@@ -145,10 +146,28 @@ fun ProfileOverlay(
                 onClick = onOpenSetup,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(
+                text = "Settings",
+                onClick = {
+                    onClose()
+                    onOpenSettings()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             SecondaryButton(
                 text = "Setup keys",
                 onClick = onOpenSetup,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(
+                text = "Settings",
+                onClick = {
+                    onClose()
+                    onOpenSettings()
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))

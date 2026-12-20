@@ -212,6 +212,18 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(patternId = settings.backgroundPattern()) }
     }
 
+    fun notificationsEnabled(): Boolean = settings.notificationsEnabled()
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        settings.setNotificationsEnabled(enabled)
+    }
+
+    fun onboardingSeen(): Boolean = settings.onboardingSeen()
+
+    fun markOnboardingSeen() {
+        settings.setOnboardingSeen(true)
+    }
+
     fun navigate(screen: RootScreen) {
         val stack = _state.value.stack
         if (stack.lastOrNull() == screen) return
