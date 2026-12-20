@@ -15,6 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,9 +33,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.data.MSG_CONFIRM_EMAIL
+import com.aagstudios.symposium.data.MSG_SUPABASE_NOT_CONFIGURED
 import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.domain.Validation
+import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassSurface
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.MessageBanner
@@ -44,6 +52,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(vm: SymposiumRootViewModel) {
+    val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
     val scope = rememberCoroutineScope()
@@ -101,7 +110,7 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = 22.dp, vertical = 36.dp),
+                .padding(horizontal = 22.dp, vertical = 30.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text("Symposium", style = Type.display, color = c.text)
@@ -111,12 +120,41 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 style = Type.body,
                 color = c.mutedText,
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
+
+            // Guest mode comes first, so anyone can try the workspace at once.
+            GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+                Text("Try it without an account", style = Type.title, color = c.text)
+                Spacer(Modifier.height(6.dp))
+                Text(GuestMode.AUTH_NOTE, style = Type.small, color = c.mutedText)
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton(
+                    text = if (state.guest) "Back to guest workspace" else "Continue as guest",
+                    icon = Icons.Rounded.PersonOutline,
+                    onClick = { vm.continueAsGuest() },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            if (!state.config.hasSupabase) {
+                MessageBanner(message = MSG_SUPABASE_NOT_CONFIGURED, isError = false)
+                Spacer(Modifier.height(10.dp))
+            }
+
             GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
                 Text(
                     if (creating) "Create account" else "Welcome back",
                     style = Type.title,
                     color = c.text,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "An account keeps your entries in your Supabase workspace on every device.",
+                    style = Type.small,
+                    color = c.mutedText,
                 )
                 Spacer(Modifier.height(14.dp))
                 if (creating) {
@@ -187,15 +225,12 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Text(
-                text = "Setup",
-                style = Type.small,
-                color = c.mutedText,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !busy) { vm.navigate(com.aagstudios.symposium.ui.RootScreen.Setup) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            GhostButton(
+                text = if (state.config.hasSupabase) "Account setup" else "Set up account sign-in",
+                icon = Icons.Rounded.ArrowForward,
+                onClick = { vm.navigate(RootScreen.Setup) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

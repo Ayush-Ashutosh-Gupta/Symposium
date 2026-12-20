@@ -53,6 +53,7 @@ import com.aagstudios.symposium.data.EntityRecord
 import com.aagstudios.symposium.data.EntityTypes
 import com.aagstudios.symposium.domain.EntityContent
 import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.domain.SourceDraft
 import com.aagstudios.symposium.domain.Stage1Draft
 import com.aagstudios.symposium.domain.Stage2Draft
@@ -81,7 +82,8 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
     val metrics = rememberPageMetrics()
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    val userId = state.session?.user?.id
+    val guest = state.guest
+    val userId = if (guest) GuestMode.USER_ID else state.session?.user?.id
 
     var loading by remember { mutableStateOf(true) }
     var record by remember { mutableStateOf<EntityRecord?>(null) }
@@ -103,13 +105,13 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         }
         loading = true
         loadError = null
-        when (val res = vm.supabase().getEntity(entityId, userId)) {
+        when (val res = vm.workspace().getEntity(entityId, userId)) {
             is FlowResult.Ok -> {
                 record = res.data
                 loading = false
                 // A revealed entry shows Stage 2 again when reopened.
                 if (res.data.hasStage2 && !res.data.revealedAt.isNullOrBlank()) {
-                    when (val rev = vm.supabase().revealStage2(entityId, userId, res.data.revealedAt)) {
+                    when (val rev = vm.workspace().revealStage2(entityId, userId, res.data.revealedAt)) {
                         is FlowResult.Ok -> {
                             stage2 = EntityContent.parseStage2FromJson(rev.data.stage2Json)
                             revealed = true
@@ -128,7 +130,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         }
     }
 
-    LaunchedEffect(entityId, userId) {
+    LaunchedEffect(entityId, userId, guest) {
         load()
     }
 
@@ -137,7 +139,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         stage2Busy = true
         actionError = null
         scope.launch {
-            when (val res = vm.supabase().revealStage2(entityId, userId, Dates.nowIso())) {
+            when (val res = vm.workspace().revealStage2(entityId, userId, Dates.nowIso())) {
                 is FlowResult.Ok -> {
                     stage2 = EntityContent.parseStage2FromJson(res.data.stage2Json)
                     revealed = true
@@ -154,7 +156,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         stage2Busy = true
         actionError = null
         scope.launch {
-            when (val res = vm.supabase().hideStage2(entityId, userId)) {
+            when (val res = vm.workspace().hideStage2(entityId, userId)) {
                 is FlowResult.Ok -> {
                     revealed = false
                     stage2 = null
@@ -171,7 +173,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         deleting = true
         actionError = null
         scope.launch {
-            when (val res = vm.supabase().deleteEntity(entityId, userId)) {
+            when (val res = vm.workspace().deleteEntity(entityId, userId)) {
                 is FlowResult.Ok -> {
                     deleting = false
                     confirmDelete = false
@@ -196,10 +198,20 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         Column(modifier = Modifier.widthIn(max = if (metrics.wide) 860.dp else 760.dp).fillMaxWidth()) {
             ScreenHeader(
                 title = record?.let { EntityTypes.label(it.entityType) } ?: "Entry",
-                subtitle = "Reviewed against real history",
+                subtitle = if (guest) "Saved on this device" else "Reviewed against real history",
                 onBack = { vm.back() },
             )
             Spacer(Modifier.height(14.dp))
+
+            if (guest && record != null) {
+                MessageBanner(
+                    message = GuestMode.DETAIL_NOTE,
+                    isError = false,
+                    onRetry = { vm.openAccount() },
+                    retryLabel = "Sign in",
+                )
+                Spacer(Modifier.height(10.dp))
+            }
 
             MessageBanner(message = actionError)
             if (actionError != null) Spacer(Modifier.height(10.dp))
@@ -261,7 +273,11 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Drafted with Symposium-AI", style = Type.small, color = c.mutedText.copy(alpha = 0.8f))
+                    Text(
+                        if (guest) "Saved on this device without AI" else "Drafted with Symposium-AI",
+                        style = Type.small,
+                        color = c.mutedText.copy(alpha = 0.8f),
+                    )
                 }
 
                 Spacer(Modifier.height(14.dp))

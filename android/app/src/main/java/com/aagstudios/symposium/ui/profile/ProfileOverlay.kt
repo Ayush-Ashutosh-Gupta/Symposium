@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.domain.BackgroundStyles
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassShape
@@ -90,13 +91,18 @@ fun ProfileOverlay(
     vm: SymposiumRootViewModel,
     onClose: () -> Unit,
     onOpenSetup: () -> Unit,
+    onOpenAuth: () -> Unit = {},
+    displayName: String = "",
 ) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val session = state.session
+    val guest = state.guest
     val preset = ThemePresets.byId(state.themeId)
-    val name = session?.user?.displayName?.trim().orEmpty()
-    val email = session?.user?.email.orEmpty()
+    val name = displayName.trim().ifEmpty {
+        session?.user?.displayName?.trim().orEmpty()
+    }.ifEmpty { if (guest) GuestMode.DISPLAY_NAME else "" }
+    val email = if (guest) GuestMode.EMAIL_LABEL else session?.user?.email.orEmpty()
     val initials = remember(name, email) {
         val source = if (name.isNotEmpty()) name else email
         source.split(" ", "@", ".", "_", "-")
@@ -126,7 +132,11 @@ fun ProfileOverlay(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("PROFILE · M08", style = Type.label, color = c.mutedText)
+                    Text(
+                        if (guest) "PROFILE · GUEST" else "PROFILE · M08",
+                        style = Type.label,
+                        color = c.mutedText,
+                    )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         if (name.isNotEmpty()) name else "Your profile",
@@ -152,20 +162,36 @@ fun ProfileOverlay(
             Spacer(Modifier.height(12.dp))
             LabelValue("BACKGROUND", BackgroundStyles.byId(state.patternId).label)
             Spacer(Modifier.height(18.dp))
-            GhostButton(
-                text = "Setup keys",
-                onClick = onOpenSetup,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            PrimaryButton(
-                text = "Sign out",
-                onClick = {
-                    onClose()
-                    vm.signOut()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (guest) {
+                Text(GuestMode.WORKSPACE_NOTE, style = Type.small, color = c.mutedText)
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(
+                    text = "Sign in or create account",
+                    onClick = onOpenAuth,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                GhostButton(
+                    text = "Setup keys",
+                    onClick = onOpenSetup,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                GhostButton(
+                    text = "Setup keys",
+                    onClick = onOpenSetup,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(
+                    text = "Sign out",
+                    onClick = {
+                        onClose()
+                        vm.signOut()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Spacer(Modifier.height(16.dp))
             Text(
                 CREDIT_LINE,

@@ -10,9 +10,14 @@ import androidx.work.workDataOf
 import com.aagstudios.symposium.core.AppConfig
 import com.aagstudios.symposium.core.AppSettings
 import com.aagstudios.symposium.data.AiClient
+import com.aagstudios.symposium.data.GuestMigration
+import com.aagstudios.symposium.data.GuestRepository
+import com.aagstudios.symposium.data.GuestStore
 import com.aagstudios.symposium.data.Session
 import com.aagstudios.symposium.data.SessionStore
 import com.aagstudios.symposium.data.SupabaseClient
+import com.aagstudios.symposium.data.WorkspaceRepo
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.work.JobStatus
 import com.aagstudios.symposium.work.ObservationJob
 import com.aagstudios.symposium.work.ObservationJobStore
@@ -41,14 +46,24 @@ data class RootUiState(
     val patternId: String = "grid",
     val stack: List<RootScreen> = listOf(RootScreen.Auth),
     val job: ObservationJob? = null,
+    val guest: Boolean = false,
+    val notice: String? = null,
+    val dataVersion: Int = 0,
 ) {
     val current: RootScreen get() = stack.lastOrNull() ?: RootScreen.Auth
+    /** The signed-in account id, or the local guest id. */
+    val activeUserId: String
+        get() = if (guest) GuestMode.USER_ID else session?.user?.id.orEmpty()
 }
 
 class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = AppSettings(app)
     private val sessionStore = SessionStore(app)
     private val jobStore = ObservationJobStore(app)
+    private val guestStore = GuestStore(app)
+    private val guestRepository = GuestRepository(guestStore)
+    private var cachedClient: SupabaseClient? = null
+    private var cachedClientKey: Triple<String, String, String>? = null
     private val _state = MutableStateFlow(RootUiState())
     val state: StateFlow<RootUiState> = _state.asStateFlow()
 
@@ -57,10 +72,13 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val config = settings.config()
         val session = sessionStore.load()
+        val guest = session == null && settings.guestMode()
+        // The app never blocks behind login: guests and signed-out users land
+        // on the welcome screen, and guest mode works without any setup.
         val initial: List<RootScreen> = when {
-            !config.isComplete -> listOf(RootScreen.Setup)
-            session == null -> listOf(RootScreen.Auth)
-            else -> listOf(RootScreen.Workspace)
+            session != null -> listOf(RootScreen.Workspace)
+            guest -> listOf(RootScreen.Workspace)
+            else -> listOf(RootScreen.Auth)
         }
         _state.value = RootUiState(
             config = config,
@@ -69,6 +87,7 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
             patternId = settings.backgroundPattern(),
             stack = initial,
             job = jobStore.load(),
+            guest = guest,
         )
         jobStore.publishSaved()
 
@@ -82,6 +101,7 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun handleJob(job: ObservationJob?) {
         if (job == null) return
+        if (_state.value.guest) return
         if (job.status == JobStatus.SUCCEEDED && job.entityId != null) {
             if (lastHandledJobId == job.id) return
             lastHandledJobId = job.id
@@ -96,19 +116,75 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun supabase(): SupabaseClient = SupabaseClient(_state.value.config, sessionStore)
+    fun supabase(): SupabaseClient {
+        val config = _state.value.config
+        val key = Triple(config.supabaseUrl, config.supabaseAnonKey, config.websiteUrl)
+        val existing = cachedClient
+        if (existing != null && cachedClientKey == key) return existing
+        val made = SupabaseClient(config, sessionStore)
+        cachedClient = made
+        cachedClientKey = key
+        return made
+    }
+
+    /** Account workspace when signed in, local device workspace in guest mode. */
+    fun workspace(): WorkspaceRepo =
+        if (_state.value.guest) guestRepository else supabase()
 
     fun aiClient(): AiClient = AiClient(websiteUrl = { settings.config().websiteUrl })
 
     fun saveConfig(supabaseUrl: String, supabaseAnonKey: String, websiteUrl: String) {
         settings.saveConfig(supabaseUrl, supabaseAnonKey, websiteUrl)
         val config = settings.config()
+        cachedClient = null
+        cachedClientKey = null
         _state.update { it.copy(config = config) }
+    }
+
+    /** Starts or returns to the local guest workspace. No account or network is needed. */
+    fun continueAsGuest() {
+        settings.setGuestMode(true)
+        _state.update {
+            it.copy(guest = true, stack = listOf(RootScreen.Workspace), notice = null)
+        }
+    }
+
+    /** Opens the sign-in screen while keeping any guest data on this device. */
+    fun openAccount() {
+        val stack = _state.value.stack
+        if (stack.lastOrNull() == RootScreen.Auth) return
+        _state.update { it.copy(stack = it.stack + RootScreen.Auth) }
     }
 
     fun onSignedIn(session: Session) {
         sessionStore.save(session)
-        _state.update { it.copy(session = session, stack = listOf(RootScreen.Workspace)) }
+        val wasGuest = _state.value.guest
+        settings.setGuestMode(false)
+        _state.update {
+            it.copy(
+                session = session,
+                guest = false,
+                stack = listOf(RootScreen.Workspace),
+                notice = null,
+            )
+        }
+        if (wasGuest && guestStore.hasData()) {
+            val account = supabase()
+            viewModelScope.launch {
+                val result = GuestMigration.moveToAccount(guestStore, account, session.user.id)
+                val message = GuestMode.moveReport(result.moved, result.kept, result.failure)
+                _state.update {
+                    it.copy(
+                        notice = message ?: it.notice,
+                        dataVersion = it.dataVersion + 1,
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissNotice() {
+        _state.update { it.copy(notice = null) }
     }
 
     fun signOut() {
@@ -119,7 +195,10 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
                 // Local sign out still happens.
             }
             sessionStore.clear()
-            _state.update { it.copy(session = null, stack = listOf(RootScreen.Auth)) }
+            settings.setGuestMode(false)
+            _state.update {
+                it.copy(session = null, guest = false, stack = listOf(RootScreen.Auth), notice = null)
+            }
         }
     }
 
@@ -137,6 +216,13 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
         val stack = _state.value.stack
         if (stack.lastOrNull() == screen) return
         _state.update { it.copy(stack = stack + screen) }
+    }
+
+    /** Opens an entry, replacing the New observation screen when it is on top. */
+    fun openEntity(entityId: String) {
+        val stack = _state.value.stack
+        val base = if (stack.lastOrNull() is RootScreen.NewObservation) stack.dropLast(1) else stack
+        _state.update { it.copy(stack = base + RootScreen.Detail(entityId)) }
     }
 
     fun back() {
@@ -161,6 +247,7 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startObservation(title: String, note: String, related: List<String>) {
+        if (_state.value.guest) return
         val app = getApplication<Application>()
         val now = System.currentTimeMillis()
         val cleanTitle = title.trim()

@@ -32,6 +32,7 @@ import com.aagstudios.symposium.data.PlaygroundStore
 import com.aagstudios.symposium.domain.CanvasModelRules
 import com.aagstudios.symposium.domain.FlowResult
 import com.aagstudios.symposium.domain.GraphRules
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.domain.PlaygroundBoard
 import com.aagstudios.symposium.domain.PlaygroundRules
 import com.aagstudios.symposium.domain.draftExpansion
@@ -56,7 +57,8 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
     val context = LocalContext.current
-    val userId = state.session?.user?.id ?: ""
+    val guest = state.guest
+    val userId = if (guest) GuestMode.USER_ID else state.session?.user?.id.orEmpty()
     val canvasStore = remember(userId) { CanvasStore(context, userId) }
     val playgroundStore = remember(userId) { PlaygroundStore(context, userId) }
 
@@ -87,16 +89,17 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
         }
         loading = true
         loadError = null
-        when (val result = vm.supabase().listEntitiesFull(userId)) {
+        when (val result = vm.workspace().listEntitiesFull(userId)) {
             is FlowResult.Ok -> entities = result.data
             is FlowResult.Fail -> loadError = result.message
         }
         loading = false
     }
 
-    LaunchedEffect(userId, refreshTick) { load() }
+    val dataVersion = state.dataVersion
+    LaunchedEffect(userId, refreshTick, dataVersion) { load() }
 
-    val now = state.job
+    val now = if (guest) null else state.job
     LaunchedEffect(now?.status, now?.id, now?.entityId) {
         if (now != null && now.status == JobStatus.SUCCEEDED) refreshTick++
     }

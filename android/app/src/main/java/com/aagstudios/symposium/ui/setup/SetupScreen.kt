@@ -75,6 +75,7 @@ fun SetupScreen(vm: SymposiumRootViewModel, canGoBack: Boolean) {
                 value = supabaseUrl,
                 onValueChange = { supabaseUrl = it; urlError = null },
                 placeholder = "https://your-project.supabase.co",
+                helper = "Project URL from Supabase → Project Settings → API. It ends with supabase.co.",
                 error = urlError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
@@ -83,7 +84,8 @@ fun SetupScreen(vm: SymposiumRootViewModel, canGoBack: Boolean) {
                 label = "SUPABASE ANON KEY",
                 value = anonKey,
                 onValueChange = { anonKey = it; keyError = null },
-                placeholder = "Public anon key",
+                placeholder = "Public anon or publishable key",
+                helper = "Use the public anon or publishable key, never the service role or secret key.",
                 error = keyError,
                 singleLine = false,
                 minHeight = 72.dp,
@@ -105,23 +107,20 @@ fun SetupScreen(vm: SymposiumRootViewModel, canGoBack: Boolean) {
                 color = c.mutedText,
             )
         }
-        MessageBanner(message = formError)
+                MessageBanner(message = formError)
         PrimaryButton(
             text = "Save and continue",
             onClick = {
-                val cleanUrl = ConfigRules.cleanBaseUrl(supabaseUrl)
+                val cleanUrl = ConfigRules.cleanSupabaseUrl(supabaseUrl)
                 val cleanKey = ConfigRules.cleanKey(anonKey)
                 val cleanSite = ConfigRules.cleanBaseUrl(websiteUrl)
-                urlError = if (cleanUrl.isEmpty()) "Enter the full Supabase URL starting with https://" else null
-                keyError = if (cleanKey.isEmpty()) "Enter the Supabase anon key." else null
+                urlError = ConfigRules.supabaseUrlProblem(supabaseUrl)
+                keyError = ConfigRules.anonKeyProblem(anonKey)
                 siteError = if (cleanSite.isEmpty()) "Enter the full website URL starting with https://" else null
                 if (urlError == null && keyError == null && siteError == null) {
-                    if (cleanKey.length < 20) {
-                        keyError = "That key looks too short. Copy the full anon key."
-                } else {
-                        vm.saveConfig(cleanUrl, cleanKey, cleanSite)
-                        vm.finishSetup()
-                    }
+                    supabaseUrl = cleanUrl
+                    vm.saveConfig(cleanUrl, cleanKey, cleanSite)
+                    vm.finishSetup()
                 } else {
                     formError = "Check the fields above and try again."
                 }

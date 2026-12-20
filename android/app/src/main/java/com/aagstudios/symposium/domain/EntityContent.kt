@@ -33,6 +33,24 @@ object EntityContent {
         )
         .put("sources", JSONArray())
 
+    /** A simple observation that a guest writes on this device without AI. */
+    fun localObservation(note: String): JSONObject {
+        val content = emptyObservation()
+        val clean = note.trim()
+        if (clean.isNotEmpty()) {
+            content.put(
+                "stage1",
+                JSONObject()
+                    .put("hook", "")
+                    .put("centralQuestion", "")
+                    .put("questions", JSONArray())
+                    .put("initialUnderstanding", clean)
+                    .put("reasonsToInvestigate", JSONArray()),
+            )
+        }
+        return content
+    }
+
     /** Observation content after Stage 1 is merged into the empty record. */
     fun observationWithStage1(stage1: Stage1Draft, sources: List<SourceDraft>): JSONObject {
         val content = emptyObservation()

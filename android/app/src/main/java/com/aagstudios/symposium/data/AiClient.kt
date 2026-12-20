@@ -21,14 +21,29 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Shared HTTP client. Read timeout of 20 s detects a stall between bytes. */
+/** Shared HTTP clients. */
 object Http {
+    /** AI client. A 20 s read timeout detects a stall between bytes, then retries. */
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .callTimeout(57, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    /**
+     * Supabase client. Phone networks can be slow, so these timeouts are
+     * generous. SupabaseClient also retries a slow or dropped request.
+     */
+    val supabase: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(40, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(65, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }

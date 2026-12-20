@@ -14,17 +14,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.data.EntityTypes
+import com.aagstudios.symposium.domain.EntityContent
+import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.domain.Validation
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
@@ -39,24 +45,57 @@ import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.work.JobStatus
 import com.aagstudios.symposium.work.ObservationJob
+import kotlinx.coroutines.launch
 
 @Composable
 fun NewObservationScreen(vm: SymposiumRootViewModel) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
-    val job = state.job
+    val guest = state.guest
+    val scope = rememberCoroutineScope()
+    val job = if (guest) null else state.job
     val running = job?.status == JobStatus.RUNNING
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var relatedRaw by remember { mutableStateOf("") }
     var titleError by remember { mutableStateOf<String?>(null) }
     var noteError by remember { mutableStateOf<String?>(null) }
+    var saveBusy by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    val busy = running || saveBusy
+
+    fun saveGuest() {
+        if (saveBusy) return
+        saveBusy = true
+        saveError = null
+        scope.launch {
+            val cleanNote = note.trim().take(Validation.MAX_NOTE)
+            val result = vm.workspace().createEntity(
+                userId = GuestMode.USER_ID,
+                workspaceId = GuestMode.WORKSPACE_ID,
+                entityType = EntityTypes.OBSERVATION,
+                title = title.trim(),
+                summary = cleanNote.ifEmpty { null },
+                content = EntityContent.localObservation(cleanNote),
+            )
+            when (result) {
+                is FlowResult.Ok -> vm.openEntity(result.data.id)
+                is FlowResult.Fail -> saveError = result.message
+            }
+            saveBusy = false
+        }
+    }
 
     fun submit() {
+        if (busy) return
         titleError = Validation.title(title)
         noteError = Validation.note(note)
         if (titleError != null || noteError != null) return
+        if (guest) {
+            saveGuest()
+            return
+        }
         val related = relatedRaw.split("\n", ",").map { it.trim() }.filter { it.isNotEmpty() }
         vm.startObservation(title, note, related)
     }
@@ -72,10 +111,21 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
         Column(modifier = Modifier.widthIn(max = if (metrics.wide) 840.dp else 720.dp).fillMaxWidth()) {
             ScreenHeader(
                 title = "New observation",
-                subtitle = "One click writes Stage 1 and saves hidden Stage 2",
-                onBack = { if (!running) vm.back() },
+                subtitle = if (guest) {
+                    "Saved on this device without AI"
+                } else {
+                    "One click writes Stage 1 and saves hidden Stage 2"
+                },
+                onBack = { if (!busy) vm.back() },
             )
             Spacer(Modifier.height(16.dp))
+
+            if (guest) {
+                MessageBanner(message = GuestMode.AI_ACCOUNT_NOTE, isError = false)
+                Spacer(Modifier.height(12.dp))
+            }
+            MessageBanner(message = saveError)
+            if (saveError != null) Spacer(Modifier.height(12.dp))
 
             if (job != null) {
                 ActiveJobPanel(job, onRetry = { submit() }, onDismiss = { vm.dismissJob() })
@@ -89,11 +139,11 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                     onValueChange = { title = it; titleError = null },
                     placeholder = "What are you observing?",
                     error = titleError,
-                    enabled = !running,
+                    enabled = !busy,
                 )
                 Spacer(Modifier.height(14.dp))
                 GlassTextField(
-                    label = "YOUR NOTE (OPTIONAL)",
+                    label = if (guest) "YOUR OBSERVATION NOTE" else "YOUR NOTE (OPTIONAL)",
                     value = note,
                     onValueChange = { note = it; noteError = null },
                     placeholder = "What made you notice this? Any context helps.",
@@ -101,42 +151,57 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                     helper = "${note.trim().length} / ${Validation.MAX_NOTE}",
                     singleLine = false,
                     minHeight = 120.dp,
-                    enabled = !running,
+                    enabled = !busy,
                 )
-                Spacer(Modifier.height(14.dp))
-                GlassTextField(
-                    label = "RELATED TITLES (OPTIONAL)",
-                    value = relatedRaw,
-                    onValueChange = { relatedRaw = it },
-                    placeholder = "One title per line or comma separated",
-                    helper = "Names of entries that connect to this one.",
-                    singleLine = false,
-                    minHeight = 72.dp,
-                    enabled = !running,
-                )
+                if (!guest) {
+                    Spacer(Modifier.height(14.dp))
+                    GlassTextField(
+                        label = "RELATED TITLES (OPTIONAL)",
+                        value = relatedRaw,
+                        onValueChange = { relatedRaw = it },
+                        placeholder = "One title per line or comma separated",
+                        helper = "Names of entries that connect to this one.",
+                        singleLine = false,
+                        minHeight = 72.dp,
+                        enabled = !busy,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
-                text = if (running) "Generating…" else "Generate observation",
-                icon = Icons.Rounded.AutoAwesome,
+                text = when {
+                    running -> "Generating…"
+                    saveBusy -> "Saving…"
+                    guest -> "Save observation locally"
+                    else -> "Generate observation"
+                },
+                icon = if (guest) Icons.Rounded.Add else Icons.Rounded.AutoAwesome,
                 onClick = { submit() },
-                loading = running,
-                enabled = !running,
+                loading = busy,
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            Text(
-                "Symposium-AI drafts the hook, central question, questions, initial understanding and reasons to investigate. A hidden Stage 2 is saved for later review.",
-                style = Type.small,
-                color = c.mutedText,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "One click runs the whole flow with automatic retry. If a request gets no reply for about 20 seconds, it retries up to 3 times.",
-                style = Type.small,
-                color = c.mutedText,
-            )
+            if (guest) {
+                Text(
+                    "Guest observations are saved on this device only. Sign in to use Symposium-AI generation and keep entries in your account.",
+                    style = Type.small,
+                    color = c.mutedText,
+                )
+            } else {
+                Text(
+                    "Symposium-AI drafts the hook, central question, questions, initial understanding and reasons to investigate. A hidden Stage 2 is saved for later review.",
+                    style = Type.small,
+                    color = c.mutedText,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "One click runs the whole flow with automatic retry. If a request gets no reply for about 20 seconds, it retries up to 3 times.",
+                    style = Type.small,
+                    color = c.mutedText,
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }

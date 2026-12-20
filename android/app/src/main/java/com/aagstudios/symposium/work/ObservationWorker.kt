@@ -201,7 +201,7 @@ class ObservationWorker(
         }
 
         report(95.0, "Linking related entries")
-        val listed = supabase.listEntitiesFull(userId)
+        val listed = supabase.listEntitiesFull(userId, 200)
         if (listed is FlowResult.Ok) {
             val entities = listed.data
             val ownIds = entities.associate { it.id to it.entityType }

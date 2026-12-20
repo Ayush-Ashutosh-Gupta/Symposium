@@ -1,58 +1,88 @@
 package com.aagstudios.symposium.data
 
 import com.aagstudios.symposium.core.AppConfig
+import com.aagstudios.symposium.core.ConfigRules
 import com.aagstudios.symposium.core.Json
 import com.aagstudios.symposium.domain.FlowResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.io.IOException
-import java.net.SocketTimeoutException
 
-const val MSG_SUPABASE_NOT_CONFIGURED = "Add the Supabase URL and public key in Setup first."
-const val MSG_DB_ERROR = "The database did not answer. Try again in a moment."
-const val MSG_NOT_SIGNED_IN = "Sign in again to continue."
-const val MSG_SIGN_IN_FAILED = "Email or password is not correct."
-const val MSG_SIGN_UP_FAILED = "The account could not be created. Check the email and try again."
-const val MSG_NETWORK_FAILED = "Check your connection and try again."
-const val MSG_CONFIRM_EMAIL = "The account is created. Open the confirmation link in your email, then sign in."
+data class Profile(
+    val id: String,
+    val displayName: String,
+)
 
 private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-
-private fun cleanBase(raw: String): String = raw.trim().trimEnd('/')
 
 private fun Request.Builder.jsonBody(body: JSONObject?): Request.Builder {
     if (body == null) return get()
     return post(body.toString().toRequestBody(JSON_MEDIA))
 }
 
-/** Supabase auth and REST client for the Symposium tables. */
+/**
+ * Supabase auth and REST client for the Symposium tables.
+ *
+ * It uses the public Project URL and anon (publishable) key only. Requests are
+ * retried on slow or broken phone networks, and every failure returns a clear
+ * message with the real HTTP status or network cause.
+ */
 class SupabaseClient(
     private val config: AppConfig,
-    private val sessionStore: SessionStore,
-    private val http: OkHttpClient = Http.client,
+    private val sessionStore: SessionStoreLike,
+    private val http: OkHttpClient = Http.supabase,
     private val now: () -> Long = { System.currentTimeMillis() },
-) {
-    private val base: String = cleanBase(config.supabaseUrl)
+    private val maxAttempts: Int = 3,
+    private val retryDelayMs: Long = 700L,
+    private val sleep: suspend (Long) -> Unit = { ms -> delay(ms) },
+) : WorkspaceRepo {
+    private val base: String = ConfigRules.cleanSupabaseUrl(config.supabaseUrl)
+
+    private val setupProblem: SupabaseErrors.Mapped? = when {
+        !config.hasSupabase || base.isEmpty() ->
+            SupabaseErrors.Mapped(MSG_SUPABASE_NOT_CONFIGURED, "not_configured")
+        ConfigRules.supabaseUrlProblem(config.supabaseUrl) != null ->
+            SupabaseErrors.Mapped(SupabaseErrors.MSG_WRONG_URL, "wrong_url")
+        else -> ConfigRules.anonKeyProblem(config.supabaseAnonKey)?.let {
+            SupabaseErrors.Mapped(it, "bad_key")
+        }
+    }
 
     // ---------- low level ----------
 
-    private suspend fun send(request: Request): FlowResult<HttpResult> = try {
-        val response = http.newCall(request).awaitResponse()
-        val result = response.use { r ->
-            HttpResult(r.code, r.body?.string().orEmpty(), r.header("Retry-After"))
+    private suspend fun send(request: Request): FlowResult<HttpResult> {
+        val attempts = maxAttempts.coerceAtLeast(1)
+        var lastFailure: SupabaseErrors.Mapped? = null
+        for (attempt in 0 until attempts) {
+            try {
+                val response = http.newCall(request).awaitResponse()
+                val result = response.use { r ->
+                    HttpResult(r.code, r.body?.string().orEmpty(), r.header("Retry-After"))
+                }
+                if (SupabaseErrors.isTransientStatus(result.code) && attempt < attempts - 1) {
+                    lastFailure = SupabaseErrors.transientHttp(result.code)
+                    sleep(retryDelayMs * (attempt + 1))
+                    continue
+                }
+                return FlowResult.Ok(result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val mapped = SupabaseErrors.networkFailure(e)
+                lastFailure = mapped
+                if (attempt < attempts - 1) {
+                    sleep(retryDelayMs * (attempt + 1))
+                    continue
+                }
+                return FlowResult.Fail(mapped.message, mapped.code)
+            }
         }
-        FlowResult.Ok(result)
-    } catch (_: SocketTimeoutException) {
-        FlowResult.Fail("The server took too long to answer. Try again in a moment.", "timeout")
-    } catch (_: IOException) {
-        FlowResult.Fail(MSG_NETWORK_FAILED, "network")
-    } catch (_: Throwable) {
-        FlowResult.Fail(MSG_NETWORK_FAILED, "network")
+        val failure = lastFailure ?: SupabaseErrors.Mapped(MSG_NETWORK_FAILED, "network")
+        return FlowResult.Fail(failure.message, failure.code)
     }
 
     private fun publicHeaders(builder: Request.Builder): Request.Builder = builder
@@ -87,19 +117,8 @@ class SupabaseClient(
         return session
     }
 
-    private fun authFailure(result: HttpResult, fallbackMessage: String): String {
-        val parsed = Json.parseObject(result.body)
-        val code = (Json.optString(parsed, "error_code") ?: Json.optString(parsed, "error")).orEmpty()
-        return when {
-            code == "invalid_credentials" || code == "invalid_grant" -> MSG_SIGN_IN_FAILED
-            code == "user_already_exists" || code == "email_exists" -> MSG_SIGN_UP_FAILED
-            result.code == 400 && code.contains("password", ignoreCase = true) -> MSG_SIGN_IN_FAILED
-            else -> fallbackMessage
-        }
-    }
-
     suspend fun signIn(email: String, password: String): FlowResult<Session> {
-        if (!config.hasSupabase) return FlowResult.Fail(MSG_SUPABASE_NOT_CONFIGURED)
+        setupProblem?.let { return FlowResult.Fail(it.message, it.code) }
         val body = JSONObject().put("email", email.trim()).put("password", password)
         val request = publicHeaders(
             Request.Builder().url("$base/auth/v1/token?grant_type=password").post(body.toString().toRequestBody(JSON_MEDIA)),
@@ -107,18 +126,19 @@ class SupabaseClient(
         val sent = send(request)
         if (sent is FlowResult.Fail) return sent
         val result = (sent as FlowResult.Ok).data
-        if (result.code in 200..299) {
-            val parsed = Json.parseObject(result.body)
-                ?: return FlowResult.Fail(MSG_SIGN_IN_FAILED)
-            val session = sessionFromJson(parsed, null)
-                ?: return FlowResult.Fail(MSG_SIGN_IN_FAILED)
-            return FlowResult.Ok(session)
+        if (result.code !in 200..299) {
+            val mapped = SupabaseErrors.authHttpError(result.code, result.body, signUp = false)
+            return FlowResult.Fail(mapped.message, mapped.code)
         }
-        return FlowResult.Fail(authFailure(result, MSG_SIGN_IN_FAILED))
+        val parsed = Json.parseObject(result.body)
+            ?: return FlowResult.Fail(SupabaseErrors.MSG_BAD_REPLY, "bad_reply")
+        val session = sessionFromJson(parsed, null)
+            ?: return FlowResult.Fail(MSG_SIGN_IN_FAILED, "invalid_credentials")
+        return FlowResult.Ok(session)
     }
 
     suspend fun signUp(email: String, password: String, displayName: String): FlowResult<Session?> {
-        if (!config.hasSupabase) return FlowResult.Fail(MSG_SUPABASE_NOT_CONFIGURED)
+        setupProblem?.let { return FlowResult.Fail(it.message, it.code) }
         val body = JSONObject()
             .put("email", email.trim())
             .put("password", password)
@@ -130,9 +150,11 @@ class SupabaseClient(
         if (sent is FlowResult.Fail) return sent
         val result = (sent as FlowResult.Ok).data
         if (result.code !in 200..299) {
-            return FlowResult.Fail(authFailure(result, MSG_SIGN_UP_FAILED))
+            val mapped = SupabaseErrors.authHttpError(result.code, result.body, signUp = true)
+            return FlowResult.Fail(mapped.message, mapped.code)
         }
-        val parsed = Json.parseObject(result.body) ?: return FlowResult.Fail(MSG_SIGN_UP_FAILED)
+        val parsed = Json.parseObject(result.body)
+            ?: return FlowResult.Fail(SupabaseErrors.MSG_BAD_REPLY, "bad_reply")
         val session = sessionFromJson(parsed, null)
         return FlowResult.Ok(session)
     }
@@ -147,14 +169,21 @@ class SupabaseClient(
         if (sent is FlowResult.Fail) return sent
         val result = (sent as FlowResult.Ok).data
         if (result.code !in 200..299) {
+            val mapped = SupabaseErrors.authHttpError(result.code, result.body, signUp = false)
+            if (mapped.code in setOf("rate_limited", "paused", "server", "timeout", "bad_key", "wrong_url")) {
+                return FlowResult.Fail(mapped.message, mapped.code)
+            }
             return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
         }
-        val parsed = Json.parseObject(result.body) ?: return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
-        val session = sessionFromJson(parsed, current) ?: return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
+        val parsed = Json.parseObject(result.body)
+            ?: return FlowResult.Fail(SupabaseErrors.MSG_BAD_REPLY, "bad_reply")
+        val session = sessionFromJson(parsed, current)
+            ?: return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
         return FlowResult.Ok(session)
     }
 
     suspend fun refreshSession(): FlowResult<Session> {
+        setupProblem?.let { return FlowResult.Fail(it.message, it.code) }
         val current = sessionStore.load() ?: return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
         return refreshLocked(current)
     }
@@ -162,12 +191,14 @@ class SupabaseClient(
     suspend fun signOut() {
         val current = sessionStore.load()
         sessionStore.clear()
-        if (current == null || !config.hasSupabase) return
+        if (current == null || setupProblem != null) return
         try {
             val request = publicHeaders(
                 Request.Builder().url("$base/auth/v1/logout").post("{}".toRequestBody(JSON_MEDIA)),
             ).header("Authorization", "Bearer ${current.accessToken}").build()
             send(request)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
         }
     }
@@ -184,7 +215,7 @@ class SupabaseClient(
         body: JSONObject? = null,
         prefer: String? = null,
     ): FlowResult<HttpResult> {
-        if (!config.hasSupabase) return FlowResult.Fail(MSG_SUPABASE_NOT_CONFIGURED)
+        setupProblem?.let { return FlowResult.Fail(it.message, it.code) }
         var session = sessionStore.load() ?: return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
         if (session.expiresAtMs in 1 until now() + 60_000L) {
             val refreshed = refreshLocked(session)
@@ -195,7 +226,10 @@ class SupabaseClient(
             val builder = authHeaders(Request.Builder().url(restUrl(path, query)), token)
             if (prefer != null) builder.header("Prefer", prefer)
             builder.header("Content-Type", "application/json")
-            return builder.method(method, if (method == "GET" || method == "DELETE") null else (body ?: JSONObject()).toString().toRequestBody(JSON_MEDIA)).build()
+            return builder.method(
+                method,
+                if (method == "GET" || method == "DELETE") null else (body ?: JSONObject()).toString().toRequestBody(JSON_MEDIA),
+            ).build()
         }
         var sent = send(build(session.accessToken))
         if (sent is FlowResult.Fail) return sent
@@ -209,13 +243,17 @@ class SupabaseClient(
             result = (sent as FlowResult.Ok).data
         }
         if (result.code !in 200..299) {
-            if (result.code == 401) return FlowResult.Fail(MSG_NOT_SIGNED_IN, "session_expired")
-            return FlowResult.Fail(MSG_DB_ERROR, "db")
+            if (result.code == 401) {
+                val mapped = SupabaseErrors.restHttpError(result.code, result.body)
+                return FlowResult.Fail(mapped.message, mapped.code)
+            }
+            val mapped = SupabaseErrors.restHttpError(result.code, result.body)
+            return FlowResult.Fail(mapped.message, mapped.code)
         }
         return FlowResult.Ok(result)
     }
 
-    suspend fun ensureWorkspace(userId: String): FlowResult<Workspace> {
+    override suspend fun ensureWorkspace(userId: String): FlowResult<Workspace> {
         val listed = authedCall(
             method = "GET",
             path = "workspaces",
@@ -241,6 +279,19 @@ class SupabaseClient(
         val made = Json.parseArray((created as FlowResult.Ok).data.body)?.optJSONObject(0)
             ?: return FlowResult.Fail(MSG_DB_ERROR, "db")
         return FlowResult.Ok(Workspace(made.optString("id"), made.optString("name", "Personal workspace")))
+    }
+
+    /** Reads the signed-in user's profile row (the same public.profiles table as the website). */
+    suspend fun getProfile(userId: String): FlowResult<Profile> {
+        val listed = authedCall(
+            method = "GET",
+            path = "profiles",
+            query = "select=id,display_name&id=eq.$userId&limit=1",
+        )
+        if (listed is FlowResult.Fail) return listed
+        val row = Json.parseArray((listed as FlowResult.Ok).data.body)?.optJSONObject(0)
+            ?: return FlowResult.Fail("No profile row was found for this account.", "not_found")
+        return FlowResult.Ok(Profile(row.optString("id"), Json.optString(row, "display_name").orEmpty()))
     }
 
     // ---------- entities ----------
@@ -278,7 +329,7 @@ class SupabaseClient(
         return FlowResult.Ok(ids)
     }
 
-    suspend fun listEntities(userId: String, limit: Int = 200): FlowResult<List<EntitySummary>> {
+    override suspend fun listEntities(userId: String, limit: Int): FlowResult<List<EntitySummary>> {
         val listed = authedCall(
             method = "GET",
             path = "entities",
@@ -310,7 +361,7 @@ class SupabaseClient(
     }
 
     /** Full entity rows (with content JSON) for the canvas and graph. */
-    suspend fun listEntitiesFull(userId: String, limit: Int = 200): FlowResult<List<EntityRecord>> {
+    override suspend fun listEntitiesFull(userId: String, limit: Int): FlowResult<List<EntityRecord>> {
         val listed = authedCall(
             method = "GET",
             path = "entities",
@@ -331,7 +382,7 @@ class SupabaseClient(
     }
 
     /** Loads one entity without the stage2_content column. */
-    suspend fun getEntity(id: String, userId: String): FlowResult<EntityRecord> {
+    override suspend fun getEntity(id: String, userId: String): FlowResult<EntityRecord> {
         val listed = authedCall(
             method = "GET",
             path = "entities",
@@ -346,7 +397,7 @@ class SupabaseClient(
         return FlowResult.Ok(parseRow(row, id in ids))
     }
 
-    suspend fun createEntity(
+    override suspend fun createEntity(
         userId: String,
         workspaceId: String,
         entityType: String,
@@ -373,7 +424,7 @@ class SupabaseClient(
         return FlowResult.Ok(parseRow(row, false))
     }
 
-    suspend fun updateEntityContent(id: String, userId: String, content: JSONObject): FlowResult<Unit> {
+    override suspend fun updateEntityContent(id: String, userId: String, content: JSONObject): FlowResult<Unit> {
         val updated = authedCall(
             method = "PATCH",
             path = "entities",
@@ -385,7 +436,7 @@ class SupabaseClient(
         return FlowResult.Ok(Unit)
     }
 
-    suspend fun updateEntitySummary(id: String, userId: String, summary: String): FlowResult<Unit> {
+    override suspend fun updateEntitySummary(id: String, userId: String, summary: String): FlowResult<Unit> {
         val updated = authedCall(
             method = "PATCH",
             path = "entities",
@@ -397,7 +448,7 @@ class SupabaseClient(
         return FlowResult.Ok(Unit)
     }
 
-    suspend fun updateStage2(id: String, userId: String, stage2: JSONObject): FlowResult<Unit> {
+    override suspend fun updateStage2(id: String, userId: String, stage2: JSONObject): FlowResult<Unit> {
         val updated = authedCall(
             method = "PATCH",
             path = "entities",
@@ -409,7 +460,7 @@ class SupabaseClient(
         return FlowResult.Ok(Unit)
     }
 
-    suspend fun revealStage2(id: String, userId: String, nowIso: String): FlowResult<RevealData> {
+    override suspend fun revealStage2(id: String, userId: String, nowIso: String): FlowResult<RevealData> {
         val updated = authedCall(
             method = "PATCH",
             path = "entities",
@@ -425,7 +476,7 @@ class SupabaseClient(
         return FlowResult.Ok(RevealData(stage2.toString(), Json.optString(row, "revealed_at")))
     }
 
-    suspend fun hideStage2(id: String, userId: String): FlowResult<Unit> {
+    override suspend fun hideStage2(id: String, userId: String): FlowResult<Unit> {
         val updated = authedCall(
             method = "PATCH",
             path = "entities",
@@ -437,7 +488,7 @@ class SupabaseClient(
         return FlowResult.Ok(Unit)
     }
 
-    suspend fun deleteEntity(id: String, userId: String): FlowResult<Unit> {
+    override suspend fun deleteEntity(id: String, userId: String): FlowResult<Unit> {
         val deleted = authedCall(
             method = "DELETE",
             path = "entities",

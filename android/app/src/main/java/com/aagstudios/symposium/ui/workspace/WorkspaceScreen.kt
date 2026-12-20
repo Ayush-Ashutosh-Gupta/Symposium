@@ -56,6 +56,7 @@ import com.aagstudios.symposium.core.Dates
 import com.aagstudios.symposium.data.EntitySummary
 import com.aagstudios.symposium.data.EntityTypes
 import com.aagstudios.symposium.domain.FlowResult
+import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
@@ -88,9 +89,14 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
     val scope = rememberCoroutineScope()
-    val session = state.session ?: return
+    val guest = state.guest
+    val session = state.session
+    val userId = if (guest) GuestMode.USER_ID else session?.user?.id
+    if (userId.isNullOrBlank()) return
     var entities by remember { mutableStateOf<List<EntitySummary>>(emptyList()) }
     var workspaceName by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var profileLoaded by remember(userId) { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -106,8 +112,8 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     suspend fun load() {
         loading = true
         error = null
-        val client = vm.supabase()
-        when (val result = client.listEntities(session.user.id)) {
+        val client = vm.workspace()
+        when (val result = client.listEntities(userId)) {
             is FlowResult.Ok -> {
                 entities = result.data
                 loaded = true
@@ -115,19 +121,29 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
             is FlowResult.Fail -> error = result.message
         }
         if (workspaceName.isBlank()) {
-            when (val ws = client.ensureWorkspace(session.user.id)) {
+            when (val ws = client.ensureWorkspace(userId)) {
                 is FlowResult.Ok -> workspaceName = ws.data.name
                 is FlowResult.Fail -> {
                     // The list still works; the header falls back to "Your workspace".
                 }
             }
         }
+        if (!guest && session != null && !profileLoaded) {
+            profileLoaded = true
+            when (val profile = vm.supabase().getProfile(session.user.id)) {
+                is FlowResult.Ok -> displayName = profile.data.displayName
+                is FlowResult.Fail -> {
+                    // The profile table is optional for the list; keep the sign-in name.
+                }
+            }
+        }
         loading = false
     }
 
-    LaunchedEffect(session.user.id, refreshTick) { load() }
+    val dataVersion = state.dataVersion
+    LaunchedEffect(userId, refreshTick, dataVersion) { load() }
 
-    val now = state.job
+    val now = if (guest) null else state.job
     LaunchedEffect(now?.status, now?.id, now?.entityId) {
         if (now != null && now.status == JobStatus.SUCCEEDED) refreshTick++
     }
@@ -148,7 +164,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
         deleting = true
         actionError = null
         scope.launch {
-            when (val res = vm.supabase().deleteEntity(target.id, session.user.id)) {
+            when (val res = vm.workspace().deleteEntity(target.id, userId)) {
                 is FlowResult.Ok -> {
                     entities = entities.filterNot { it.id == target.id }
                     deleting = false
@@ -177,12 +193,31 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
             ) {
                 WorkspaceHeader(
                     workspaceName = workspaceName,
-                    email = session.user.email,
+                    accountLabel = if (guest) GuestMode.EMAIL_LABEL else session?.user?.email.orEmpty(),
                     count = entities.size,
                     onPlayground = { vm.navigate(RootScreen.Playground) },
                     onTheme = { themeOpen = true },
                     onProfile = { profileOpen = true },
                 )
+
+                if (guest) {
+                    MessageBanner(
+                        message = GuestMode.WORKSPACE_NOTE,
+                        isError = false,
+                        onRetry = { vm.openAccount() },
+                        retryLabel = "Sign in",
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+                if (state.notice != null) {
+                    MessageBanner(
+                        message = state.notice,
+                        isError = false,
+                        onRetry = { vm.dismissNotice() },
+                        retryLabel = "Dismiss",
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
 
                 MessageBanner(
                     message = actionError,
@@ -354,10 +389,15 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     if (profileOpen) {
         ProfileOverlay(
             vm = vm,
+            displayName = displayName,
             onClose = { profileOpen = false },
             onOpenSetup = {
                 profileOpen = false
                 vm.navigate(RootScreen.Setup)
+            },
+            onOpenAuth = {
+                profileOpen = false
+                vm.openAccount()
             },
         )
     }
@@ -375,7 +415,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
 @Composable
 private fun WorkspaceHeader(
     workspaceName: String,
-    email: String,
+    accountLabel: String,
     count: Int,
     onPlayground: () -> Unit,
     onTheme: () -> Unit,
@@ -404,10 +444,10 @@ private fun WorkspaceHeader(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (email.isNotBlank()) {
+            if (accountLabel.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    email,
+                    accountLabel,
                     style = Type.small,
                     color = c.mutedText,
                     maxLines = 1,
