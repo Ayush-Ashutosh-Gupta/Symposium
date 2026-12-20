@@ -1,6 +1,8 @@
 package com.aagstudios.symposium.ui.chat
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,17 +21,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.domain.CHAT_MAX_INPUT
 import com.aagstudios.symposium.domain.ChatMessage
 import com.aagstudios.symposium.domain.ChatRole
+import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
@@ -40,10 +46,12 @@ import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 
 /** One chat message. User messages sit on the right, Symposium-AI on the left. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
     val c = SymposiumTheme.colors
     val isUser = message.role == ChatRole.USER
+    val clipboard = LocalClipboardManager.current
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
@@ -55,18 +63,29 @@ fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
             if (!isUser) {
                 Text("SYMPOSIUM-AI", style = Type.label, color = c.accent, modifier = Modifier.padding(start = 4.dp))
                 Spacer(Modifier.height(5.dp))
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = GlassRadii.smallCard,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    elevated = false,
-                    edgeLine = false,
+                Box(
+                    modifier = Modifier.combinedClickable(
+                        onClick = {},
+                        onLongClick = { clipboard.setText(AnnotatedString(message.content)) },
+                    ),
                 ) {
-                    Text(message.content, style = Type.body, color = c.text)
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = GlassRadii.smallCard,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        elevated = false,
+                        edgeLine = false,
+                    ) {
+                        Text(message.content, style = Type.body, color = c.text)
+                    }
                 }
             } else {
                 Box(
                     modifier = Modifier
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = { clipboard.setText(AnnotatedString(message.content)) },
+                        )
                         .clip(GlassRadii.smallCard)
                         .background(c.accent, GlassRadii.smallCard)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -74,6 +93,30 @@ fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
                     Text(message.content, style = Type.body, color = c.background)
                 }
             }
+        }
+    }
+}
+
+/** A calm error bubble with a retry action. */
+@Composable
+fun ChatErrorBubble(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = SymposiumTheme.colors
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = GlassRadii.smallCard,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        elevated = false,
+        edgeLine = false,
+        borderColor = c.error.copy(alpha = 0.55f),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("SYMPOSIUM-AI", style = Type.label, color = c.error)
+            Text(message, style = Type.body, color = c.text)
+            GhostButton(text = "Try again", onClick = onRetry, tint = c.error)
         }
     }
 }
@@ -97,7 +140,7 @@ fun ChatThinking(note: String?, modifier: Modifier = Modifier) {
                 LoadingIndicator(color = c.accent, size = 14.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    note ?: "Symposium-AI is thinking…",
+                    note ?: "Symposium-AI is typing…",
                     style = Type.small,
                     color = c.mutedText,
                 )
@@ -106,7 +149,7 @@ fun ChatThinking(note: String?, modifier: Modifier = Modifier) {
     }
 }
 
-/** Message input with a send button. Multi-line up to four lines. */
+/** Message input with a visible send or stop button. */
 @Composable
 fun ChatInputBar(
     value: String,
@@ -114,10 +157,12 @@ fun ChatInputBar(
     onSend: () -> Unit,
     enabled: Boolean,
     placeholder: String,
+    sending: Boolean = false,
+    onStop: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val c = SymposiumTheme.colors
-    val canSend = enabled && value.isNotBlank()
+    val canSend = enabled && !sending && value.isNotBlank()
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
@@ -131,18 +176,28 @@ fun ChatInputBar(
             singleLine = false,
             maxLines = 4,
             minHeight = 50.dp,
-            enabled = enabled,
+            enabled = enabled && !sending,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
         )
         Spacer(Modifier.width(10.dp))
-        RoundIconButton(
-            icon = Icons.Rounded.Send,
-            contentDescription = "Send",
-            onClick = { if (canSend) onSend() },
-            size = 50.dp,
-            tint = if (canSend) c.accent else c.mutedText.copy(alpha = 0.5f),
-        )
+        if (sending && onStop != null) {
+            RoundIconButton(
+                icon = Icons.Rounded.Stop,
+                contentDescription = "Stop",
+                onClick = onStop,
+                size = 50.dp,
+                tint = c.error,
+            )
+        } else {
+            RoundIconButton(
+                icon = Icons.Rounded.Send,
+                contentDescription = "Send",
+                onClick = { if (canSend) onSend() },
+                size = 50.dp,
+                tint = if (canSend) c.accent else c.mutedText.copy(alpha = 0.5f),
+            )
+        }
     }
 }
 

@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,9 +42,13 @@ import com.aagstudios.symposium.domain.askChatReply
 import com.aagstudios.symposium.domain.cleanChatInput
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
-import com.aagstudios.symposium.ui.components.MessageBanner
-import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.components.GlassDialog
+import com.aagstudios.symposium.ui.components.GlassSkeletonCard
 import com.aagstudios.symposium.ui.components.GlassTopBar
+import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -57,21 +66,35 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
     val context = LocalContext.current
     val userId = state.session?.user?.id?.takeIf { it.isNotBlank() } ?: "local"
     val store = remember(userId) { HelperChatStore(context, userId) }
-    val initialMessages = remember(userId) { store.load() }
     val ai = remember(vm) { vm.aiClient() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    var messages by remember(userId) { mutableStateOf(initialMessages) }
+    var messages by remember(userId) { mutableStateOf(emptyList<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var retryNote by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var nextId by remember(userId) {
-        mutableLongStateOf((initialMessages.maxOfOrNull { it.id } ?: 0L) + 1L)
-    }
+    var nextId by remember(userId) { mutableLongStateOf(1L) }
     var generation by remember { mutableIntStateOf(0) }
     var askJob by remember { mutableStateOf<Job?>(null) }
+    var historyLoading by remember(userId) { mutableStateOf(true) }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(userId) {
+        val loaded = store.load()
+        messages = loaded
+        nextId = (loaded.maxOfOrNull { it.id } ?: 0L) + 1L
+        historyLoading = false
+    }
+
+    val isAtBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible >= info.totalItemsCount - 2
+        }
+    }
 
     fun updateMessages(next: List<ChatMessage>) {
         messages = next
@@ -89,6 +112,13 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
         retryNote = null
         error = null
         nextId = 1L
+    }
+
+    fun stop() {
+        askJob?.cancel()
+        askJob = null
+        sending = false
+        retryNote = null
     }
 
     fun send(raw: String, retry: Boolean = false) {
@@ -136,8 +166,10 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
     val lastUser = messages.lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
     val itemCount = messages.size + (if (sending) 1 else 0) + (if (error != null) 1 else 0)
     LaunchedEffect(itemCount) {
-        if (itemCount > 0) listState.scrollToItem(itemCount - 1)
+        if (itemCount > 0 && isAtBottom) listState.animateScrollToItem(itemCount - 1)
     }
+
+    val c = SymposiumTheme.colors
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Column(modifier = Modifier.fillMaxHeight().widthIn(max = 860.dp).fillMaxWidth()) {
@@ -157,7 +189,7 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
                         RoundIconButton(
                             icon = Icons.Rounded.DeleteOutline,
                             contentDescription = "Clear chat history",
-                            onClick = { clearHistory() },
+                            onClick = { showClearDialog = true },
                             size = 40.dp,
                         )
                     }
@@ -165,7 +197,17 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
             )
         }
 
-        if (messages.isEmpty()) {
+        if (historyLoading) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(3) { GlassSkeletonCard(lines = 3) }
+            }
+        } else if (messages.isEmpty()) {
             ChatWelcome(
                 title = "How can I help?",
                 body = "Ask me how to use Symposium, or ask a study question. Your chat history is saved on this phone.",
@@ -192,8 +234,8 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
                 }
                 if (error != null) {
                     item(key = "error") {
-                        MessageBanner(
-                            message = error,
+                        ChatErrorBubble(
+                            message = error!!,
                             onRetry = { send(lastUser, retry = true) },
                         )
                     }
@@ -207,8 +249,23 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
             onSend = { send(input) },
             enabled = !sending,
             placeholder = "Ask a question",
+            sending = sending,
+            onStop = { stop() },
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
+    }
+
+    if (showClearDialog) {
+        GlassDialog(onDismissRequest = { showClearDialog = false }) {
+            Text("Clear chat history?", style = Type.title, color = c.text)
+            Spacer(Modifier.height(8.dp))
+            Text("This removes all saved messages from this phone.", style = Type.small, color = c.mutedText)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.aagstudios.symposium.ui.components.GhostButton(text = "Cancel", onClick = { showClearDialog = false }, modifier = Modifier.weight(1f))
+                PrimaryButton(text = "Clear", onClick = { showClearDialog = false; clearHistory() }, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }

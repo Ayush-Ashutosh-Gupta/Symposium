@@ -152,6 +152,15 @@ class ChatAiTest {
     }
 
     @Test
+    fun askChatReply_failurePathPreservesReason() = runTest {
+        val ask: AskChat = { AiReply.Fail("server_error", "Symposium-AI could not answer. Try again.") }
+        val result = askChatReply(ask, "sys", listOf(user(1, "hi")), sleep = {})
+        assertTrue(result is FlowResult.Fail)
+        assertEquals("server_error", (result as FlowResult.Fail).code)
+        assertEquals("Symposium-AI could not answer. Try again.", result.message)
+    }
+
+    @Test
     fun prompts_useSymposiumAiAndJsonReplyOnly() {
         for (prompt in listOf(ChatPrompts.guideSystem(), ChatPrompts.helperSystem())) {
             assertTrue(prompt.contains("Symposium-AI"))

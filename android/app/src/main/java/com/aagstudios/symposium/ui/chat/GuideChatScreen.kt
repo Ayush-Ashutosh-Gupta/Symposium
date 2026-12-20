@@ -14,29 +14,38 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.aagstudios.symposium.domain.ChatMessage
+import androidx.compose.material3.Text
 import com.aagstudios.symposium.domain.ChatPrompts
 import com.aagstudios.symposium.domain.ChatRole
 import com.aagstudios.symposium.domain.FlowResult
 import com.aagstudios.symposium.domain.RetryOptions
 import com.aagstudios.symposium.domain.askChatReply
 import com.aagstudios.symposium.domain.cleanChatInput
+import com.aagstudios.symposium.ui.components.GhostButton
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import com.aagstudios.symposium.ui.theme.Type
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.domain.ChatMessage
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
-import com.aagstudios.symposium.ui.components.MessageBanner
-import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassTopBar
+import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.components.RoundIconButton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -63,6 +72,15 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
     var nextId by remember { mutableLongStateOf(1L) }
     var generation by remember { mutableIntStateOf(0) }
     var askJob by remember { mutableStateOf<Job?>(null) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    val isAtBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible >= info.totalItemsCount - 2
+        }
+    }
 
     fun reset() {
         generation++
@@ -76,15 +94,22 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
         nextId = 1L
     }
 
+    fun stop() {
+        askJob?.cancel()
+        askJob = null
+        sending = false
+        retryNote = null
+    }
+
     fun send(raw: String, retry: Boolean = false) {
         if (sending) return
         if (retry) {
-            if (messages.lastOrNull()?.role != ChatRole.USER) return
+            if (messages.lastOrNull()?.role != com.aagstudios.symposium.domain.ChatRole.USER) return
         }
         val clean = cleanChatInput(raw)
         if (clean.isEmpty()) return
         if (!retry) {
-            messages = messages + ChatMessage(nextId++, ChatRole.USER, clean)
+            messages = messages + ChatMessage(nextId++, com.aagstudios.symposium.domain.ChatRole.USER, clean)
             input = ""
         }
         error = null
@@ -108,7 +133,7 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
             if (gen != generation) return@launch
             when (result) {
                 is FlowResult.Ok -> {
-                    messages = messages + ChatMessage(nextId++, ChatRole.ASSISTANT, result.data)
+                    messages = messages + ChatMessage(nextId++, com.aagstudios.symposium.domain.ChatRole.ASSISTANT, result.data)
                     error = null
                 }
                 is FlowResult.Fail -> error = result.message
@@ -118,10 +143,10 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
         }
     }
 
-    val lastUser = messages.lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
+    val lastUser = messages.lastOrNull { it.role == com.aagstudios.symposium.domain.ChatRole.USER }?.content.orEmpty()
     val itemCount = messages.size + (if (sending) 1 else 0) + (if (error != null) 1 else 0)
     LaunchedEffect(itemCount) {
-        if (itemCount > 0) listState.scrollToItem(itemCount - 1)
+        if (itemCount > 0 && isAtBottom) listState.animateScrollToItem(itemCount - 1)
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -142,7 +167,7 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
                         RoundIconButton(
                             icon = Icons.Rounded.Refresh,
                             contentDescription = "New topic",
-                            onClick = { reset() },
+                            onClick = { showResetDialog = true },
                             size = 40.dp,
                         )
                     }
@@ -177,8 +202,8 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
                 }
                 if (error != null) {
                     item(key = "error") {
-                        MessageBanner(
-                            message = error,
+                        ChatErrorBubble(
+                            message = error!!,
                             onRetry = { send(lastUser, retry = true) },
                         )
                     }
@@ -192,8 +217,23 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
             onSend = { send(input) },
             enabled = !sending,
             placeholder = "Ask about any topic",
+            sending = sending,
+            onStop = { stop() },
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
+    }
+
+    if (showResetDialog) {
+        GlassDialog(onDismissRequest = { showResetDialog = false }) {
+            Text("Start a new topic?", style = com.aagstudios.symposium.ui.theme.Type.title, color = com.aagstudios.symposium.ui.theme.SymposiumTheme.colors.text)
+            Spacer(Modifier.height(8.dp))
+            Text("This clears the current conversation.", style = com.aagstudios.symposium.ui.theme.Type.small, color = com.aagstudios.symposium.ui.theme.SymposiumTheme.colors.mutedText)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.aagstudios.symposium.ui.components.GhostButton(text = "Cancel", onClick = { showResetDialog = false }, modifier = Modifier.weight(1f))
+                PrimaryButton(text = "Clear", onClick = { showResetDialog = false; reset() }, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
