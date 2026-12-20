@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -25,7 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.data.EntityTypes
 import com.aagstudios.symposium.domain.EntityContent
@@ -34,12 +32,14 @@ import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.domain.Validation
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
-import com.aagstudios.symposium.ui.components.GlassSurface
-import com.aagstudios.symposium.ui.components.MessageBanner
-import com.aagstudios.symposium.ui.components.PrimaryButton
-import com.aagstudios.symposium.ui.components.ProgressBar
-import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.components.GlassButton
+import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassProgressBar
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
+import com.aagstudios.symposium.ui.components.GlassTopBar
+import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
@@ -109,7 +109,8 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(modifier = Modifier.widthIn(max = if (metrics.wide) 840.dp else 720.dp).fillMaxWidth()) {
-            ScreenHeader(
+            GlassTopBar(
+                eyebrow = "NEW ENTRY",
                 title = "New observation",
                 subtitle = if (guest) {
                     "Saved on this device without AI"
@@ -132,7 +133,13 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                 Spacer(Modifier.height(14.dp))
             }
 
-            GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                GlassSectionHeader(
+                    eyebrow = if (guest) "LOCAL OBSERVATION" else "OBSERVATION NOTES",
+                    title = "What are you noticing?",
+                    subtitle = "Give it a clear title. Add context now so future review has more to work with.",
+                )
+                Spacer(Modifier.height(14.dp))
                 GlassTextField(
                     label = "TITLE",
                     value = title,
@@ -169,7 +176,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
             }
 
             Spacer(Modifier.height(16.dp))
-            PrimaryButton(
+            GlassButton(
                 text = when {
                     running -> "Generating…"
                     saveBusy -> "Saving…"
@@ -180,6 +187,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                 onClick = { submit() },
                 loading = busy,
                 enabled = !busy,
+                variant = GlassButtonVariant.PRIMARY,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
@@ -210,27 +218,21 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
 @Composable
 private fun ActiveJobPanel(job: ObservationJob, onRetry: () -> Unit, onDismiss: () -> Unit) {
     val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                when (job.status) {
-                    JobStatus.RUNNING -> "Working on it"
-                    JobStatus.SUCCEEDED -> "Saved"
-                    JobStatus.FAILED -> "Generation stopped"
-                },
-                style = Type.label,
-                color = when (job.status) {
-                    JobStatus.FAILED -> c.errorText
-                    else -> c.accent
-                },
-                modifier = Modifier.weight(1f),
-            )
-            Text("${job.percent}%", style = Type.small, color = c.text)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(job.title, style = Type.title, color = c.text)
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassSectionHeader(
+            eyebrow = when (job.status) {
+                JobStatus.RUNNING -> "WORKING ON IT"
+                JobStatus.SUCCEEDED -> "SAVED"
+                JobStatus.FAILED -> "GENERATION STOPPED"
+            },
+            title = job.title,
+            modifier = Modifier.fillMaxWidth(),
+            trailing = {
+                Text("${job.percent}%", style = Type.small, color = c.text)
+            },
+        )
         Spacer(Modifier.height(12.dp))
-        ProgressBar(percent = job.percent)
+        GlassProgressBar(percent = job.percent)
         Spacer(Modifier.height(8.dp))
         Text(job.label, style = Type.small, color = c.text)
         if (job.status == JobStatus.RUNNING) {
@@ -250,14 +252,16 @@ private fun ActiveJobPanel(job: ObservationJob, onRetry: () -> Unit, onDismiss: 
             MessageBanner(message = job.error ?: "Generation could not finish.")
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton(
+                GlassButton(
                     text = "Try again",
                     onClick = onRetry,
+                    variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1f),
                 )
-                com.aagstudios.symposium.ui.components.GhostButton(
+                GlassButton(
                     text = "Dismiss",
                     onClick = onDismiss,
+                    variant = GlassButtonVariant.SECONDARY,
                     modifier = Modifier.weight(1f),
                 )
             }

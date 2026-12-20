@@ -1,8 +1,6 @@
 package com.aagstudios.symposium.ui.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,34 +10,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.domain.CHAT_MAX_INPUT
 import com.aagstudios.symposium.domain.ChatMessage
 import com.aagstudios.symposium.domain.ChatRole
-import com.aagstudios.symposium.ui.components.GlassShapeSmall
-import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
+import com.aagstudios.symposium.ui.components.GlassTextField
+import com.aagstudios.symposium.ui.components.LoadingIndicator
 import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 
@@ -57,21 +53,22 @@ fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
             horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
         ) {
             if (!isUser) {
-                Text("Symposium-AI", style = Type.label, color = c.mutedText)
-                Spacer(Modifier.height(4.dp))
-                GlassSurface(
+                Text("SYMPOSIUM-AI", style = Type.label, color = c.accent, modifier = Modifier.padding(start = 4.dp))
+                Spacer(Modifier.height(5.dp))
+                GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = GlassShapeSmall,
+                    shape = GlassRadii.smallCard,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    elevated = false,
+                    edgeLine = false,
                 ) {
                     Text(message.content, style = Type.body, color = c.text)
                 }
             } else {
-                val shape = RoundedCornerShape(16.dp)
                 Box(
                     modifier = Modifier
-                        .clip(shape)
-                        .background(c.accent, shape)
+                        .clip(GlassRadii.smallCard)
+                        .background(c.accent, GlassRadii.smallCard)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(message.content, style = Type.body, color = c.background)
@@ -89,16 +86,15 @@ fun ChatThinking(note: String?, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start,
     ) {
-        GlassSurface(
-            shape = GlassShapeSmall,
+        GlassCard(
+            shape = GlassRadii.smallCard,
+            quiet = true,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            elevated = false,
+            edgeLine = false,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    color = c.accent,
-                    strokeWidth = 2.dp,
-                )
+                LoadingIndicator(color = c.accent, size = 14.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     note ?: "Symposium-AI is thinking…",
@@ -122,37 +118,22 @@ fun ChatInputBar(
 ) {
     val c = SymposiumTheme.colors
     val canSend = enabled && value.isNotBlank()
-    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
     ) {
-        BasicTextField(
+        GlassTextField(
+            label = "",
             value = value,
             onValueChange = { if (it.length <= CHAT_MAX_INPUT + 200) onValueChange(it) },
-            enabled = enabled,
             modifier = Modifier.weight(1f),
-            textStyle = Type.body.copy(color = if (enabled) c.text else c.mutedText),
-            cursorBrush = SolidColor(c.accent),
+            placeholder = placeholder,
+            singleLine = false,
             maxLines = 4,
+            minHeight = 50.dp,
+            enabled = enabled,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
-            decorationBox = { inner ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                        .clip(shape)
-                        .background(c.glassHighlight.copy(alpha = 0.4f * c.glassHighlight.alpha + 0.04f), shape)
-                        .border(1.dp, c.border, shape)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    if (value.isEmpty()) {
-                        Text(placeholder, style = Type.body, color = c.mutedText.copy(alpha = 0.7f))
-                    }
-                    inner()
-                }
-            },
         )
         Spacer(Modifier.width(10.dp))
         RoundIconButton(
@@ -184,30 +165,43 @@ fun ChatWelcome(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-            Text(title, style = Type.title, color = c.text)
-            Spacer(Modifier.height(6.dp))
-            Text(body, style = Type.body, color = c.mutedText)
+        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassSectionHeader(
+                eyebrow = "SYMPOSIUM-AI",
+                title = title,
+                subtitle = body,
+            )
         }
+        Spacer(Modifier.height(2.dp))
         Text(suggestionsTitle, style = Type.label, color = c.mutedText)
         for (item in suggestions) {
-            val shape = RoundedCornerShape(14.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(c.glassHighlight.copy(alpha = 0.4f * c.glassHighlight.alpha + 0.04f), shape)
-                    .border(1.dp, c.border, shape)
-                    .clickable(enabled = enabled) { onPick(item) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = GlassRadii.smallCard,
+                quiet = true,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                elevated = false,
+                edgeLine = false,
+                onClick = { onPick(item) },
+                enabled = enabled,
             ) {
-                Text(
-                    item,
-                    style = Type.bodyStrong,
-                    color = if (enabled) c.text else c.mutedText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        item,
+                        style = Type.bodyStrong,
+                        color = if (enabled) c.text else c.mutedText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(GlassRadii.pill)
+                            .background(if (enabled) c.accent else c.mutedText.copy(alpha = 0.4f)),
+                    )
+                }
             }
         }
     }

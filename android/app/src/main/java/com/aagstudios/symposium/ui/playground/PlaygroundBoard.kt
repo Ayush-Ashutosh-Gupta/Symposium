@@ -47,14 +47,19 @@ import com.aagstudios.symposium.domain.NotebookNote
 import com.aagstudios.symposium.domain.PlaygroundBoard
 import com.aagstudios.symposium.domain.PlaygroundRules
 import com.aagstudios.symposium.domain.PlaygroundStats
-import com.aagstudios.symposium.ui.components.GhostButton
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassEmptyState
+import com.aagstudios.symposium.ui.components.GlassPill
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassShapeSmall
-import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassTabBar
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.Pill
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.ProgressBar
 import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.components.SecondaryButton
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import java.util.UUID
@@ -98,15 +103,15 @@ fun PlaygroundBoardSection(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-            Text("Playground · Lab", style = Type.label, color = c.accent)
-            Spacer(Modifier.height(6.dp))
-            Text("Your private practice board", style = Type.display, color = c.text)
-            Spacer(Modifier.height(8.dp))
-            Text("Nothing leaves this phone.", style = Type.small, color = c.mutedText)
+        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassSectionHeader(
+                eyebrow = "PLAYGROUND · LAB",
+                title = "Your private practice board",
+                subtitle = "Nothing leaves this phone.",
+            )
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -132,17 +137,12 @@ fun PlaygroundBoardSection(
                 placeholder = "My practice board",
             )
             Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BoardTabPill("Notes", selected = boardTab == 0) { boardTab = 0 }
-                BoardTabPill("Equations", selected = boardTab == 1) { boardTab = 1 }
-                BoardTabPill("Checklist", selected = boardTab == 2) { boardTab = 2 }
-            }
-            Spacer(Modifier.height(10.dp))
+            GlassTabBar(
+                items = listOf("Notes", "Equations", "Checklist"),
+                selectedIndex = boardTab,
+                onSelect = { boardTab = it },
+            )
+            Spacer(Modifier.height(12.dp))
             when (boardTab) {
                 0 -> NotesPane(
                     board = board,
@@ -225,24 +225,16 @@ fun PlaygroundBoardSection(
             }
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "AI lab - draft only",
-                    style = Type.title,
-                    color = c.text,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                Pill("The app AI", color = c.accent, filled = true)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Ask AI to expand text you wrote here. The reply becomes a new note you can review or delete. Nothing is overwritten. AI runs only after you allow it in Profile.",
-                style = Type.small,
-                color = c.mutedText,
+        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassSectionHeader(
+                eyebrow = "SYMPOSIUM-AI",
+                title = "AI lab - draft only",
+                subtitle = "Ask AI to expand text you wrote here. The reply becomes a new note you can review or delete. Nothing is overwritten. AI runs only after you allow it in Profile.",
+                trailing = {
+                    GlassPill("Draft only", color = c.accent, filled = true)
+                },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             GlassTextField(
                 label = "Text to expand",
                 value = aiText,
@@ -265,13 +257,11 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Text("Make a whole Observation here", style = Type.title, color = c.text)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "One generation makes Stage 1 and Stage 2, plus tags, a summary, links to entries it finds related, and a suggested Self-String. Stage 2 stays hidden. You can change everything after saving.",
-                style = Type.small,
-                color = c.mutedText,
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            GlassSectionHeader(
+                eyebrow = "FULL ENTRY",
+                title = "Make a whole Observation here",
+                subtitle = "One generation makes Stage 1 and Stage 2, plus tags, a summary, links to entries it finds related, and a suggested Self-String. Stage 2 stays hidden. You can change everything after saving.",
             )
             Spacer(Modifier.height(12.dp))
             PrimaryButton(
@@ -281,11 +271,14 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Text("Focus", style = Type.label, color = c.mutedText)
-            Spacer(Modifier.height(8.dp))
-            Pill("25 min", color = c.accent, filled = true)
-            Spacer(Modifier.height(10.dp))
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            GlassSectionHeader(
+                eyebrow = "FOCUS",
+                title = "Focus",
+                subtitle = "Log a focus session on this phone.",
+                trailing = { GlassPill("25 min", color = c.accent, filled = true) },
+            )
+            Spacer(Modifier.height(12.dp))
             PrimaryButton(
                 text = if (focusLogged) "25 min logged" else "Log a 25-minute session",
                 onClick = onLogFocus,
@@ -294,11 +287,14 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Text("Activity", style = Type.title, color = c.text)
+        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+            GlassSectionHeader(eyebrow = "ACTIVITY", title = "Activity")
             Spacer(Modifier.height(8.dp))
             if (activity.isEmpty()) {
-                Text("Nothing yet. Saves appear here.", style = Type.small, color = c.mutedText)
+                GlassEmptyState(
+                    title = "Nothing yet",
+                    body = "Saves appear here.",
+                )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     activity.forEach { line ->
@@ -317,9 +313,9 @@ fun PlaygroundBoardSection(
             }
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
             if (!confirmClear) {
-                GhostButton(
+                SecondaryButton(
                     text = "Clear playground board",
                     onClick = { confirmClear = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -331,7 +327,7 @@ fun PlaygroundBoardSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    GhostButton(
+                    SecondaryButton(
                         text = "Keep",
                         onClick = { confirmClear = false },
                         modifier = Modifier.weight(1f),
@@ -367,26 +363,6 @@ fun PlaygroundBoardSection(
 }
 
 @Composable
-private fun BoardTabPill(text: String, selected: Boolean, onClick: () -> Unit) {
-    val c = SymposiumTheme.colors
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) c.accent else c.surface.copy(alpha = 0.5f))
-            .border(1.dp, if (selected) c.accent else c.border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text,
-            style = Type.small.copy(fontWeight = FontWeight.Medium),
-            color = if (selected) c.background else c.mutedText,
-        )
-    }
-}
-
-@Composable
 private fun NotesPane(
     board: PlaygroundBoard,
     draft: String,
@@ -398,21 +374,21 @@ private fun NotesPane(
     Text("Notebook · notes", style = Type.label, color = c.mutedText)
     Spacer(Modifier.height(8.dp))
     if (board.notes.isEmpty()) {
-        Text("No playground notes yet.", style = Type.bodyStrong, color = c.text)
-        Spacer(Modifier.height(4.dp))
-        Text("Try one of these, or write your own below.", style = Type.small, color = c.mutedText)
+        GlassEmptyState(
+            title = "No playground notes yet.",
+            body = "Try one of these, or write your own below.",
+        )
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             NOTE_IDEAS.forEach { idea ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(GlassShapeSmall)
-                        .background(c.surface.copy(alpha = 0.4f))
-                        .border(1.dp, c.border, GlassShapeSmall)
-                        .clickable { onDraft(idea) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.smallCard,
+                    quiet = true,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                    elevated = false,
+                    edgeLine = false,
+                    onClick = { onDraft(idea) },
                 ) {
                     Text(idea, style = Type.small, color = c.accent)
                 }
@@ -421,27 +397,28 @@ private fun NotesPane(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.notes.forEach { note: NotebookNote ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(GlassShapeSmall)
-                        .background(c.surface.copy(alpha = 0.4f))
-                        .border(1.dp, c.border, GlassShapeSmall)
-                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-                    verticalAlignment = Alignment.Top,
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.smallCard,
+                    quiet = true,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                    elevated = false,
+                    edgeLine = false,
                 ) {
-                    Text(
-                        note.text,
-                        style = Type.small,
-                        color = c.text,
-                        modifier = Modifier.weight(1f),
-                    )
-                    RoundIconButton(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = "Delete note",
-                        onClick = { onDelete(note.id) },
-                        size = 32.dp,
-                    )
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            note.text,
+                            style = Type.small,
+                            color = c.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        RoundIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Delete note",
+                            onClick = { onDelete(note.id) },
+                            size = 32.dp,
+                        )
+                    }
                 }
             }
         }
@@ -485,45 +462,47 @@ private fun EquationsPane(
     )
     Spacer(Modifier.height(10.dp))
     if (board.equations.isEmpty()) {
-        Text("No equations yet.", style = Type.bodyStrong, color = c.text)
-        Spacer(Modifier.height(4.dp))
-        Text("Add one below, for example E = mc².", style = Type.small, color = c.mutedText)
+        GlassEmptyState(
+            title = "No equations yet.",
+            body = "Add one below, for example E = mc².",
+        )
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.equations.forEach { eq: NotebookEquation ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(GlassShapeSmall)
-                        .background(c.surface.copy(alpha = 0.4f))
-                        .border(1.dp, c.border, GlassShapeSmall)
-                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-                    verticalAlignment = Alignment.Top,
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.smallCard,
+                    quiet = true,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                    elevated = false,
+                    edgeLine = false,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            eq.label,
-                            style = Type.bodyStrong,
-                            color = c.text,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            eq.body,
-                            style = Type.small.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 13.sp,
-                            ),
-                            color = c.accent,
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                eq.label,
+                                style = Type.bodyStrong,
+                                color = c.text,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                eq.body,
+                                style = Type.small.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 13.sp,
+                                ),
+                                color = c.accent,
+                            )
+                        }
+                        RoundIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Delete equation",
+                            onClick = { onDelete(eq.id) },
+                            size = 32.dp,
                         )
                     }
-                    RoundIconButton(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = "Delete equation",
-                        onClick = { onDelete(eq.id) },
-                        size = 32.dp,
-                    )
                 }
             }
         }
@@ -577,46 +556,44 @@ private fun ChecklistPane(
     ProgressBar(percent = percent, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(12.dp))
     if (board.checklist.isEmpty()) {
-        Text("Nothing to check yet.", style = Type.bodyStrong, color = c.text)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Add a first step below and tick it when it is done.",
-            style = Type.small,
-            color = c.mutedText,
+        GlassEmptyState(
+            title = "Nothing to check yet.",
+            body = "Add a first step below and tick it when it is done.",
         )
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.checklist.forEach { item: ChecklistItem ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(GlassShapeSmall)
-                        .background(c.surface.copy(alpha = 0.4f))
-                        .border(1.dp, c.border, GlassShapeSmall)
-                        .padding(start = 4.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.smallCard,
+                    quiet = true,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+                    elevated = false,
+                    edgeLine = false,
                 ) {
-                    RoundIconButton(
-                        icon = if (item.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                        contentDescription = if (item.done) "Mark as not done" else "Mark as done",
-                        onClick = { onToggle(item.id) },
-                        size = 38.dp,
-                        tint = if (item.done) c.accent else c.mutedText,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        item.text,
-                        style = Type.small,
-                        color = if (item.done) c.mutedText else c.text,
-                        textDecoration = if (item.done) TextDecoration.LineThrough else null,
-                        modifier = Modifier.weight(1f),
-                    )
-                    RoundIconButton(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = "Delete item",
-                        onClick = { onDelete(item.id) },
-                        size = 32.dp,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RoundIconButton(
+                            icon = if (item.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = if (item.done) "Mark as not done" else "Mark as done",
+                            onClick = { onToggle(item.id) },
+                            size = 38.dp,
+                            tint = if (item.done) c.accent else c.mutedText,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            item.text,
+                            style = Type.small,
+                            color = if (item.done) c.mutedText else c.text,
+                            textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                            modifier = Modifier.weight(1f),
+                        )
+                        RoundIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Delete item",
+                            onClick = { onDelete(item.id) },
+                            size = 32.dp,
+                        )
+                    }
                 }
             }
         }

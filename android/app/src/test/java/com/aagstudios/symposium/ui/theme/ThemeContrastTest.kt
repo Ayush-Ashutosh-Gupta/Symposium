@@ -32,11 +32,13 @@ class ThemeContrastTest {
             val body = contrast(t.text, t.background)
             val muted = contrast(t.mutedText, t.background)
             val onSurface = contrast(t.text, t.surface)
+            val mutedOnSurface = contrast(t.mutedText, t.surface)
             val accentButton = contrast(t.background, t.accent)
             assertTrue("${preset.id} body text contrast $body", body >= 7.0)
             assertTrue("${preset.id} muted text contrast $muted", muted >= 4.5)
             assertTrue("${preset.id} surface text contrast $onSurface", onSurface >= 7.0)
-            assertTrue("${preset.id} accent button contrast $accentButton", accentButton >= 3.0)
+            assertTrue("${preset.id} muted surface text contrast $mutedOnSurface", mutedOnSurface >= 4.5)
+            assertTrue("${preset.id} accent button contrast $accentButton", accentButton >= 4.5)
         }
     }
 

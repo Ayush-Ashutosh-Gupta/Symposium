@@ -61,15 +61,24 @@ import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GhostButton
+import com.aagstudios.symposium.ui.components.GlassButton
+import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassChip
+import com.aagstudios.symposium.ui.components.GlassDialog
+import com.aagstudios.symposium.ui.components.GlassEmptyState
+import com.aagstudios.symposium.ui.components.GlassPill
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassShape
-import com.aagstudios.symposium.ui.components.GlassShapeSmall
-import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassSkeletonCard
+import com.aagstudios.symposium.ui.components.GlassTabBar
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.Pill
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.ProgressBar
 import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.components.SecondaryButton
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.profile.ProfileOverlay
 import com.aagstudios.symposium.ui.profile.ThemePickerOverlay
@@ -192,6 +201,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     .padding(horizontal = metrics.padding),
             ) {
                 WorkspaceHeader(
+                    modifier = Modifier.padding(top = 14.dp),
                     workspaceName = workspaceName,
                     accountLabel = if (guest) GuestMode.EMAIL_LABEL else session?.user?.email.orEmpty(),
                     count = entities.size,
@@ -255,6 +265,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                                 visible = visible,
                                 onOpen = { vm.navigate(RootScreen.Detail(it)) },
                                 onDelete = { pendingDelete = it },
+                                onNew = { vm.navigate(RootScreen.NewObservation) },
                             )
                         }
                         Column(
@@ -304,6 +315,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                             visible = visible,
                             onOpen = { vm.navigate(RootScreen.Detail(it)) },
                             onDelete = { pendingDelete = it },
+                            onNew = { vm.navigate(RootScreen.NewObservation) },
                         )
                         item(key = "assist") {
                             AssistCard(
@@ -333,55 +345,29 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
 
     if (pendingDelete != null) {
         val target = pendingDelete!!
-        BackHandler(enabled = !deleting) { pendingDelete = null }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = !deleting,
+        GlassDialog(onDismissRequest = { if (!deleting) pendingDelete = null }) {
+            GlassSectionHeader(eyebrow = "DELETE ENTRY", title = "Delete “${target.title}”?")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "This removes the entry from your workspace. It cannot be undone.",
+                style = Type.small,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(
+                    text = "Keep",
                     onClick = { pendingDelete = null },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
-            ) {
-                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true, shape = GlassShapeSmall) {
-                    Text("Delete “${target.title}”?", style = Type.title, color = c.text)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "This removes the entry from your workspace. It cannot be undone.",
-                        style = Type.small,
-                        color = c.mutedText,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GhostButton(
-                            text = "Keep",
-                            onClick = { pendingDelete = null },
-                            enabled = !deleting,
-                            modifier = Modifier.weight(1f),
-                        )
-                        PrimaryButton(
-                            text = if (deleting) "Deleting…" else "Delete",
-                            onClick = { deletePending() },
-                            loading = deleting,
-                            enabled = !deleting,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                    enabled = !deleting,
+                    modifier = Modifier.weight(1f),
+                )
+                PrimaryButton(
+                    text = if (deleting) "Deleting…" else "Delete",
+                    onClick = { deletePending() },
+                    loading = deleting,
+                    enabled = !deleting,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -420,66 +406,68 @@ private fun WorkspaceHeader(
     onPlayground: () -> Unit,
     onTheme: () -> Unit,
     onProfile: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = SymposiumTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        strong = true,
+        contentPadding = PaddingValues(20.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                "WORKSPACE · PERSONAL THINKING AND KNOWLEDGE",
-                style = Type.label,
-                color = c.mutedText,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                workspaceName.ifBlank { "Your workspace" },
-                style = Type.display,
-                color = c.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (accountLabel.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    accountLabel,
-                    style = Type.small,
-                    color = c.mutedText,
-                    maxLines = 1,
+                    "WORKSPACE · PERSONAL THINKING",
+                    style = Type.label,
+                    color = c.accent,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    workspaceName.ifBlank { "Your workspace" },
+                    style = Type.display,
+                    color = c.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (accountLabel.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        accountLabel,
+                        style = Type.small,
+                        color = c.mutedText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                GlassPill(
+                    text = "$count ${if (count == 1) "entry" else "entries"}",
+                    color = c.mutedText,
+                    filled = false,
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            Pill(
-                text = "$count ${if (count == 1) "entry" else "entries"}",
-                color = c.mutedText,
-                filled = false,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundIconButton(
-                icon = Icons.Rounded.Hub,
-                contentDescription = "Playground",
-                onClick = onPlayground,
-            )
-            Spacer(Modifier.width(6.dp))
-            RoundIconButton(
-                icon = Icons.Rounded.Palette,
-                contentDescription = "Theme",
-                onClick = onTheme,
-            )
-            Spacer(Modifier.width(6.dp))
-            RoundIconButton(
-                icon = Icons.Rounded.Person,
-                contentDescription = "Profile",
-                onClick = onProfile,
-            )
+            Spacer(Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundIconButton(
+                    icon = Icons.Rounded.Hub,
+                    contentDescription = "Playground",
+                    onClick = onPlayground,
+                )
+                Spacer(Modifier.width(6.dp))
+                RoundIconButton(
+                    icon = Icons.Rounded.Palette,
+                    contentDescription = "Theme",
+                    onClick = onTheme,
+                )
+                Spacer(Modifier.width(6.dp))
+                RoundIconButton(
+                    icon = Icons.Rounded.Person,
+                    contentDescription = "Profile",
+                    onClick = onProfile,
+                )
+            }
         }
     }
 }
@@ -500,6 +488,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
     visible: List<EntitySummary>,
     onOpen: (String) -> Unit,
     onDelete: (EntitySummary) -> Unit,
+    onNew: () -> Unit,
 ) {
     if (now != null) {
         item(key = "job-${now.id}-${now.status}") {
@@ -512,36 +501,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
     }
 
     item(key = "search") {
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            GlassTextField(
-                label = "SEARCH THIS LIST",
-                value = search,
-                onValueChange = onSearch,
-                placeholder = "Title, note or tag…",
-                singleLine = true,
-            )
-        }
+        GlassTextField(
+            label = "SEARCH THIS LIST",
+            value = search,
+            onValueChange = onSearch,
+            placeholder = "Title, note or tag…",
+            singleLine = true,
+        )
     }
 
     item(key = "tabs") {
+        val tabs = EntityTypes.all.indices.map { index ->
+            TAB_LABELS.getOrElse(index) { EntityTypes.pluralLabel(EntityTypes.all[index]) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (index in EntityTypes.all.indices) {
-                    FilterChip(TAB_LABELS.getOrElse(index) { EntityTypes.pluralLabel(EntityTypes.all[index]) }, tab == index) {
-                        onTab(index)
-                    }
-                }
-            }
-            Text(EntityTypes.pluralLabel(activeType), style = Type.label, color = SymposiumTheme.colors.mutedText)
+            GlassTabBar(items = tabs, selectedIndex = tab, onSelect = onTab)
+            Text(
+                "SHOWING ${EntityTypes.pluralLabel(activeType).uppercase()}",
+                style = Type.label,
+                color = SymposiumTheme.colors.mutedText,
+            )
         }
     }
 
@@ -553,41 +532,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
 
     if (!loaded && loading) {
         item(key = "loading") {
-            GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                Text("Loading your workspace…", style = Type.body, color = SymposiumTheme.colors.mutedText)
-                Spacer(Modifier.height(12.dp))
-                ProgressBar(percent = 45)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassSkeletonCard(lines = 2)
+                GlassSkeletonCard(lines = 3)
             }
         }
     }
 
     if (loaded && visible.isEmpty()) {
         item(key = "empty") {
-            val c = SymposiumTheme.colors
             val query = search.trim()
             val plural = EntityTypes.pluralLabel(activeType)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, c.border, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 18.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                strong = false,
+                quiet = true,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
             ) {
-                Text(
-                    if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
-                    style = Type.bodyStrong,
-                    color = c.text,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (query.isNotEmpty()) {
+                GlassEmptyState(
+                    title = if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
+                    body = if (query.isNotEmpty()) {
                         "Try a shorter word, or press New observation to add a new one."
                     } else {
                         "${EntityTypes.description(activeType)} Use New observation to add the first one."
                     },
-                    style = Type.small,
-                    color = c.mutedText,
+                    actionLabel = if (query.isEmpty()) "New observation" else null,
+                    onAction = if (query.isEmpty()) onNew else null,
                 )
             }
         }
@@ -600,18 +573,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
 
 @Composable
 private fun AssistCard(onGuide: () -> Unit, onHelper: () -> Unit) {
-    val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-        Text("SYMPOSIUM-AI", style = Type.label, color = c.accent)
-        Spacer(Modifier.height(6.dp))
-        Text("Study and help", style = Type.title, color = c.text)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Ask for a step-by-step explanation, or ask how Symposium works.",
-            style = Type.small,
-            color = c.mutedText,
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassSectionHeader(
+            eyebrow = "SYMPOSIUM-AI",
+            title = "Study and help",
+            subtitle = "Ask for a step-by-step explanation, or ask how Symposium works.",
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         GhostButton(
             text = "Study guide",
             icon = Icons.Rounded.School,
@@ -630,39 +598,14 @@ private fun AssistCard(onGuide: () -> Unit, onHelper: () -> Unit) {
 
 @Composable
 private fun WorkspaceNoteCard(count: Int) {
-    val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Text("ACTIVITY", style = Type.label, color = c.mutedText)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (count == 0) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+        GlassSectionHeader(
+            eyebrow = "ACTIVITY",
+            subtitle = if (count == 0) {
                 "Nothing yet. Saved and deleted entries appear here."
             } else {
                 "You have $count ${if (count == 1) "entry" else "entries"} in this workspace."
             },
-            style = Type.small,
-            color = c.mutedText,
-        )
-    }
-}
-
-@Composable
-private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val c = SymposiumTheme.colors
-    val shape = RoundedCornerShape(100.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) c.accent.copy(alpha = 0.2f) else Color.Transparent, shape)
-            .border(1.dp, if (selected) c.accent.copy(alpha = 0.6f) else c.border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text,
-            style = Type.small,
-            color = if (selected) c.text else c.mutedText,
-            maxLines = 1,
         )
     }
 }
@@ -671,9 +614,10 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
 private fun EntityCard(entity: EntitySummary, onOpen: () -> Unit, onDelete: () -> Unit) {
     val c = SymposiumTheme.colors
     val typeColor = entityColorFor(c, entity.entityType)
-    GlassSurface(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
         shape = GlassShape,
+        contentPadding = PaddingValues(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -696,13 +640,13 @@ private fun EntityCard(entity: EntitySummary, onOpen: () -> Unit, onDelete: () -
         Spacer(Modifier.height(8.dp))
         Text(
             entity.title,
-            style = Type.bodyStrong,
+            style = Type.title,
             color = c.text,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
         if (!entity.summary.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(5.dp))
             Text(
                 entity.summary.orEmpty(),
                 style = Type.small,
@@ -711,61 +655,51 @@ private fun EntityCard(entity: EntitySummary, onOpen: () -> Unit, onDelete: () -
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SmallPillButton(text = "Open", icon = Icons.Rounded.ArrowOutward, onClick = onOpen)
+            GlassChip(
+                text = "Open",
+                icon = Icons.Rounded.ArrowOutward,
+                iconAtEnd = true,
+                onClick = onOpen,
+                minHeight = 34.dp,
+            )
             val revealed = !entity.revealedAt.isNullOrBlank()
             if (entity.hasStage2) {
-                Pill(
-                    if (revealed) "Stage 2 open" else "Stage 2 hidden",
+                GlassPill(
+                    text = if (revealed) "Stage 2 open" else "Stage 2 hidden",
                     color = if (revealed) c.accent else c.mutedText,
                     filled = revealed,
                 )
             }
             Spacer(Modifier.weight(1f))
-            SmallPillButton(text = "Delete", icon = Icons.Rounded.DeleteOutline, onClick = onDelete)
+            GlassChip(
+                text = "Delete",
+                icon = Icons.Rounded.DeleteOutline,
+                iconAtEnd = true,
+                onClick = onDelete,
+                tint = c.errorText,
+                minHeight = 34.dp,
+            )
         }
-    }
-}
-
-@Composable
-private fun SmallPillButton(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-) {
-    val c = SymposiumTheme.colors
-    val shape = RoundedCornerShape(100.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(c.glassHighlight.copy(alpha = 0.4f * c.glassHighlight.alpha + 0.04f), shape)
-            .border(1.dp, c.border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = Type.small, color = c.mutedText, maxLines = 1)
-        Spacer(Modifier.width(5.dp))
-        Icon(icon, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(13.dp))
     }
 }
 
 @Composable
 private fun JobCard(job: ObservationJob, onRetry: () -> Unit, onDismiss: () -> Unit) {
     val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     when (job.status) {
-                        JobStatus.RUNNING -> "Generating"
-                        JobStatus.SUCCEEDED -> "Generated"
-                        JobStatus.FAILED -> "Generation stopped"
+                        JobStatus.RUNNING -> "GENERATING"
+                        JobStatus.SUCCEEDED -> "GENERATED"
+                        JobStatus.FAILED -> "GENERATION STOPPED"
                     },
                     style = Type.label,
                     color = if (job.status == JobStatus.FAILED) c.errorText else c.accent,

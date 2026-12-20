@@ -39,7 +39,7 @@ import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.RoundIconButton
-import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.components.GlassTopBar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -147,7 +147,8 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
                 .padding(horizontal = 18.dp)
                 .padding(top = 14.dp, bottom = 4.dp),
         ) {
-            ScreenHeader(
+            GlassTopBar(
+                eyebrow = "SYMPOSIUM-AI",
                 title = "Helper",
                 subtitle = "Ask about Symposium or your studies",
                 onBack = { vm.back() },

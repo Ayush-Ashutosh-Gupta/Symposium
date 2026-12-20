@@ -49,10 +49,16 @@ import com.aagstudios.symposium.domain.CanvasModel
 import com.aagstudios.symposium.domain.EntityContent
 import com.aagstudios.symposium.domain.GraphData
 import com.aagstudios.symposium.ui.components.GhostButton
-import com.aagstudios.symposium.ui.components.GlassShapeSmall
-import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassDialog
+import com.aagstudios.symposium.ui.components.GlassEmptyState
+import com.aagstudios.symposium.ui.components.GlassPill
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
+import com.aagstudios.symposium.ui.components.GlassTabBar
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.RoundIconButton
+import com.aagstudios.symposium.ui.components.SecondaryButton
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.ui.theme.SymposiumColors
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
@@ -108,19 +114,11 @@ fun CanvasSection(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-            Text(
-                "Playground · Graph and Playground",
-                style = Type.label,
-                color = c.accent,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text("Your observations, on one canvas", style = Type.display, color = c.text)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Every entry is a card. Drag a card to move it - the new place is kept after a reload. Drag the empty canvas to pan, pinch to zoom, tap a card to see it, double-tap to centre it.",
-                style = Type.small,
-                color = c.mutedText,
+        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassSectionHeader(
+                eyebrow = "PLAYGROUND · GRAPH",
+                title = "Your observations, on one canvas",
+                subtitle = "Every entry is a card. Drag a card to move it - the new place is kept after a reload. Drag the empty canvas to pan, pinch to zoom, tap a card to see it, double-tap to centre it.",
             )
         }
 
@@ -129,16 +127,12 @@ fun CanvasSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(c.surface.copy(alpha = 0.55f))
-                    .border(1.dp, c.border, RoundedCornerShape(50))
-                    .padding(4.dp),
-            ) {
-                TabPill("Playground", selected = tab == 0) { tab = 0 }
-                TabPill("List", selected = tab == 1) { tab = 1 }
-            }
+            GlassTabBar(
+                items = listOf("Playground", "List"),
+                selectedIndex = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.widthIn(max = 280.dp),
+            )
             Spacer(Modifier.weight(1f))
             Text(
                 if (model.cards.isEmpty()) "No entries yet" else linkCountLabel(model.links.size),
@@ -170,16 +164,13 @@ fun CanvasSection(
             }
 
             if (model.cards.isEmpty()) {
-                GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                    Text("Your playground is empty.", style = Type.bodyStrong, color = c.text)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Create entries in the workspace, then link them. They will appear here.",
-                        style = Type.small,
-                        color = c.mutedText,
+                GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+                    GlassEmptyState(
+                        title = "Your playground is empty.",
+                        body = "Create entries in the workspace, then link them. They will appear here.",
+                        actionLabel = "Open workspace",
+                        onAction = onOpenWorkspace,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    PrimaryButton(text = "Open workspace", onClick = onOpenWorkspace)
                 }
             } else {
                 CanvasStage(
@@ -231,13 +222,11 @@ fun CanvasSection(
                     onClose = { clearSelection() },
                 )
             } else {
-                GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                    Text("Tap a card", style = Type.bodyStrong, color = c.text)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Its links and reasons appear here. Double-tap a card to centre and zoom it.",
-                        style = Type.small,
-                        color = c.mutedText,
+                GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+                    GlassSectionHeader(
+                        eyebrow = "CANVAS",
+                        title = "Tap a card",
+                        subtitle = "Its links and reasons appear here. Double-tap a card to centre and zoom it.",
                     )
                 }
             }
@@ -262,25 +251,6 @@ fun CanvasSection(
 
 }
 
-@Composable
-private fun TabPill(text: String, selected: Boolean, onClick: () -> Unit) {
-    val c = SymposiumTheme.colors
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) c.accent else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text,
-            style = Type.small.copy(fontWeight = FontWeight.Medium),
-            color = if (selected) c.background else c.mutedText,
-        )
-    }
-}
-
 private fun titleOf(id: String, model: CanvasModel, graph: GraphData): String {
     return model.cards.firstOrNull { it.id == id }?.title
         ?: graph.nodes.firstOrNull { it.id == id }?.title
@@ -299,7 +269,7 @@ private fun SelectedCardPanel(
 ) {
     val c = SymposiumTheme.colors
     val edges = graph.edges.filter { it.sourceId == card.id || it.targetId == card.id }
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(card.title, style = Type.title, color = c.text, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
@@ -311,30 +281,12 @@ private fun SelectedCardPanel(
             )
         }
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(c.surface.copy(alpha = 0.5f))
-                .border(1.dp, c.borderStrong.copy(alpha = 0.7f), RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(entityColorFor(c, card.entityType)),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                card.typeLabel,
-                style = Type.label,
-                color = c.mutedText,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+        GlassPill(
+            text = card.typeLabel,
+            color = entityColorFor(c, card.entityType),
+            filled = true,
+        )
+        Spacer(Modifier.height(10.dp))
         Text(
             "${card.origin.name} · ${card.subject} · ${linkCountLabel(card.linkCount)}",
             style = Type.small,
@@ -355,14 +307,14 @@ private fun SelectedCardPanel(
                     val shared = edge.shared.trim().ifEmpty {
                         "No reason saved yet. Open the entry and link it again by hand."
                     }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(GlassShapeSmall)
-                            .background(c.surface.copy(alpha = 0.4f))
-                            .border(1.dp, c.border, GlassShapeSmall)
-                            .clickable { onEdgeTap(key) }
-                            .padding(10.dp),
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = GlassRadii.smallCard,
+                        quiet = true,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
+                        elevated = false,
+                        edgeLine = false,
+                        onClick = { onEdgeTap(key) },
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -388,7 +340,7 @@ private fun SelectedCardPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PrimaryButton(text = "Open entry", onClick = onOpenEntry, modifier = Modifier.weight(1f))
-            GhostButton(text = "Focus", onClick = onFocus, modifier = Modifier.weight(1f))
+            SecondaryButton(text = "Focus", onClick = onFocus, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -402,7 +354,7 @@ private fun SelectedLinkPanel(
     onClose: () -> Unit,
 ) {
     val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label.ifBlank { "Link" },
@@ -429,55 +381,59 @@ private fun SelectedLinkPanel(
 @Composable
 private fun GraphSideBox(graph: GraphData, onSelectNode: (String) -> Unit) {
     val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Text("Orphans - not linked", style = Type.label, color = c.mutedText)
-        Spacer(Modifier.height(6.dp))
+    GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+        GlassSectionHeader(eyebrow = "ORPHANS · NOT LINKED")
+        Spacer(Modifier.height(8.dp))
         if (graph.orphans.isEmpty()) {
             Text("Every entry is linked.", style = Type.small, color = c.mutedText)
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 graph.orphans.forEach { node ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(GlassShapeSmall)
-                            .clickable { onSelectNode(node.id) }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = GlassRadii.smallCard,
+                        quiet = true,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        elevated = false,
+                        edgeLine = false,
+                        onClick = { onSelectNode(node.id) },
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(entityColorFor(c, node.type)),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            node.title,
-                            style = Type.small,
-                            color = c.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(entityColorFor(c, node.type)),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                node.title,
+                                style = Type.small,
+                                color = c.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Text("Most connected", style = Type.label, color = c.mutedText)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(16.dp))
+        GlassSectionHeader(eyebrow = "MOST CONNECTED")
+        Spacer(Modifier.height(8.dp))
         if (graph.hubs.isEmpty()) {
             Text("No hubs yet.", style = Type.small, color = c.mutedText)
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 graph.hubs.forEach { hub ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(GlassShapeSmall)
-                            .clickable { onSelectNode(hub.id) }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = GlassRadii.smallCard,
+                        quiet = true,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        elevated = false,
+                        edgeLine = false,
+                        onClick = { onSelectNode(hub.id) },
                     ) {
                         Text(
                             "${hub.title} - ${linkCountLabel(hub.degree)}",
@@ -502,13 +458,16 @@ private fun ListView(
 ) {
     val c = SymposiumTheme.colors
     val selectedCard = model.cards.firstOrNull { it.id == selectedId }
-    GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Text("All entries", style = Type.title, color = c.text)
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "ALL ENTRIES", title = "Entries")
         Spacer(Modifier.height(10.dp))
         if (model.cards.isEmpty()) {
-            Text("Your playground is empty.", style = Type.small, color = c.mutedText)
+            GlassEmptyState(
+                title = "Your playground is empty.",
+                body = "Create entries in the workspace, then link them. They will appear here.",
+            )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 model.cards.forEach { card ->
                     val selected = card.id == selectedId
                     val typeText = if (card.entityType == EntityTypes.SELF_OBSERVATION) {
@@ -516,38 +475,41 @@ private fun ListView(
                     } else {
                         EntityTypes.label(card.entityType)
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(GlassShapeSmall)
-                            .background(if (selected) c.accentTrack.copy(alpha = 0.55f) else c.surface.copy(alpha = 0.35f))
-                            .border(1.dp, if (selected) c.accent else c.border, GlassShapeSmall)
-                            .clickable { onSelectCard(card.id) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = GlassRadii.smallCard,
+                        quiet = !selected,
+                        strong = selected,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        elevated = false,
+                        edgeLine = false,
+                        highlighted = selected,
+                        onClick = { onSelectCard(card.id) },
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(entityColorFor(c, card.entityType)),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                card.title,
-                                style = Type.bodyStrong,
-                                color = c.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(entityColorFor(c, card.entityType)),
                             )
-                            Text(
-                                "$typeText · ${linkCountLabel(card.linkCount)}",
-                                style = Type.label,
-                                color = c.mutedText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    card.title,
+                                    style = Type.bodyStrong,
+                                    color = c.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "$typeText · ${linkCountLabel(card.linkCount)}",
+                                    style = Type.label,
+                                    color = c.mutedText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -555,7 +517,7 @@ private fun ListView(
         }
     }
     if (selectedCard != null) {
-        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
             Text(selectedCard.title, style = Type.title, color = c.text)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -575,95 +537,71 @@ fun ObservationsOverlay(
     onClose: () -> Unit,
     onOpenObservation: (String) -> Unit,
 ) {
-    BackHandler(onBack = onClose)
     val c = SymposiumTheme.colors
     val observations = remember(entities) { entities.filter { it.entityType == EntityTypes.OBSERVATION } }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+    GlassDialog(onDismissRequest = onClose, maxWidth = 480.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            GlassSectionHeader(
+                eyebrow = "ENTRIES",
+                title = "Observations",
+                subtitle = "Tap an observation to open it. Its text appears below.",
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            RoundIconButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = "Close observations",
                 onClick = onClose,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 18.dp, vertical = 28.dp)
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-        ) {
-            GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Observations", style = Type.title, color = c.text)
-                        Text(
-                            "Tap an observation to open it. Its text appears below.",
-                            style = Type.small,
-                            color = c.mutedText,
-                        )
+                size = 36.dp,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (observations.isEmpty()) {
+            GlassEmptyState(
+                title = "No observations yet.",
+                body = "Create an observation in the workspace, then open it here.",
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                observations.forEach { rec ->
+                    val content = remember(rec.id, rec.contentJson) { Json.parseObject(rec.contentJson) }
+                    val stage1 = remember(rec.id, rec.contentJson) {
+                        EntityContent.parseStage1FromContent(content)
                     }
-                    Spacer(Modifier.width(8.dp))
-                    RoundIconButton(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = "Close observations",
-                        onClick = onClose,
-                        size = 36.dp,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                if (observations.isEmpty()) {
-                    Text("No observations yet.", style = Type.small, color = c.mutedText)
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 380.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    val hook = stage1?.hook?.trim().orEmpty()
+                    val text = hook.ifEmpty { rec.summary?.trim().orEmpty() }
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = GlassRadii.smallCard,
+                        quiet = true,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                        elevated = false,
+                        edgeLine = false,
                     ) {
-                        observations.forEach { rec ->
-                            val content = remember(rec.id, rec.contentJson) { Json.parseObject(rec.contentJson) }
-                            val stage1 = remember(rec.id, rec.contentJson) {
-                                EntityContent.parseStage1FromContent(content)
-                            }
-                            val hook = stage1?.hook?.trim().orEmpty()
-                            val text = hook.ifEmpty { rec.summary?.trim().orEmpty() }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(GlassShapeSmall)
-                                    .background(c.surface.copy(alpha = 0.45f))
-                                    .border(1.dp, c.border, GlassShapeSmall)
-                                    .padding(12.dp),
-                            ) {
-                                Text(rec.title, style = Type.bodyStrong, color = c.text)
-                                if (text.isNotEmpty()) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text,
-                                        style = Type.small,
-                                        color = c.mutedText,
-                                        maxLines = 5,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                GhostButton(
-                                    text = "Open observation",
-                                    onClick = {
-                                        onClose()
-                                        onOpenObservation(rec.id)
-                                    },
-                                )
-                            }
+                        Text(rec.title, style = Type.bodyStrong, color = c.text)
+                        if (text.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text,
+                                style = Type.small,
+                                color = c.mutedText,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        GhostButton(
+                            text = "Open observation",
+                            onClick = {
+                                onClose()
+                                onOpenObservation(rec.id)
+                            },
+                        )
                     }
                 }
             }

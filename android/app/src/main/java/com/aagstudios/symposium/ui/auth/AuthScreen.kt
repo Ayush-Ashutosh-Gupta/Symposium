@@ -1,6 +1,7 @@
 package com.aagstudios.symposium.ui.auth
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,13 +13,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,12 +41,14 @@ import com.aagstudios.symposium.domain.Validation
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
-import com.aagstudios.symposium.ui.components.GhostButton
-import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassButton
+import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.MessageBanner
-import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import kotlinx.coroutines.launch
@@ -106,13 +109,15 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
-                .widthIn(max = if (metrics.wide) 520.dp else 460.dp)
+                .widthIn(max = if (metrics.wide) 500.dp else 460.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = 22.dp, vertical = 30.dp),
+                .padding(horizontal = 22.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center,
         ) {
+            Text("PERSONAL THINKING · KNOWLEDGE", style = Type.label, color = c.accent)
+            Spacer(Modifier.height(8.dp))
             Text("Symposium", style = Type.display, color = c.text)
             Spacer(Modifier.height(6.dp))
             Text(
@@ -120,19 +125,23 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 style = Type.body,
                 color = c.mutedText,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             // Guest mode comes first, so anyone can try the workspace at once.
-            GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-                Text("Try it without an account", style = Type.title, color = c.text)
+            GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                GlassSectionHeader(
+                    eyebrow = "NO ACCOUNT NEEDED",
+                    title = "Try it without an account",
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(GuestMode.AUTH_NOTE, style = Type.small, color = c.mutedText)
                 Spacer(Modifier.height(14.dp))
-                PrimaryButton(
+                GlassButton(
                     text = if (state.guest) "Back to guest workspace" else "Continue as guest",
                     icon = Icons.Rounded.PersonOutline,
                     onClick = { vm.continueAsGuest() },
                     enabled = !busy,
+                    variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -144,17 +153,11 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 Spacer(Modifier.height(10.dp))
             }
 
-            GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-                Text(
-                    if (creating) "Create account" else "Welcome back",
-                    style = Type.title,
-                    color = c.text,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "An account keeps your entries in your Supabase workspace on every device.",
-                    style = Type.small,
-                    color = c.mutedText,
+            GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                GlassSectionHeader(
+                    eyebrow = if (creating) "CREATE ACCOUNT" else "WELCOME BACK",
+                    title = if (creating) "Create account" else "Welcome back",
+                    subtitle = "An account keeps your entries in your Supabase workspace on every device.",
                 )
                 Spacer(Modifier.height(14.dp))
                 if (creating) {
@@ -193,7 +196,7 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 if (notice != null) Spacer(Modifier.height(10.dp))
                 MessageBanner(message = error)
                 if (error != null) Spacer(Modifier.height(10.dp))
-                PrimaryButton(
+                GlassButton(
                     text = when {
                         busy && creating -> "Creating account…"
                         busy -> "Signing in…"
@@ -203,17 +206,23 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                     onClick = { submit() },
                     loading = busy,
                     enabled = !busy,
+                    variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
+                val switchInteraction = remember { MutableInteractionSource() }
                 Text(
                     text = if (creating) "Already have an account? Sign in" else "No account yet? Create one",
                     style = Type.small,
                     color = c.accent,
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = !busy) {
+                        .clip(GlassRadii.pill)
+                        .clickable(
+                            interactionSource = switchInteraction,
+                            indication = ripple(color = c.accent.copy(alpha = 0.14f)),
+                            enabled = !busy,
+                        ) {
                             creating = !creating
                             error = null
                             notice = null
@@ -221,15 +230,16 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                             passwordError = null
                             nameError = null
                         }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            GhostButton(
+            Spacer(Modifier.height(12.dp))
+            GlassButton(
                 text = if (state.config.hasSupabase) "Account setup" else "Set up account sign-in",
                 icon = Icons.Rounded.ArrowForward,
                 onClick = { vm.navigate(RootScreen.Setup) },
                 enabled = !busy,
+                variant = GlassButtonVariant.SECONDARY,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

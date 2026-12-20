@@ -49,6 +49,8 @@ import com.aagstudios.symposium.domain.CanvasModel
 import com.aagstudios.symposium.domain.CardPos
 import com.aagstudios.symposium.domain.Transform
 import com.aagstudios.symposium.domain.WebView
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.ui.theme.SymposiumColors
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
@@ -87,7 +89,7 @@ fun CanvasStage(
 ) {
     val c = SymposiumTheme.colors
     val dpScale = LocalDensity.current.density
-    val shape = RoundedCornerShape(18.dp)
+    val shape = GlassRadii.smallCard
     val paints = remember { StagePaints() }
 
     val ids = remember(model.cards) { model.cards.map { it.id } }
@@ -346,14 +348,15 @@ fun CanvasStage(
                 }
             }
         }
-        Box(
+        GlassCard(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(10.dp)
-                .clip(RoundedCornerShape(50))
-                .background(c.surface.copy(alpha = 0.72f))
-                .border(1.dp, c.border, RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(10.dp),
+            shape = GlassRadii.pill,
+            quiet = true,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            elevated = false,
+            edgeLine = false,
         ) {
             Text(
                 text = "${(transformState.value.scale * 100.0).roundToInt()}%",

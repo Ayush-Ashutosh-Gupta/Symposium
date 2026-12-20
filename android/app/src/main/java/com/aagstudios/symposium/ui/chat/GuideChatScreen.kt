@@ -36,7 +36,7 @@ import com.aagstudios.symposium.domain.cleanChatInput
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.RoundIconButton
-import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.components.GlassTopBar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -132,7 +132,8 @@ fun GuideChatScreen(vm: SymposiumRootViewModel) {
                 .padding(horizontal = 18.dp)
                 .padding(top = 14.dp, bottom = 4.dp),
         ) {
-            ScreenHeader(
+            GlassTopBar(
+                eyebrow = "SYMPOSIUM-AI",
                 title = "Study guide",
                 subtitle = "Step-by-step help from Symposium-AI",
                 onBack = { vm.back() },

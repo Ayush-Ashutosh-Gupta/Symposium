@@ -3,9 +3,12 @@ package com.aagstudios.symposium.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,6 +37,7 @@ import com.aagstudios.symposium.ui.detail.DetailScreen
 import com.aagstudios.symposium.ui.newentry.NewObservationScreen
 import com.aagstudios.symposium.ui.playground.PlaygroundScreen
 import com.aagstudios.symposium.ui.setup.SetupScreen
+import com.aagstudios.symposium.ui.theme.GlassMotion
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.SymposiumThemeHost
 import com.aagstudios.symposium.ui.theme.ThemePresets
@@ -84,7 +88,19 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                     AnimatedContent(
                         targetState = state.current,
                         transitionSpec = {
-                            fadeIn(tween(200)) togetherWith fadeOut(tween(120))
+                            (
+                                fadeIn(tween(220, easing = GlassMotion.EaseOut)) +
+                                    slideInHorizontally(
+                                        animationSpec = tween(260, easing = GlassMotion.EaseOut),
+                                        initialOffsetX = { width -> width / 18 },
+                                    )
+                                ) togetherWith (
+                                fadeOut(tween(140)) +
+                                    slideOutHorizontally(
+                                        animationSpec = tween(180, easing = GlassMotion.EaseOut),
+                                        targetOffsetX = { width -> -width / 26 },
+                                    )
+                                ) using SizeTransform(clip = false)
                         },
                         label = "screen",
                     ) { screen ->

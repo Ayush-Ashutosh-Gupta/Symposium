@@ -39,8 +39,10 @@ import com.aagstudios.symposium.domain.draftExpansion
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.GlassSkeletonCard
+import com.aagstudios.symposium.ui.components.GlassSnackbar
+import com.aagstudios.symposium.ui.components.GlassTopBar
 import com.aagstudios.symposium.ui.components.MessageBanner
-import com.aagstudios.symposium.ui.components.ScreenHeader
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
@@ -180,85 +182,89 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.widthIn(max = if (metrics.wide) 920.dp else 720.dp).fillMaxWidth()) {
-                ScreenHeader(
+                GlassTopBar(
+                    eyebrow = "PLAYGROUND",
                     title = "Playground",
                     subtitle = "Canvas, graph and practice board",
                     onBack = vm::back,
                 )
                 Spacer(Modifier.height(12.dp))
 
-                MessageBanner(
-                    message = notice,
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = noticeError,
-                )
-                if (notice != null) Spacer(Modifier.height(10.dp))
+                if (loadError != null && entities.isEmpty()) {
+                    MessageBanner(
+                        message = loadError,
+                        modifier = Modifier.fillMaxWidth(),
+                        onRetry = { refreshTick++ },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
 
                 if (loading && entities.isEmpty()) {
-                    Text(
-                        "Loading your canvas…",
-                        style = Type.small,
-                        color = c.mutedText,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                } else if (loadError != null && entities.isEmpty()) {
-                    Text(
-                        loadError ?: "",
-                        style = Type.small,
-                        color = c.mutedText,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GlassSkeletonCard(lines = 2)
+                        GlassSkeletonCard(lines = 3)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        CanvasSection(
+                            model = model,
+                            graph = graph,
+                            store = canvasStore,
+                            webMode = webMode,
+                            onToggleWebMode = {
+                                val next = !webMode
+                                canvasStore.setViewMode(
+                                    if (next) CanvasStore.VIEW_WEB else CanvasStore.VIEW_NORMAL,
+                                )
+                                webMode = next
+                            },
+                            onOpenObservation = { id ->
+                                showObservations = false
+                                vm.navigate(RootScreen.Detail(id))
+                            },
+                            onOpenEntry = { id -> vm.navigate(RootScreen.Detail(id)) },
+                            onOpenWorkspace = { vm.back() },
+                            onShowObservations = { showObservations = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CanvasSection(
-                        model = model,
-                        graph = graph,
-                        store = canvasStore,
-                        webMode = webMode,
-                        onToggleWebMode = {
-                            val next = !webMode
-                            canvasStore.setViewMode(
-                                if (next) CanvasStore.VIEW_WEB else CanvasStore.VIEW_NORMAL,
-                            )
-                            webMode = next
-                        },
-                        onOpenObservation = { id ->
-                            showObservations = false
-                            vm.navigate(RootScreen.Detail(id))
-                        },
-                        onOpenEntry = { id -> vm.navigate(RootScreen.Detail(id)) },
-                        onOpenWorkspace = { vm.back() },
-                        onShowObservations = { showObservations = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    PlaygroundBoardSection(
-                        board = board,
-                        aiText = aiText,
-                        aiBusy = aiBusy,
-                        focusLogged = focusLogged,
-                        activity = activity,
-                        onSave = { next -> saveBoard(next) },
-                        onNotice = { message, isError ->
-                            showNotice(message, isError, addToActivity = !isError)
-                        },
-                        onAiTextChange = { aiText = it },
-                        onExpandAi = { expandAi() },
-                        onLogFocus = {
-                            val next = PlaygroundRules.logFocus(board, 1500.0)
-                            if (saveBoard(next)) {
-                                focusLogged = true
-                                showNotice("25-minute focus session logged.", false)
-                            }
-                        },
-                        onMakeObservation = { vm.navigate(RootScreen.NewObservation) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                        PlaygroundBoardSection(
+                            board = board,
+                            aiText = aiText,
+                            aiBusy = aiBusy,
+                            focusLogged = focusLogged,
+                            activity = activity,
+                            onSave = { next -> saveBoard(next) },
+                            onNotice = { message, isError ->
+                                showNotice(message, isError, addToActivity = !isError)
+                            },
+                            onAiTextChange = { aiText = it },
+                            onExpandAi = { expandAi() },
+                            onLogFocus = {
+                                val next = PlaygroundRules.logFocus(board, 1500.0)
+                                if (saveBoard(next)) {
+                                    focusLogged = true
+                                    showNotice("25-minute focus session logged.", false)
+                                }
+                            },
+                            onMakeObservation = { vm.navigate(RootScreen.NewObservation) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(84.dp))
             }
         }
+
+        GlassSnackbar(
+            message = notice,
+            isError = noticeError,
+            onDismiss = { notice = null },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = metrics.padding, vertical = 16.dp)
+                .widthIn(max = metrics.maxWidth),
+        )
 
         if (showObservations) {
             ObservationsOverlay(

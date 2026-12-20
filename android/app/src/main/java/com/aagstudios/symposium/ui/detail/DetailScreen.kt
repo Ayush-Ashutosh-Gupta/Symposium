@@ -9,6 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,13 +63,17 @@ import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.BulletList
 import com.aagstudios.symposium.ui.components.GhostButton
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassDialog
+import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassShapeSmall
-import com.aagstudios.symposium.ui.components.GlassSurface
+import com.aagstudios.symposium.ui.components.GlassSkeletonCard
+import com.aagstudios.symposium.ui.components.GlassTopBar
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.Pill
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.ProgressBar
-import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.components.SecondaryButton
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
@@ -196,7 +201,8 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(modifier = Modifier.widthIn(max = if (metrics.wide) 860.dp else 760.dp).fillMaxWidth()) {
-            ScreenHeader(
+            GlassTopBar(
+                eyebrow = "ENTRY",
                 title = record?.let { EntityTypes.label(it.entityType) } ?: "Entry",
                 subtitle = if (guest) "Saved on this device" else "Reviewed against real history",
                 onBack = { vm.back() },
@@ -217,18 +223,9 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
             if (actionError != null) Spacer(Modifier.height(10.dp))
 
             if (loading) {
-                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = c.accent,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text("Opening the entry", style = Type.body, color = c.text)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    ProgressBar(percent = 60)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassSkeletonCard(lines = 4)
+                    GlassSkeletonCard(lines = 3)
                 }
             } else if (loadError != null) {
                 MessageBanner(
@@ -245,7 +242,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                 val tags = remember(rec.id, rec.contentJson) { EntityContent.tagsFromContent(content) }
 
                 // Title block.
-                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
+                GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
@@ -266,7 +263,10 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                     }
                     if (tags.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             for (tag in tags.take(6)) {
                                 Pill(text = tag, color = c.accent, filled = true)
                             }
@@ -331,55 +331,29 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
     }
 
     if (confirmDelete) {
-        BackHandler(enabled = !deleting) { confirmDelete = false }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = !deleting,
+        GlassDialog(onDismissRequest = { if (!deleting) confirmDelete = false }) {
+            GlassSectionHeader(eyebrow = "DELETE ENTRY", title = "Delete this entry?")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "This removes the observation, its hidden Stage 2 and its links from your workspace. This cannot be undone.",
+                style = Type.small,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(
+                    text = "Keep it",
                     onClick = { confirmDelete = false },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
-            ) {
-                GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true, shape = GlassShapeSmall) {
-                    Text("Delete this entry?", style = Type.title, color = c.text)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "This removes the observation, its hidden Stage 2 and its links from your workspace. This cannot be undone.",
-                        style = Type.small,
-                        color = c.mutedText,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GhostButton(
-                            text = "Keep it",
-                            onClick = { confirmDelete = false },
-                            enabled = !deleting,
-                            modifier = Modifier.weight(1f),
-                        )
-                        PrimaryButton(
-                            text = if (deleting) "Deleting…" else "Delete",
-                            onClick = { delete() },
-                            loading = deleting,
-                            enabled = !deleting,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                    enabled = !deleting,
+                    modifier = Modifier.weight(1f),
+                )
+                PrimaryButton(
+                    text = if (deleting) "Deleting…" else "Delete",
+                    onClick = { delete() },
+                    loading = deleting,
+                    enabled = !deleting,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -387,8 +361,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
 
 @Composable
 private fun SectionLabel(text: String) {
-    val c = SymposiumTheme.colors
-    Text(text, style = Type.label, color = c.accent)
+    GlassSectionHeader(eyebrow = text)
 }
 
 @Composable
@@ -418,13 +391,14 @@ private fun SourcesSection(sources: List<SourceDraft>, onOpenUrl: (String) -> Un
     Spacer(Modifier.height(8.dp))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (source in sources) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
-                    .clickable { onOpenUrl(source.url) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = com.aagstudios.symposium.ui.theme.GlassRadii.smallCard,
+                quiet = true,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                elevated = false,
+                edgeLine = false,
+                onClick = { onOpenUrl(source.url) },
             ) {
                 Text(
                     source.label.ifBlank { source.url },
@@ -447,11 +421,8 @@ private fun SourcesSection(sources: List<SourceDraft>, onOpenUrl: (String) -> Un
 @Composable
 private fun Stage1Card(stage1: Stage1Draft, sources: List<SourceDraft>, onOpenUrl: (String) -> Unit) {
     val c = SymposiumTheme.colors
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("STAGE 1", style = Type.label, color = c.accent, modifier = Modifier.weight(1f))
-            Text("Visible notes", style = Type.small, color = c.mutedText)
-        }
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassSectionHeader(eyebrow = "STAGE 1", title = "Visible notes")
         Spacer(Modifier.height(14.dp))
         TextSection("HOOK", stage1.hook)
         TextSection("CENTRAL QUESTION", stage1.centralQuestion)
@@ -474,7 +445,7 @@ private fun Stage2Card(
 ) {
     val c = SymposiumTheme.colors
     if (!hasStage2) {
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -484,17 +455,18 @@ private fun Stage2Card(
         return
     }
     if (!revealed || stage2 == null) {
-        GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("STAGE 2", style = Type.label, color = c.accent)
-                Spacer(Modifier.weight(1f))
-                Text("Hidden", style = Type.small, color = c.mutedText)
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("Deeper history and review", style = Type.title, color = c.text)
-            Spacer(Modifier.height(6.dp))
+        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassSectionHeader(
+                eyebrow = "STAGE 2 · LOCKED",
+                title = "Deeper history and review",
+                modifier = Modifier.fillMaxWidth(),
+                trailing = {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Hidden", style = Type.small, color = c.mutedText)
+                },
+            )
+            Spacer(Modifier.height(8.dp))
             Text(
                 "Stage 2 is written at the same time as Stage 1 and stays hidden until you reveal it. Reveal it after your own research to compare your understanding with the deeper explanation, mechanisms, history, mathematics and examples.",
                 style = Type.body,
@@ -513,11 +485,8 @@ private fun Stage2Card(
         return
     }
 
-    GlassSurface(modifier = Modifier.fillMaxWidth(), strong = true) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("STAGE 2", style = Type.label, color = c.accent, modifier = Modifier.weight(1f))
-            Text("Revealed review", style = Type.small, color = c.mutedText)
-        }
+    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassSectionHeader(eyebrow = "STAGE 2", title = "Revealed review")
         Spacer(Modifier.height(14.dp))
         if (!stage2.hasAnyContent()) {
             Text("Stage 2 is empty for this entry.", style = Type.body, color = c.mutedText)
