@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,6 +118,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     var pendingDelete by remember { mutableStateOf<EntitySummary?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
 
     suspend fun load() {
         loading = true
@@ -147,6 +149,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
             }
         }
         loading = false
+        refreshing = false
     }
 
     val dataVersion = state.dataVersion
@@ -202,6 +205,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
             ) {
                 WorkspaceHeader(
                     modifier = Modifier.padding(top = 14.dp),
+                    guest = guest,
                     workspaceName = workspaceName,
                     accountLabel = if (guest) GuestMode.EMAIL_LABEL else session?.user?.email.orEmpty(),
                     count = entities.size,
@@ -242,14 +246,21 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                             .padding(top = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .weight(1.55f)
-                                .fillMaxHeight(),
-                            contentPadding = PaddingValues(bottom = 32.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        PullToRefreshBox(
+                            isRefreshing = refreshing,
+                            onRefresh = {
+                                loaded = false
+                                refreshing = true
+                                refreshTick++
+                            },
+                            modifier = Modifier.weight(1.55f).fillMaxHeight(),
                         ) {
-                            workspaceListContent(
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 32.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                workspaceListContent(
                                 now = now,
                                 vm = vm,
                                 search = search,
@@ -267,6 +278,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                                 onDelete = { pendingDelete = it },
                                 onNew = { vm.navigate(RootScreen.NewObservation) },
                             )
+                        }
                         }
                         Column(
                             modifier = Modifier
@@ -291,15 +303,21 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                         }
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        contentPadding = PaddingValues(bottom = 110.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    PullToRefreshBox(
+                        isRefreshing = refreshing,
+                        onRefresh = {
+                            loaded = false
+                            refreshing = true
+                            refreshTick++
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp),
                     ) {
-                        workspaceListContent(
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 110.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            workspaceListContent(
                             now = now,
                             vm = vm,
                             search = search,
@@ -323,6 +341,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                                 onHelper = { vm.navigate(RootScreen.Helper) },
                             )
                         }
+                    }
                     }
                 }
             }
@@ -400,6 +419,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
 
 @Composable
 private fun WorkspaceHeader(
+    guest: Boolean = false,
     workspaceName: String,
     accountLabel: String,
     count: Int,
@@ -444,6 +464,12 @@ private fun WorkspaceHeader(
                 Spacer(Modifier.height(10.dp))
                 GlassPill(
                     text = "$count ${if (count == 1) "entry" else "entries"}",
+                    color = c.mutedText,
+                    filled = false,
+                )
+                Spacer(Modifier.height(8.dp))
+                GlassPill(
+                    text = if (guest) "This device" else "1 member",
                     color = c.mutedText,
                     filled = false,
                 )
@@ -567,7 +593,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
     }
 
     items(visible, key = { it.id }) { entity ->
-        EntityCard(entity = entity, onOpen = { onOpen(entity.id) }, onDelete = { onDelete(entity) })
+        EntityCard(
+            entity = entity,
+            onOpen = { onOpen(entity.id) },
+            onDelete = { onDelete(entity) },
+            modifier = Modifier.animateItem(),
+        )
     }
 }
 
@@ -611,11 +642,16 @@ private fun WorkspaceNoteCard(count: Int) {
 }
 
 @Composable
-private fun EntityCard(entity: EntitySummary, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun EntityCard(
+    entity: EntitySummary,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = SymposiumTheme.colors
     val typeColor = entityColorFor(c, entity.entityType)
     GlassCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = GlassShape,
         contentPadding = PaddingValues(18.dp),
     ) {

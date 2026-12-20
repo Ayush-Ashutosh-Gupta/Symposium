@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -35,6 +35,7 @@ import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassButton
 import com.aagstudios.symposium.ui.components.GlassButtonVariant
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassProgressBar
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
@@ -63,7 +64,11 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
     var noteError by remember { mutableStateOf<String?>(null) }
     var saveBusy by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var discardOpen by remember { mutableStateOf(false) }
     val busy = running || saveBusy
+    val hasUnsaved = title.isNotBlank() || note.isNotBlank() || relatedRaw.isNotBlank()
+
+    BackHandler(enabled = hasUnsaved && !busy) { discardOpen = true }
 
     fun saveGuest() {
         if (saveBusy) return
@@ -104,7 +109,6 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .imePadding()
             .padding(horizontal = metrics.padding, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -211,6 +215,36 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                 )
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (discardOpen) {
+        GlassDialog(onDismissRequest = { discardOpen = false }) {
+            GlassSectionHeader(eyebrow = "DISCARD ENTRY", title = "Leave without saving?")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Your title, note and related titles will be lost.",
+                style = Type.small,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassButton(
+                    text = "Keep editing",
+                    onClick = { discardOpen = false },
+                    variant = GlassButtonVariant.SECONDARY,
+                    modifier = Modifier.weight(1f),
+                )
+                GlassButton(
+                    text = "Discard",
+                    onClick = {
+                        discardOpen = false
+                        vm.back()
+                    },
+                    variant = GlassButtonVariant.GHOST,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

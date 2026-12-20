@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -318,6 +319,33 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                 }
 
                 Spacer(Modifier.height(18.dp))
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    quiet = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    elevated = false,
+                ) {
+                    GlassSectionHeader(eyebrow = "METADATA", title = "Entry details")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Created ${Dates.fullLabel(rec.createdAt)}", style = Type.small, color = c.mutedText)
+                    if (rec.updatedAt.isNotBlank() && rec.updatedAt != rec.createdAt) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("Updated ${Dates.fullLabel(rec.updatedAt)}", style = Type.small, color = c.mutedText)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Stage 2: ${if (!rec.hasStage2) "Not saved" else if (revealed) "Revealed" else "Hidden"}",
+                        style = Type.small,
+                        color = c.mutedText,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Author: ${if (guest) "This device" else (state.session?.user?.email ?: "You")}",
+                        style = Type.small,
+                        color = c.mutedText,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 GhostButton(
                     text = "Delete entry",
                     icon = Icons.Rounded.DeleteOutline,
