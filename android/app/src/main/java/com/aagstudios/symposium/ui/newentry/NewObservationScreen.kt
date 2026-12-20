@@ -34,6 +34,7 @@ import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.ProgressBar
 import com.aagstudios.symposium.ui.components.ScreenHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
+import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.work.JobStatus
@@ -43,6 +44,7 @@ import com.aagstudios.symposium.work.ObservationJob
 fun NewObservationScreen(vm: SymposiumRootViewModel) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
+    val metrics = rememberPageMetrics()
     val job = state.job
     val running = job?.status == JobStatus.RUNNING
     var title by remember { mutableStateOf("") }
@@ -64,10 +66,10 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = metrics.padding, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+        Column(modifier = Modifier.widthIn(max = if (metrics.wide) 840.dp else 720.dp).fillMaxWidth()) {
             ScreenHeader(
                 title = "New observation",
                 subtitle = "One click writes Stage 1 and saves hidden Stage 2",
@@ -153,7 +155,7 @@ private fun ActiveJobPanel(job: ObservationJob, onRetry: () -> Unit, onDismiss: 
                 },
                 style = Type.label,
                 color = when (job.status) {
-                    JobStatus.FAILED -> Color(0xFFF0A0A0)
+                    JobStatus.FAILED -> c.errorText
                     else -> c.accent
                 },
                 modifier = Modifier.weight(1f),

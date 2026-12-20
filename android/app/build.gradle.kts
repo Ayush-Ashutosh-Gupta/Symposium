@@ -1,10 +1,35 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-fun prop(name: String): String = (project.findProperty(name) as String?)?.trim().orEmpty()
+/** Reads a Gradle property or an environment variable with the same name. */
+fun envOrProp(name: String): String =
+    (project.findProperty(name) as String?)?.trim().orEmpty()
+        .ifEmpty { System.getenv(name)?.trim().orEmpty() }
+
+/** Signs with the local release key without ever committing it. */
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingValue(name: String): String =
+    envOrProp(name).ifEmpty { keystoreProps.getProperty(name)?.trim().orEmpty() }
+
+val supabaseUrl = envOrProp("SYMPOSIUM_SUPABASE_URL").ifEmpty { envOrProp("NEXT_PUBLIC_SUPABASE_URL") }
+val supabaseAnonKey = envOrProp("SYMPOSIUM_SUPABASE_ANON_KEY").ifEmpty { envOrProp("NEXT_PUBLIC_SUPABASE_ANON_KEY") }
+val websiteUrl = envOrProp("SYMPOSIUM_WEBSITE_URL").ifEmpty { "https://symposium-haha.vercel.app/" }
+
+val releaseStorePath = signingValue("SYMPOSIUM_KEYSTORE_FILE")
+val releaseStorePassword = signingValue("SYMPOSIUM_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("SYMPOSIUM_KEY_ALIAS")
+val releaseKeyPassword = signingValue("SYMPOSIUM_KEY_PASSWORD")
+val hasReleaseKey = releaseStorePath.isNotEmpty() && file(releaseStorePath).exists() &&
+    releaseStorePassword.isNotEmpty() && releaseKeyAlias.isNotEmpty() && releaseKeyPassword.isNotEmpty()
 
 android {
     namespace = "com.aagstudios.symposium"
@@ -15,18 +40,35 @@ android {
         applicationId = "com.aagstudios.symposium"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
-        buildConfigField("String", "SUPABASE_URL", "\"${prop("SYMPOSIUM_SUPABASE_URL")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SYMPOSIUM_SUPABASE_ANON_KEY")}\"")
-        buildConfigField("String", "WEBSITE_URL", "\"${prop("SYMPOSIUM_WEBSITE_URL").ifBlank { "https://symposium-haha.vercel.app/" }}\"")
+        // Public Supabase URL and anon key only. Never add a service key or an
+        // AI provider key here: Symposium-AI is reached through the website route.
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("String", "WEBSITE_URL", "\"$websiteUrl\"")
+    }
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseKey) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -69,7 +111,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
-    implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     implementation("com.squareup.okhttp3:okhttp:5.5.1")

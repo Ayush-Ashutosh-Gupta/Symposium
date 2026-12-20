@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.domain.BackgroundStyles
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassShape
@@ -69,7 +71,7 @@ private fun OverlayScrim(onClose: () -> Unit, content: @Composable () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .padding(horizontal = 18.dp, vertical = 28.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp)
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .clickable(
@@ -124,8 +126,10 @@ fun ProfileOverlay(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    Text("PROFILE · M08", style = Type.label, color = c.mutedText)
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        if (name.isNotEmpty()) name else "Symposium member",
+                        if (name.isNotEmpty()) name else "Your profile",
                         style = Type.title,
                         color = c.text,
                     )
@@ -145,6 +149,8 @@ fun ProfileOverlay(
                 LabelValue("THEME", preset.name, modifier = Modifier.weight(1f))
                 LabelValue("GENERATION", "Symposium-AI", modifier = Modifier.weight(1f))
             }
+            Spacer(Modifier.height(12.dp))
+            LabelValue("BACKGROUND", BackgroundStyles.byId(state.patternId).label)
             Spacer(Modifier.height(18.dp))
             GhostButton(
                 text = "Setup keys",
@@ -175,7 +181,9 @@ fun ProfileOverlay(
 @Composable
 fun ThemePickerOverlay(
     currentId: String,
+    currentPattern: String,
     onPick: (String) -> Unit,
+    onPickPattern: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     val c = SymposiumTheme.colors
@@ -199,7 +207,7 @@ fun ThemePickerOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp)
+                    .heightIn(max = 260.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -264,6 +272,41 @@ fun ThemePickerOverlay(
                                 modifier = Modifier.size(20.dp),
                             )
                         }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("BACKGROUND", style = Type.label, color = c.mutedText)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Grid, dotted and strings draw the website look on laptop and PC. Phones and tablets use a lighter background.",
+                style = Type.small,
+                color = c.mutedText,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (pattern in BackgroundStyles.all) {
+                    val active = pattern.id == currentPattern
+                    val shape = RoundedCornerShape(100.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(shape)
+                            .background(if (active) c.accent.copy(alpha = 0.2f) else Color.Transparent, shape)
+                            .border(1.dp, if (active) c.accent.copy(alpha = 0.6f) else c.border, shape)
+                            .clickable { onPickPattern(pattern.id) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            pattern.label,
+                            style = Type.small,
+                            color = if (active) c.text else c.mutedText,
+                            maxLines = 1,
+                        )
                     }
                 }
             }

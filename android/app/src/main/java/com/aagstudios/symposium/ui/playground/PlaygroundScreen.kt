@@ -40,6 +40,7 @@ import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.work.JobStatus
@@ -53,6 +54,7 @@ private const val ACTIVITY_LIMIT = 6
 fun PlaygroundScreen(vm: SymposiumRootViewModel) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
+    val metrics = rememberPageMetrics()
     val context = LocalContext.current
     val userId = state.session?.user?.id ?: ""
     val canvasStore = remember(userId) { CanvasStore(context, userId) }
@@ -171,10 +173,10 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = metrics.padding, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+            Column(modifier = Modifier.widthIn(max = if (metrics.wide) 920.dp else 720.dp).fillMaxWidth()) {
                 ScreenHeader(
                     title = "Playground",
                     subtitle = "Canvas, graph and practice board",

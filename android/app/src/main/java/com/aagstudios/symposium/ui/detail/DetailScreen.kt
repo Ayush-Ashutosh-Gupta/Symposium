@@ -68,17 +68,17 @@ import com.aagstudios.symposium.ui.components.Pill
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.ProgressBar
 import com.aagstudios.symposium.ui.components.ScreenHeader
+import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.ui.theme.entityColorFor
 import kotlinx.coroutines.launch
 
-private val DangerColor = Color(0xFFE06A6A)
-
 @Composable
 fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
+    val metrics = rememberPageMetrics()
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val userId = state.session?.user?.id
@@ -190,10 +190,10 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = metrics.padding, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+        Column(modifier = Modifier.widthIn(max = if (metrics.wide) 860.dp else 760.dp).fillMaxWidth()) {
             ScreenHeader(
                 title = record?.let { EntityTypes.label(it.entityType) } ?: "Entry",
                 subtitle = "Reviewed against real history",
@@ -305,7 +305,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                 GhostButton(
                     text = "Delete entry",
                     icon = Icons.Rounded.DeleteOutline,
-                    tint = DangerColor,
+                    tint = c.error,
                     onClick = { confirmDelete = true },
                     modifier = Modifier.fillMaxWidth(),
                 )

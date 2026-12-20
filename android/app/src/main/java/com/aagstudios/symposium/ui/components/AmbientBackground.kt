@@ -4,137 +4,297 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.aagstudios.symposium.domain.BackgroundPattern
+import com.aagstudios.symposium.domain.BackgroundStyles
+import com.aagstudios.symposium.domain.DeviceClass
+import com.aagstudios.symposium.ui.theme.SymposiumColors
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * App backdrop. Phones get a light static glow with no animation loop.
- * Wider screens (600dp and up) get the desktop style grid with a cursor lens.
+ * App backdrop, matched to the website.
+ *
+ * Laptop and PC windows get the website patterns (grid, dotted, strings) with
+ * a pointer lens or threads. Phones and tablets get a lighter static backdrop
+ * with soft glow and very faint dots, so low-end phones stay smooth.
  */
 @Composable
-fun AmbientBackground(modifier: Modifier = Modifier) {
+fun AmbientBackground(
+    modifier: Modifier = Modifier,
+    deviceClass: DeviceClass = LocalDeviceClass.current,
+    pattern: BackgroundPattern = BackgroundPattern.GRID,
+) {
     val c = SymposiumTheme.colors
     val dark = SymposiumTheme.isDark
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
     Box(modifier = modifier.fillMaxSize()) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(c.background)
-
-            val glow = if (dark) c.accent.copy(alpha = 0.14f) else c.accent.copy(alpha = 0.07f)
-            val bigR = max(w, h) * 0.55f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glow, glow.copy(alpha = 0.04f), Color.Transparent),
-                    center = Offset(w * 0.15f, h * 0.05f),
-                    radius = bigR,
-                ),
-                radius = bigR,
-                center = Offset(w * 0.15f, h * 0.05f),
-            )
-            val r2 = max(w, h) * 0.5f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glow.copy(alpha = glow.alpha * 0.7f), Color.Transparent),
-                    center = Offset(w * 0.9f, h * 0.75f),
-                    radius = r2,
-                ),
-                radius = r2,
-                center = Offset(w * 0.9f, h * 0.75f),
-            )
-
-            if (!wide) return@Canvas
-            val step = 44.dp.toPx()
-            val line = c.border.copy(alpha = c.border.alpha * 0.55f)
-            var x = step
-            while (x < w) {
-                drawLine(line, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
-                x += step
-            }
-            var y = step
-            while (y < h) {
-                drawLine(line, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
-                y += step
-            }
-        }
-        if (wide) {
-            CursorLens(modifier = Modifier.fillMaxSize())
+        when (deviceClass) {
+            DeviceClass.PHONE -> LightBackdrop(c, dark, spacingDp = 30, dotAlpha = 0.10f, modifier = Modifier.fillMaxSize())
+            DeviceClass.TABLET -> LightBackdrop(c, dark, spacingDp = 36, dotAlpha = 0.16f, modifier = Modifier.fillMaxSize())
+            DeviceClass.DESKTOP -> DesktopBackdrop(c, dark, pattern, modifier = Modifier.fillMaxSize())
         }
     }
 }
 
+private fun DrawScope.drawGlow(c: SymposiumColors, dark: Boolean) {
+    val w = size.width
+    val h = size.height
+    drawRect(c.background)
+    val glow = if (dark) c.accent.copy(alpha = 0.14f) else c.accent.copy(alpha = 0.07f)
+    val bigR = max(w, h) * 0.55f
+    val top = Offset(w * 0.15f, h * 0.05f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(glow, glow.copy(alpha = 0.04f), Color.Transparent),
+            center = top,
+            radius = bigR,
+        ),
+        radius = bigR,
+        center = top,
+    )
+    val r2 = max(w, h) * 0.5f
+    val bottom = Offset(w * 0.9f, h * 0.75f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(glow.copy(alpha = glow.alpha * 0.7f), Color.Transparent),
+            center = bottom,
+            radius = r2,
+        ),
+        radius = r2,
+        center = bottom,
+    )
+}
+
+/** Lighter static background for phones and tablets. */
 @Composable
-private fun CursorLens(modifier: Modifier = Modifier) {
-    val c = SymposiumTheme.colors
-    val dark = SymposiumTheme.isDark
-    val density = LocalDensity.current
-    var pointer by remember { mutableStateOf<Offset?>(null) }
-    Box(
-        modifier = modifier.pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull() ?: continue
-                    pointer = change.position
-                }
+private fun LightBackdrop(
+    c: SymposiumColors,
+    dark: Boolean,
+    spacingDp: Int,
+    dotAlpha: Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        drawGlow(c, dark)
+        val spacing = spacingDp.dp.toPx()
+        val dotColor = c.mutedText.copy(alpha = (if (dark) 0.22f else 0.14f) * dotAlpha * 6f)
+        val radius = 1.1.dp.toPx()
+        var x = spacing * 0.5f
+        var col = 0
+        while (x < size.width) {
+            var y = spacing * 0.5f
+            while (y < size.height) {
+                val tint = if ((col + dotIndex(y, spacing)) % 5 == 0) c.accent.copy(alpha = dotColor.alpha) else dotColor
+                drawCircle(color = tint, radius = radius, center = Offset(x, y))
+                y += spacing
             }
-        },
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val p = pointer ?: return@Canvas
-            val radius = 190.dp.toPx()
-            val accent = c.accent.copy(alpha = if (dark) 0.16f else 0.10f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(accent, accent.copy(alpha = 0.04f), Color.Transparent),
-                    center = p,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = p,
-            )
-            val step = 44.dp.toPx()
-            val reach = 150.dp.toPx()
-            val threadColor = c.accent.copy(alpha = 0.35f)
-            var gx = step
-            while (gx < size.width) {
-                var gy = step
-                while (gy < size.height) {
-                    val d = hypot(gx - p.x, gy - p.y)
-                    if (d < reach) {
-                        val fade = 1f - d / reach
-                        drawLine(
-                            threadColor.copy(alpha = threadColor.alpha * fade),
-                            Offset(gx, gy),
-                            p,
-                            strokeWidth = 1.2f * density.density,
-                        )
-                    }
-                    gy += step
-                }
-                gx += step
-            }
-            drawCircle(
-                color = c.accent.copy(alpha = 0.55f),
-                radius = 5.dp.toPx(),
-                center = p,
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
+            x += spacing
+            col++
         }
+    }
+}
+
+private fun dotIndex(y: Float, spacing: Float): Int = (y / spacing).toInt()
+
+/** Desktop background: the website's grid, dots and strings patterns. */
+@Composable
+private fun DesktopBackdrop(
+    c: SymposiumColors,
+    dark: Boolean,
+    pattern: BackgroundPattern,
+    modifier: Modifier = Modifier,
+) {
+    var pointer by remember { mutableStateOf<Offset?>(null) }
+    var time by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val stringSpacing = with(density) { BackgroundStyles.FLOAT_DOT_SPACING.dp.toPx() }
+    var dots by remember { mutableStateOf<List<BackgroundStyles.FloatDot>>(emptyList()) }
+    var sized by remember { mutableStateOf(IntSize.Zero) }
+
+    // Only the strings pattern needs a frame loop. Grid and dots repaint on move.
+    LaunchedEffect(pattern) {
+        if (pattern != BackgroundPattern.STRINGS) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { frame -> time = frame / 1_000_000_000f }
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .onSizeChanged { size ->
+                if (size != sized) {
+                    sized = size
+                    dots = BackgroundStyles.buildFloatDots(size.width.toFloat(), size.height.toFloat(), stringSpacing)
+                }
+            }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: continue
+                        pointer = change.position
+                    }
+                }
+            },
+    ) {
+        drawGlow(c, dark)
+        when (pattern) {
+            BackgroundPattern.GRID -> drawGrid(c, dark, pointer)
+            BackgroundPattern.DOTS -> drawDots(c, dark, pointer)
+            BackgroundPattern.STRINGS -> drawStrings(c, dark, pointer, time, dots)
+        }
+    }
+}
+
+private fun DrawScope.drawGrid(c: SymposiumColors, dark: Boolean, pointer: Offset?) {
+    val spacing = 88.dp.toPx()
+    val lineColor = c.borderStrong.copy(alpha = if (dark) 0.42f else 0.35f)
+    val lensRadius = BackgroundStyles.GRID_LENS_RADIUS * density
+    val step = 6.dp.toPx()
+
+    fun clampedPointer(): Offset = pointer ?: Offset(-10000f, -10000f)
+
+    val p = clampedPointer()
+    // Vertical lines, bent inside the lens circle.
+    var i = 0
+    var baseX = 0f
+    while (baseX <= size.width + spacing) {
+        val color = if (i % 4 == 0) c.accent.copy(alpha = lineColor.alpha * 0.9f) else lineColor
+        val dx = p.x - baseX
+        if (dx * dx < lensRadius * lensRadius) {
+            val half = kotlin.math.sqrt(lensRadius * lensRadius - dx * dx)
+            val yStart = max(0f, p.y - half)
+            val yEnd = minOf(size.height, p.y + half)
+            val path = Path()
+            path.moveTo(baseX, 0f)
+            var y = yStart
+            while (y <= yEnd) {
+                val b = BackgroundStyles.gridBend(baseX, y, p.x, p.y, lensRadius, BackgroundStyles.GRID_LENS_STRENGTH)
+                path.lineTo(baseX + b.dx, y + b.dy)
+                y += step
+            }
+            path.lineTo(baseX, size.height)
+            drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
+        } else {
+            drawLine(color, Offset(baseX, 0f), Offset(baseX, size.height), strokeWidth = 1.dp.toPx())
+        }
+        baseX += spacing
+        i++
+    }
+    // Horizontal lines.
+    var j = 0
+    var baseY = 0f
+    while (baseY <= size.height + spacing) {
+        val color = if (j % 5 == 0) c.accent.copy(alpha = lineColor.alpha * 0.9f) else lineColor
+        val dy = p.y - baseY
+        if (dy * dy < lensRadius * lensRadius) {
+            val half = kotlin.math.sqrt(lensRadius * lensRadius - dy * dy)
+            val xStart = max(0f, p.x - half)
+            val xEnd = minOf(size.width, p.x + half)
+            val path = Path()
+            path.moveTo(0f, baseY)
+            var x = xStart
+            while (x <= xEnd) {
+                val b = BackgroundStyles.gridBend(x, baseY, p.x, p.y, lensRadius, BackgroundStyles.GRID_LENS_STRENGTH)
+                path.lineTo(x + b.dx, baseY + b.dy)
+                x += step
+            }
+            path.lineTo(size.width, baseY)
+            drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
+        } else {
+            drawLine(color, Offset(0f, baseY), Offset(size.width, baseY), strokeWidth = 1.dp.toPx())
+        }
+        baseY += spacing
+        j++
+    }
+}
+
+private fun DrawScope.drawDots(c: SymposiumColors, dark: Boolean, pointer: Offset?) {
+    val spacing = 24.dp.toPx()
+    val baseRadius = 1.25.dp.toPx()
+    val influence = 150.dp.toPx()
+    val dot = c.mutedText.copy(alpha = if (dark) 0.38f else 0.32f)
+    val accent = c.accent.copy(alpha = if (dark) 0.42f else 0.4f)
+    var row = 0
+    var y = 0f
+    while (y <= size.height + spacing) {
+        var col = 0
+        var x = 0f
+        while (x <= size.width + spacing) {
+            var px = x
+            var py = y
+            var radius = baseRadius
+            if (pointer != null) {
+                val dx = x - pointer.x
+                val dy = y - pointer.y
+                val d = hypot(dx, dy)
+                if (d < influence && d > 0.001f) {
+                    val progress = 1f - d / influence
+                    radius = baseRadius * (1f + progress * 2.1f)
+                    val push = progress * 12.dp.toPx()
+                    px = x + (dx / d) * push
+                    py = y + (dy / d) * push
+                }
+            }
+            val color = if ((row * 31 + col) % 5 == 0) accent else dot
+            drawCircle(color = color, radius = radius, center = Offset(px, py))
+            x += spacing
+            col++
+        }
+        y += spacing
+        row++
+    }
+}
+
+private fun DrawScope.drawStrings(
+    c: SymposiumColors,
+    dark: Boolean,
+    pointer: Offset?,
+    time: Float,
+    dots: List<BackgroundStyles.FloatDot>,
+) {
+    if (dots.isEmpty()) return
+    val points = ArrayList<BackgroundStyles.Point>(dots.size)
+    val dotColor = c.mutedText.copy(alpha = if (dark) 0.55f else 0.45f)
+    val accent = c.accent
+    for (dot in dots) {
+        val p = BackgroundStyles.floatDotPosition(dot, time)
+        points.add(p)
+        drawCircle(color = dotColor, radius = dot.size * density, center = Offset(p.x, p.y))
+    }
+    val cursor = pointer ?: return
+    val radius = BackgroundStyles.STRING_RADIUS * density
+    val threads = BackgroundStyles.selectStringThreads(points, cursor.x, cursor.y, radius, BackgroundStyles.MAX_STRING_THREADS)
+    if (threads.isEmpty()) return
+    drawCircle(
+        brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.16f), Color.Transparent), center = cursor, radius = radius),
+        radius = radius,
+        center = cursor,
+    )
+    for (t in threads) {
+        val from = Offset(t.x, t.y)
+        val glow = if (dark) 0.18f else 0.14f
+        drawLine(accent.copy(alpha = glow * t.falloff), from, cursor, strokeWidth = 2.2.dp.toPx())
+        drawLine(c.accent.copy(alpha = 0.65f * t.falloff), from, cursor, strokeWidth = 0.9.dp.toPx())
+        drawCircle(accent.copy(alpha = 0.45f * t.falloff), radius = 2.dp.toPx(), center = from)
     }
 }

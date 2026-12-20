@@ -230,7 +230,7 @@ fun GlassTextField(
                         .heightIn(min = minHeight)
                         .clip(shape)
                         .background(c.glassHighlight.copy(alpha = 0.4f * c.glassHighlight.alpha + 0.04f), shape)
-                        .border(1.dp, if (error != null) Color(0xFFE06A6A).copy(alpha = 0.75f) else c.border, shape)
+                        .border(1.dp, if (error != null) c.error.copy(alpha = 0.75f) else c.border, shape)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 ) {
@@ -249,7 +249,7 @@ fun GlassTextField(
         )
         if (error != null) {
             Spacer(Modifier.height(5.dp))
-            Text(error, style = Type.small, color = Color(0xFFE06A6A))
+            Text(error, style = Type.small, color = c.errorText)
         } else if (helper != null) {
             Spacer(Modifier.height(5.dp))
             Text(helper, style = Type.small, color = c.mutedText)
@@ -288,7 +288,7 @@ fun MessageBanner(
 ) {
     AnimatedVisibility(visible = !message.isNullOrBlank(), modifier = modifier) {
         val c = SymposiumTheme.colors
-        val tint = if (isError) Color(0xFFE06A6A) else c.accent
+        val tint = if (isError) c.error else c.accent
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = GlassShapeSmall,
@@ -298,7 +298,7 @@ fun MessageBanner(
                 Text(
                     text = message.orEmpty(),
                     style = Type.small,
-                    color = if (isError) Color(0xFFF0A0A0) else c.text,
+                    color = if (isError) c.errorText else c.text,
                     modifier = Modifier.weight(1f),
                 )
                 if (onRetry != null) {

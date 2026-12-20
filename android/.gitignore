@@ -6,3 +6,10 @@ local.properties
 .kotlin/
 .idea/
 *.iml
+
+# Local release signing material. Never commit these.
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx

@@ -2,6 +2,7 @@ package com.aagstudios.symposium.core
 
 import android.content.Context
 import com.aagstudios.symposium.BuildConfig
+import com.aagstudios.symposium.domain.BackgroundStyles
 import com.aagstudios.symposium.ui.theme.ThemePresets
 
 data class AppConfig(
@@ -70,10 +71,21 @@ class AppSettings(context: Context) {
         prefs.edit().putString(KEY_THEME, id).apply()
     }
 
+    fun backgroundPattern(): String {
+        val saved = prefs.getString(KEY_PATTERN, null)
+        return BackgroundStyles.parse(saved)?.id ?: BackgroundStyles.DEFAULT_ID
+    }
+
+    fun setBackgroundPattern(id: String) {
+        if (BackgroundStyles.parse(id) == null) return
+        prefs.edit().putString(KEY_PATTERN, id).apply()
+    }
+
     private companion object {
         const val KEY_SUPABASE_URL = "supabase_url"
         const val KEY_SUPABASE_KEY = "supabase_anon_key"
         const val KEY_WEBSITE_URL = "website_url"
         const val KEY_THEME = "theme_id"
+        const val KEY_PATTERN = "pattern_id"
     }
 }

@@ -37,6 +37,7 @@ import com.aagstudios.symposium.ui.components.GlassSurface
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.PrimaryButton
+import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import kotlinx.coroutines.launch
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AuthScreen(vm: SymposiumRootViewModel) {
     val c = SymposiumTheme.colors
+    val metrics = rememberPageMetrics()
     val scope = rememberCoroutineScope()
     var creating by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
@@ -95,7 +97,7 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
-                .widthIn(max = 460.dp)
+                .widthIn(max = if (metrics.wide) 520.dp else 460.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .imePadding()

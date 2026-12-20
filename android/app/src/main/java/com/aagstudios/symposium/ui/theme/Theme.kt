@@ -29,6 +29,8 @@ data class SymposiumColors(
     val entitySelfObservation: Color,
     val entityConnection: Color,
     val entitySelfString: Color,
+    val error: Color,
+    val errorText: Color,
 )
 
 fun ThemePreset.toColors(): SymposiumColors {
@@ -51,6 +53,8 @@ fun ThemePreset.toColors(): SymposiumColors {
         entitySelfObservation = c(tokens.entitySelfObservation),
         entityConnection = c(tokens.entityConnection),
         entitySelfString = c(tokens.entitySelfString),
+        error = if (isDark) Color(0xFFE06A6A) else Color(0xFFB3261E),
+        errorText = if (isDark) Color(0xFFF0A0A0) else Color(0xFFB3261E),
     )
 }
 

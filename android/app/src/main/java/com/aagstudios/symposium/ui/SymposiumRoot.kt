@@ -1,5 +1,6 @@
 package com.aagstudios.symposium.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -12,16 +13,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.aagstudios.symposium.domain.BackgroundStyles
 import com.aagstudios.symposium.ui.auth.AuthScreen
 import com.aagstudios.symposium.ui.chat.GuideChatScreen
 import com.aagstudios.symposium.ui.chat.HelperChatScreen
 import com.aagstudios.symposium.ui.components.AmbientBackground
+import com.aagstudios.symposium.ui.components.LocalDeviceClass
+import com.aagstudios.symposium.ui.components.rememberDeviceClass
 import com.aagstudios.symposium.ui.detail.DetailScreen
 import com.aagstudios.symposium.ui.newentry.NewObservationScreen
 import com.aagstudios.symposium.ui.playground.PlaygroundScreen
@@ -40,38 +48,56 @@ fun <T> StateFlow<T>.collectAsStateSafe(): State<T> = collectAsStateWithLifecycl
 fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
     val state by vm.state.collectAsStateSafe()
     val preset = remember(state.themeId) { ThemePresets.byId(state.themeId) }
+    val pattern = remember(state.patternId) { BackgroundStyles.byId(state.patternId) }
+    val deviceClass = rememberDeviceClass()
 
     BackHandler(enabled = state.stack.size > 1) { vm.back() }
 
-    SymposiumThemeHost(preset) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(SymposiumTheme.colors.background),
-        ) {
-            AmbientBackground(modifier = Modifier.fillMaxSize())
+    // Status bar and navigation bar icons follow the theme, so light themes
+    // never show white icons on a pale bar.
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !preset.isDark
+        controller.isAppearanceLightNavigationBars = !preset.isDark
+    }
+
+    CompositionLocalProvider(LocalDeviceClass provides deviceClass) {
+        SymposiumThemeHost(preset) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .safeDrawingPadding()
-                    .imePadding(),
+                    .background(SymposiumTheme.colors.background),
             ) {
-                AnimatedContent(
-                    targetState = state.current,
-                    transitionSpec = {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(140))
-                    },
-                    label = "screen",
-                ) { screen ->
-                    when (screen) {
-                        is RootScreen.Setup -> SetupScreen(vm = vm, canGoBack = state.stack.size > 1)
-                        is RootScreen.Auth -> AuthScreen(vm = vm)
-                        is RootScreen.Workspace -> WorkspaceScreen(vm = vm)
-                        is RootScreen.NewObservation -> NewObservationScreen(vm = vm)
-                        is RootScreen.Playground -> PlaygroundScreen(vm = vm)
-                        is RootScreen.Guide -> GuideChatScreen(vm = vm)
-                        is RootScreen.Helper -> HelperChatScreen(vm = vm)
-                        is RootScreen.Detail -> DetailScreen(vm = vm, entityId = screen.entityId)
+                AmbientBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    deviceClass = deviceClass,
+                    pattern = pattern,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                        .imePadding(),
+                ) {
+                    AnimatedContent(
+                        targetState = state.current,
+                        transitionSpec = {
+                            fadeIn(tween(200)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "screen",
+                    ) { screen ->
+                        when (screen) {
+                            is RootScreen.Setup -> SetupScreen(vm = vm, canGoBack = state.stack.size > 1)
+                            is RootScreen.Auth -> AuthScreen(vm = vm)
+                            is RootScreen.Workspace -> WorkspaceScreen(vm = vm)
+                            is RootScreen.NewObservation -> NewObservationScreen(vm = vm)
+                            is RootScreen.Playground -> PlaygroundScreen(vm = vm)
+                            is RootScreen.Guide -> GuideChatScreen(vm = vm)
+                            is RootScreen.Helper -> HelperChatScreen(vm = vm)
+                            is RootScreen.Detail -> DetailScreen(vm = vm, entityId = screen.entityId)
+                        }
                     }
                 }
             }

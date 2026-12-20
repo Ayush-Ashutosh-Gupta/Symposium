@@ -38,6 +38,7 @@ data class RootUiState(
     val config: AppConfig = AppConfig("", "", ""),
     val session: Session? = null,
     val themeId: String = "graphite-dark",
+    val patternId: String = "grid",
     val stack: List<RootScreen> = listOf(RootScreen.Auth),
     val job: ObservationJob? = null,
 ) {
@@ -65,6 +66,7 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
             config = config,
             session = session,
             themeId = settings.themeId(),
+            patternId = settings.backgroundPattern(),
             stack = initial,
             job = jobStore.load(),
         )
@@ -124,6 +126,11 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
     fun setTheme(id: String) {
         settings.setThemeId(id)
         _state.update { it.copy(themeId = settings.themeId()) }
+    }
+
+    fun setBackgroundPattern(id: String) {
+        settings.setBackgroundPattern(id)
+        _state.update { it.copy(patternId = settings.backgroundPattern()) }
     }
 
     fun navigate(screen: RootScreen) {
