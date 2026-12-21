@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.Icon
@@ -334,7 +336,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 110.dp),
+                            contentPadding = PaddingValues(bottom = 112.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             workspaceListContent(
@@ -549,21 +551,21 @@ private fun StatTile(
     val numeric = value.toIntOrNull()
     val animated by animateIntAsState(targetValue = numeric ?: 0, animationSpec = androidx.compose.animation.core.tween(700, easing = GlassMotion.EaseOut), label = "statCount")
     GlassTile(
-        modifier = modifier,
+        modifier = modifier.wrapContentHeight(),
         quiet = true,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         elevated = false,
         edgeLine = false,
     ) {
-        Text(label.uppercase(), style = Type.label, color = c.mutedText, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
         Text(
             if (numeric != null) animated.toString() else value,
-            style = Type.body,
+            style = Type.title,
             color = c.text,
-            maxLines = 2,
+            maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.height(2.dp))
+        Text(label.uppercase(), style = Type.label, color = c.mutedText, maxLines = 1)
     }
 }
 
@@ -600,7 +602,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
             label = "SEARCH THIS LIST",
             value = search,
             onValueChange = onSearch,
-            placeholder = "Title, note or tag…",
+            placeholder = "Search observations",
+            leadingIcon = Icons.Rounded.Search,
             singleLine = true,
         )
     }
