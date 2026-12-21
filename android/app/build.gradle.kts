@@ -73,7 +73,13 @@ android {
         }
     }
 
-    compileOptions {
+    val isRecordRun = gradle.startParameter.taskNames.any { it.contains("record", ignoreCase = true) }
+
+tasks.withType<Test>().configureEach {
+    systemProperty("paparazzi.record", isRecordRun.toString())
+}
+
+compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

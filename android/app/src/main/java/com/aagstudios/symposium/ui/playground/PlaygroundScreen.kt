@@ -54,7 +54,7 @@ import java.util.UUID
 private const val ACTIVITY_LIMIT = 6
 
 @Composable
-fun PlaygroundScreen(vm: SymposiumRootViewModel) {
+fun PlaygroundScreen(vm: SymposiumRootViewModel, scrollToBottom: Boolean = false) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
@@ -176,9 +176,10 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(initial = if (scrollToBottom) Int.MAX_VALUE else 0))
                 .imePadding()
-                .padding(horizontal = metrics.padding, vertical = 14.dp),
+                .padding(horizontal = metrics.padding)
+                .padding(top = 14.dp, bottom = 110.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.widthIn(max = if (metrics.wide) 920.dp else 720.dp).fillMaxWidth()) {
@@ -252,7 +253,6 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
                         )
                     }
                 }
-                Spacer(Modifier.height(200.dp))
             }
         }
 

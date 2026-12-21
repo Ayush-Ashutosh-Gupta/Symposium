@@ -100,8 +100,8 @@ fun CrystalTitleCard(
     }
 
     Box(modifier = modifier.wrapContentHeight().then(base).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
-        Canvas(modifier = Modifier.matchParentSize()) {
+        GlassBackdropBlur(Modifier.fillMaxWidth(), blurRadius = 24.dp)
+        Canvas(modifier = Modifier.fillMaxWidth()) {
             val x = size.width * (streak * 1.35f - 0.18f)
             drawRect(
                 brush = Brush.linearGradient(

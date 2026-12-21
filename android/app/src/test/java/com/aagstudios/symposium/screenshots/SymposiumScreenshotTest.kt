@@ -12,14 +12,19 @@ import com.aagstudios.symposium.ui.SymposiumRoot
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.components.LocalReduceMotion
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
+import java.io.File
 
 class TestApplication : Application() {
     fun attach(context: Context) = attachBaseContext(context)
 }
 
 class SymposiumScreenshotTest {
+    private val runStart = System.currentTimeMillis()
+    @get:Rule val testName = TestName()
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig(screenWidth = 720, screenHeight = 1600, density = Density.XHIGH),
@@ -89,6 +94,19 @@ class SymposiumScreenshotTest {
     fun tabletLight() {
         screens.forEach { (name, screen) ->
             runScreen("${name}_tablet_light", screen, false, 1600, 2560)
+        }
+    }
+
+    @After
+    fun assertFreshRenders() {
+        val dir = File("src/test/snapshots/images")
+        val method = testName.methodName
+        val files = dir.listFiles()?.filter { it.name.startsWith("com.aagstudios.symposium.screenshots_SymposiumScreenshotTest") && it.name.contains(method) } ?: emptyList()
+        org.junit.Assert.assertTrue("No screenshot files found for $method", files.isNotEmpty())
+        val isRecord = System.getProperty("paparazzi.record") == "true"
+        if (isRecord) {
+            val stale = files.filter { it.lastModified() < runStart }
+            org.junit.Assert.assertTrue("Stale screenshot files: ${stale.map { it.name }}", stale.isEmpty())
         }
     }
 }
