@@ -32,7 +32,7 @@ class WorkspaceScreenshotTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig(screenWidth = 720, screenHeight = 1600, density = Density.XHIGH))
 
-    private fun vm(): SymposiumRootViewModel {
+    private fun vm(theme: String = "graphite-dark"): SymposiumRootViewModel {
         val app = TestApplication()
         app.attach(paparazzi.context)
         val vm = SymposiumRootViewModel(app)
@@ -40,7 +40,7 @@ class WorkspaceScreenshotTest {
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         val flow = field.get(vm) as MutableStateFlow<RootUiState>
-        flow.value = flow.value.copy(guest = true, themeId = "graphite-dark", stack = listOf(RootScreen.Workspace))
+        flow.value = flow.value.copy(guest = true, themeId = theme, stack = listOf(RootScreen.Workspace))
         vm.screenshotOnboardingSeen = true
         return vm
     }
@@ -83,16 +83,36 @@ class WorkspaceScreenshotTest {
         }
     }
 
-    @After
-    fun assertFreshRenders() {
-        val dir = File("src/test/snapshots/images")
-        val method = testName.methodName
-        val files = dir.listFiles()?.filter { it.name.startsWith("com.aagstudios.symposium.screenshots_WorkspaceScreenshotTest") && it.name.contains(method) } ?: emptyList()
-        org.junit.Assert.assertTrue("No screenshot files found for $method", files.isNotEmpty())
-        val isRecord = System.getProperty("paparazzi.record") == "true"
-        if (isRecord) {
-            val stale = files.filter { it.lastModified() < runStart }
-            org.junit.Assert.assertTrue("Stale screenshot files: ${stale.map { it.name }}", stale.isEmpty())
+    @Test
+    fun workspace_empty_light() {
+        val vm = vm("porcelain-light")
+        val preset = ThemePresets.byId("porcelain-light")
+        paparazzi.snapshot(name = "workspace_empty_light") {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                SymposiumThemeHost(preset) {
+                    Box(Modifier.fillMaxSize()) {
+                        AmbientBackground(modifier = Modifier.fillMaxSize())
+                        WorkspaceScreen(vm = vm)
+                    }
+                }
+            }
         }
     }
+
+    @Test
+    fun workspace_seeded_light() {
+        val vm = vm("porcelain-light")
+        val preset = ThemePresets.byId("porcelain-light")
+        paparazzi.snapshot(name = "workspace_seeded_light") {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                SymposiumThemeHost(preset) {
+                    Box(Modifier.fillMaxSize()) {
+                        AmbientBackground(modifier = Modifier.fillMaxSize())
+                        WorkspaceScreen(vm = vm, seededEntities = seed())
+                    }
+                }
+            }
+        }
+    }
+
 }

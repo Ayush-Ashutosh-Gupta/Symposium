@@ -75,7 +75,7 @@ private fun DrawScope.drawGlow(c: SymposiumColors, dark: Boolean) {
     val w = size.width
     val h = size.height
     drawRect(c.background)
-    val glow = if (dark) c.accent.copy(alpha = 0.14f) else c.accent.copy(alpha = 0.07f)
+    val glow = if (dark) c.glassHighlight.copy(alpha = 0.14f) else c.glassHighlight.copy(alpha = 0.07f)
     val bigR = max(w, h) * 0.55f
     val top = Offset(w * 0.15f, h * 0.05f)
     drawCircle(
@@ -347,7 +347,7 @@ private fun DrawScope.drawDots(c: SymposiumColors, dark: Boolean, pointer: Offse
     val baseRadius = 1.25.dp.toPx()
     val influence = 150.dp.toPx()
     val dot = c.mutedText.copy(alpha = if (dark) 0.38f else 0.32f)
-    val accent = c.accent.copy(alpha = if (dark) 0.42f else 0.4f)
+    val accent = c.mutedText.copy(alpha = if (dark) 0.42f else 0.4f)
     var row = 0
     var y = 0f
     while (y <= size.height + spacing) {
@@ -389,7 +389,7 @@ private fun DrawScope.drawStrings(
     if (dots.isEmpty()) return
     val points = ArrayList<BackgroundStyles.Point>(dots.size)
     val dotColor = c.mutedText.copy(alpha = if (dark) 0.55f else 0.45f)
-    val accent = c.accent
+    val accent = c.mutedText
     for (dot in dots) {
         val p = BackgroundStyles.floatDotPosition(dot, time)
         points.add(p)
