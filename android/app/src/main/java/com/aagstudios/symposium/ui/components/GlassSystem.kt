@@ -28,6 +28,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
@@ -517,7 +518,7 @@ fun GlassTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minWidth = 100.dp).bringIntoViewRequester(bringIntoView),
             decorationBox = { inner ->
                 Box(
                     modifier = Modifier
@@ -549,7 +550,7 @@ fun GlassTextField(
                             Icon(leadingIcon, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
                         }
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             if (value.isEmpty() && placeholder.isNotEmpty()) {
                                 Text(
                                     placeholder,

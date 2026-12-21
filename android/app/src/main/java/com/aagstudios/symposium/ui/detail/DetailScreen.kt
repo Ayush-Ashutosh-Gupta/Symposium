@@ -81,7 +81,7 @@ import com.aagstudios.symposium.ui.theme.entityColorFor
 import kotlinx.coroutines.launch
 
 @Composable
-fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
+fun DetailScreen(vm: SymposiumRootViewModel, entityId: String, seededRecord: com.aagstudios.symposium.data.EntityRecord? = null) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
@@ -135,8 +135,17 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
         }
     }
 
-    LaunchedEffect(entityId, userId, guest) {
-        load()
+    LaunchedEffect(entityId, userId, guest, seededRecord) {
+        if (seededRecord != null) {
+            record = seededRecord
+            loading = false
+            if (seededRecord.hasStage2) {
+                stage2 = null
+                revealed = false
+            }
+        } else {
+            load()
+        }
     }
 
     fun reveal() {

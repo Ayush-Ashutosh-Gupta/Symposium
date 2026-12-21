@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import com.android.resources.Density
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import com.aagstudios.symposium.data.EntityRecord
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.RootUiState
 import com.aagstudios.symposium.ui.components.AmbientBackground
@@ -36,6 +37,18 @@ class DetailScreenshotTest {
         return vm
     }
 
+    private fun record() = EntityRecord(
+        id = "1",
+        entityType = "observation",
+        title = "Pneumatic tyres: Dunlop's air-filled answer, 1888",
+        summary = "John Boyd Dunlop wrapped an air tube in canvas.",
+        contentJson = "{\"stage1\":{\"hook\":\"John Boyd Dunlop wrapped an air tube in canvas and cloth for his son's tricycle.\",\"centralQuestion\":\"How did air-filled tyres change cycling?\",\"questions\":[\"What was the problem?\"],\"initialUnderstanding\":\"Filled tyres soaked up bumps.\",\"reasonsToInvestigate\":[\"Racing performance\"]},\"stage2\":null}",
+        createdAt = "2026-01-01",
+        updatedAt = "2026-01-01",
+        revealedAt = null,
+        hasStage2 = true,
+    )
+
     @Test
     fun detail_dark() {
         val vm = vm()
@@ -45,12 +58,13 @@ class DetailScreenshotTest {
                 SymposiumThemeHost(preset) {
                     Box(Modifier.fillMaxSize()) {
                         AmbientBackground(modifier = Modifier.fillMaxSize())
-                        DetailScreen(vm = vm, entityId = "1")
+                        DetailScreen(vm = vm, entityId = "1", seededRecord = record())
                     }
                 }
             }
         }
     }
+
     @Test
     fun detail_light() {
         val vm = vm("porcelain-light")
@@ -60,7 +74,7 @@ class DetailScreenshotTest {
                 SymposiumThemeHost(preset) {
                     Box(Modifier.fillMaxSize()) {
                         AmbientBackground(modifier = Modifier.fillMaxSize())
-                        DetailScreen(vm = vm, entityId = "1")
+                        DetailScreen(vm = vm, entityId = "1", seededRecord = record())
                     }
                 }
             }

@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Text
@@ -24,6 +26,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import com.aagstudios.symposium.ui.theme.GlassRadii
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.data.EntityTypes
 import com.aagstudios.symposium.domain.EntityContent
@@ -33,7 +45,10 @@ import com.aagstudios.symposium.domain.Validation
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassButton
-import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassIconButton
+import com.aagstudios.symposium.ui.components.GlassButton
+import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassProgressBar
@@ -57,6 +72,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
     val scope = rememberCoroutineScope()
     val job = if (guest) null else state.job
     val running = job?.status == JobStatus.RUNNING
+    var type by remember { mutableStateOf("observation") }
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var relatedRaw by remember { mutableStateOf("") }
@@ -113,39 +129,76 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(modifier = Modifier.widthIn(max = if (metrics.wide) 840.dp else 720.dp).fillMaxWidth()) {
-            GlassTopBar(
-                eyebrow = "NEW ENTRY",
-                title = "New observation",
-                subtitle = if (guest) {
-                    "Saved on this device without AI"
-                } else {
-                    "One click writes Stage 1 and saves hidden Stage 2"
-                },
-                onBack = { if (!busy) vm.back() },
+            // Top bar matching workspace
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = GlassRadii.smallCard,
+                strong = true,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Symposium", style = Type.title, color = c.text)
+                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { })
+                    listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup").forEachIndexed { index, label ->
+                        val selected = index == 1
+                        Box(
+                            modifier = Modifier
+                                .clip(GlassRadii.pill)
+                                .background(if (selected) c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.18f).coerceAtMost(1f)) else c.glassTint.copy(alpha = 0.4f), GlassRadii.pill)
+                                .border(1.dp, if (selected) c.borderStrong else c.border, GlassRadii.pill)
+                                .clickable { }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Capture", style = Type.title, color = c.text)
+                Text("NEW ENTRY", style = Type.label, color = c.mutedText)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Write a title and a note. Attach files if you have them. One click makes the whole Observation.",
+                style = Type.small,
+                color = c.mutedText,
             )
+            Spacer(Modifier.height(14.dp))
+
+            // Type chips
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("observation" to "Observation", "self_observation" to "Self-observation", "connection" to "Connection", "self_string" to "Self-string").forEach { (key, label) ->
+                    val selected = type == key
+                    Box(
+                        modifier = Modifier
+                            .clip(GlassRadii.pill)
+                            .background(if (selected) c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.18f).coerceAtMost(1f)) else c.glassTint.copy(alpha = 0.4f), GlassRadii.pill)
+                            .border(1.dp, if (selected) c.borderStrong else c.border, GlassRadii.pill)
+                            .clickable { type = key }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
-            if (guest) {
-                MessageBanner(message = GuestMode.AI_ACCOUNT_NOTE, isError = false)
-                Spacer(Modifier.height(12.dp))
-            }
-            MessageBanner(message = saveError)
-            if (saveError != null) Spacer(Modifier.height(12.dp))
-
-            if (job != null) {
-                ActiveJobPanel(job, onRetry = { submit() }, onDismiss = { vm.dismissJob() })
-                Spacer(Modifier.height(14.dp))
-            }
-
             GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
-                GlassSectionHeader(
-                    eyebrow = if (guest) "LOCAL OBSERVATION" else "OBSERVATION NOTES",
-                    title = "What are you noticing?",
-                    subtitle = "Give it a clear title. Add context now so future review has more to work with.",
-                )
-                Spacer(Modifier.height(14.dp))
+                Text("TITLE", style = Type.label, color = c.mutedText)
+                Spacer(Modifier.height(6.dp))
                 GlassTextField(
-                    label = "TITLE",
+                    label = "",
                     value = title,
                     onValueChange = { title = it; titleError = null },
                     placeholder = "What are you observing?",
@@ -153,67 +206,84 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                     enabled = !busy,
                 )
                 Spacer(Modifier.height(14.dp))
+                Text("NOTE (OPTIONAL)", style = Type.label, color = c.mutedText)
+                Spacer(Modifier.height(6.dp))
                 GlassTextField(
-                    label = if (guest) "YOUR OBSERVATION NOTE" else "YOUR NOTE (OPTIONAL)",
+                    label = "",
                     value = note,
                     onValueChange = { note = it; noteError = null },
                     placeholder = "What made you notice this? Any context helps.",
                     error = noteError,
-                    helper = "${note.trim().length} / ${Validation.MAX_NOTE}",
+                    helper = "${note.trim().length}/2000 · stored as plain text in your workspace",
                     singleLine = false,
                     minHeight = 120.dp,
                     enabled = !busy,
                 )
-                if (!guest) {
-                    Spacer(Modifier.height(14.dp))
-                    GlassTextField(
-                        label = "RELATED TITLES (OPTIONAL)",
-                        value = relatedRaw,
-                        onValueChange = { relatedRaw = it },
-                        placeholder = "One title per line or comma separated",
-                        helper = "Names of entries that connect to this one.",
-                        singleLine = false,
-                        minHeight = 72.dp,
-                        enabled = !busy,
-                    )
+                Spacer(Modifier.height(14.dp))
+                Text("ATTACHMENTS (OPTIONAL)", style = Type.label, color = c.mutedText)
+                Spacer(Modifier.height(6.dp))
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.card,
+                    quiet = true,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 24.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("Drag files here, or tap to pick", style = Type.body, color = c.text)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Images, PDF, audio and text. Up to 6 files, 4 MB each.",
+                            style = Type.small,
+                            color = c.mutedText,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                // Generate switch
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.card,
+                    quiet = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Generate the whole Observation with AI", style = Type.body, color = c.text)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "One step makes Stage 1 and Stage 2, plus tags, a summary, links to related entries and a suggested Self-String. Stage 2 stays hidden until you reveal it.",
+                                style = Type.small,
+                                color = c.mutedText,
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(width = 44.dp, height = 24.dp)
+                                .clip(GlassRadii.pill)
+                                .background(c.glassHighlight, GlassRadii.pill)
+                                .border(1.dp, c.border, GlassRadii.pill),
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(16.dp))
             GlassButton(
-                text = when {
-                    running -> "Generating…"
-                    saveBusy -> "Saving…"
-                    guest -> "Save observation locally"
-                    else -> "Generate observation"
-                },
-                icon = if (guest) Icons.Rounded.Add else Icons.Rounded.AutoAwesome,
+                text = "Create + generate",
                 onClick = { submit() },
                 loading = busy,
                 enabled = !busy,
                 variant = GlassButtonVariant.PRIMARY,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(10.dp))
-            if (guest) {
-                Text(
-                    "Guest observations are saved on this device only. Sign in to use Symposium-AI generation and keep entries in your account.",
-                    style = Type.small,
-                    color = c.mutedText,
-                )
-            } else {
-                Text(
-                    "Symposium-AI drafts the hook, central question, questions, initial understanding and reasons to investigate. A hidden Stage 2 is saved for later review.",
-                    style = Type.small,
-                    color = c.mutedText,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "One click runs the whole flow with automatic retry. If a request gets no reply for about 20 seconds, it retries up to 3 times.",
-                    style = Type.small,
-                    color = c.mutedText,
-                )
-            }
             Spacer(Modifier.height(24.dp))
         }
     }
