@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.components.GlassTile
+import com.aagstudios.symposium.ui.components.LocalReduceMotion
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.SecondaryButton
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
@@ -53,8 +54,9 @@ fun OnboardingOverlay(
 ) {
     val c = SymposiumTheme.colors
     var step by remember { mutableIntStateOf(0) }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    val reduceMotion = LocalReduceMotion.current
+    var shown by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(Unit) { if (!reduceMotion) shown = true }
 
     AnimatedVisibility(
         visible = shown,

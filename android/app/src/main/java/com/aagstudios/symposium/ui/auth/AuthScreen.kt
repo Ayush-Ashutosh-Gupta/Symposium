@@ -77,16 +77,16 @@ import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import kotlinx.coroutines.launch
 
-private enum class AuthMode { WELCOME, SIGN_IN, SIGN_UP, FORGOT }
+enum class AuthMode { WELCOME, SIGN_IN, SIGN_UP, FORGOT }
 
 @Composable
-fun AuthScreen(vm: SymposiumRootViewModel) {
+fun AuthScreen(vm: SymposiumRootViewModel, initialMode: AuthMode = AuthMode.WELCOME) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
     val scope = rememberCoroutineScope()
     val maxWidth = if (metrics.wide) 480.dp else 460.dp
-    var mode by remember { mutableStateOf(AuthMode.WELCOME) }
+    var mode by remember { mutableStateOf(initialMode) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }

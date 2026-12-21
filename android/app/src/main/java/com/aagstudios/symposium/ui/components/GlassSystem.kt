@@ -862,8 +862,9 @@ fun GlassDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = onDismissRequest)
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    val reduceMotion = LocalReduceMotion.current
+    var shown by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(Unit) { if (!reduceMotion) shown = true }
     AnimatedVisibility(
         visible = shown,
         enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200, easing = GlassMotion.EaseOut)),
