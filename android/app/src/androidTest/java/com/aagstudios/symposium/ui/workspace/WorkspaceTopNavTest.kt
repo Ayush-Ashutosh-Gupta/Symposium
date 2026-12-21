@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.runtime.CompositionLocalProvider
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.RootUiState
@@ -31,10 +33,10 @@ class WorkspaceTopNavTest {
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         val flow = field.get(vm) as MutableStateFlow<RootUiState>
-        flow.value = flow.value.copy(guest = true, themeId = "cobalt-dusk", stack = listOf(RootScreen.Workspace))
+        flow.value = flow.value.copy(guest = true, themeId = "graphite-dark", stack = listOf(RootScreen.Workspace))
         vm.screenshotOnboardingSeen = true
 
-        val preset = ThemePresets.byId("cobalt-dusk")
+        val preset = ThemePresets.byId("graphite-dark")
         composeTestRule.setContent {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 SymposiumThemeHost(preset) {
@@ -49,5 +51,6 @@ class WorkspaceTopNavTest {
         listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup").forEach { label ->
             composeTestRule.onNodeWithText(label).assertIsDisplayed()
         }
+        composeTestRule.onNodeWithText("Chat").assertIsNotDisplayed()
     }
 }

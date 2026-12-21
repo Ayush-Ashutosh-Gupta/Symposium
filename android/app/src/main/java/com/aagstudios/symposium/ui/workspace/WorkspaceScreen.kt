@@ -246,6 +246,12 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text("Symposium", style = Type.title, color = c.text)
+                        GlassIconButton(
+                            icon = Icons.Rounded.Palette,
+                            contentDescription = "Theme",
+                            onClick = { themeOpen = true },
+                        )
                         topLabels.forEachIndexed { index, label ->
                             val selected = index == 1
                             Box(
@@ -442,7 +448,13 @@ private fun WorkspaceHeader(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(20.dp),
     ) {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(6.dp))
+        GlassPill(
+            text = "DEMO DATA · A SAMPLE PROJECT TO EXPLORE",
+            color = c.accent,
+            filled = false,
+        )
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassPill(
                 text = "$count ${if (count == 1) "ENTRY" else "ENTRIES"}".uppercase(),
@@ -534,17 +546,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
         )
     }
 
+    item(key = "observations-header") {
+        Text(
+            "OBSERVATIONS",
+            style = Type.label,
+            color = SymposiumTheme.colors.mutedText,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
     item(key = "tabs") {
         val tabs = EntityTypes.all.indices.map { index ->
             TAB_LABELS.getOrElse(index) { EntityTypes.pluralLabel(EntityTypes.all[index]) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassTabBar(items = tabs, selectedIndex = tab, onSelect = onTab)
-            Text(
-                "SHOWING ${EntityTypes.pluralLabel(activeType).uppercase()}",
-                style = Type.label,
-                color = SymposiumTheme.colors.mutedText,
-            )
         }
     }
 

@@ -40,7 +40,7 @@ class WorkspaceScreenshotTest {
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         val flow = field.get(vm) as MutableStateFlow<RootUiState>
-        flow.value = flow.value.copy(guest = true, themeId = "cobalt-dusk", stack = listOf(RootScreen.Workspace))
+        flow.value = flow.value.copy(guest = true, themeId = "graphite-dark", stack = listOf(RootScreen.Workspace))
         vm.screenshotOnboardingSeen = true
         return vm
     }
@@ -54,7 +54,7 @@ class WorkspaceScreenshotTest {
     @Test
     fun workspace_empty() {
         val vm = vm()
-        val preset = ThemePresets.byId("cobalt-dusk")
+        val preset = ThemePresets.byId("graphite-dark")
         paparazzi.snapshot(name = "workspace_empty") {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 SymposiumThemeHost(preset) {
@@ -70,7 +70,7 @@ class WorkspaceScreenshotTest {
     @Test
     fun workspace_seeded() {
         val vm = vm()
-        val preset = ThemePresets.byId("cobalt-dusk")
+        val preset = ThemePresets.byId("graphite-dark")
         paparazzi.snapshot(name = "workspace_seeded") {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 SymposiumThemeHost(preset) {
