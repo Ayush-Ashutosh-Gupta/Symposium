@@ -325,12 +325,13 @@ fun GlassButton(
         GlassButtonVariant.PRIMARY -> {
             if (active) {
                 Modifier
+                    .shadow(GlassElevation.raised, shape, ambientColor = c.accent.copy(alpha = 0.28f), spotColor = c.accent.copy(alpha = 0.42f))
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(listOf(lerp(c.accent, c.text, 0.08f), c.accent)),
                         shape,
                     )
-                    .border(1.dp, c.glassHighlight.copy(alpha = 0.38f), shape)
+                    .border(1.2.dp, Brush.linearGradient(listOf(c.glassHighlight.copy(alpha = 0.7f), c.glassHighlight.copy(alpha = 0.2f))), shape)
             } else {
                 Modifier.clip(shape).background(c.accentTrack, shape).border(1.dp, c.border, shape)
             }
@@ -365,6 +366,13 @@ fun GlassButton(
         contentAlignment = Alignment.Center,
     ) {
         GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 14.dp)
+        if (variant == GlassButtonVariant.PRIMARY && active) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(c.accentSoft, shape),
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()

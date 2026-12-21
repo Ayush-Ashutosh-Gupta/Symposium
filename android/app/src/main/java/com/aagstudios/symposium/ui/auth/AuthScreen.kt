@@ -188,7 +188,7 @@ fun AuthScreen(vm: SymposiumRootViewModel, initialMode: AuthMode = AuthMode.WELC
             GlassReveal(modifier = Modifier.fillMaxWidth()) {
                 CrystalTitleCard(
                     eyebrow = "SYMPOSIUM · PERSONAL THINKING",
-                    title = "Think clearly.\nKeep what you notice.",
+                    title = "Think clearly. Keep what matters.",
                     subtitle = "A calm workspace for observations, questions and the ideas that connect them.",
                     modifier = Modifier.fillMaxWidth(),
                     content = {

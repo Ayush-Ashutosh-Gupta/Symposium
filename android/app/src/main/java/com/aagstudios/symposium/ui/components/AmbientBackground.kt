@@ -130,7 +130,7 @@ private fun PhoneGlow(
         val w = size.width
         val h = size.height
         drawRect(c.background)
-        val glow = if (dark) c.accent.copy(alpha = 0.14f) else c.accent.copy(alpha = 0.07f)
+        val glow = if (dark) c.accent.copy(alpha = 0.22f) else c.accent.copy(alpha = 0.12f)
         val bigR = max(w, h) * 0.55f
         val top = Offset(w * (0.15f + 0.045f * sin(period)), h * (0.05f + 0.02f * cos(period)))
         drawCircle(
@@ -152,6 +152,14 @@ private fun PhoneGlow(
             ),
             radius = r2,
             center = bottom,
+        )
+        // Soft vignette for depth.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.Transparent, c.background.copy(alpha = 0.42f)),
+                center = Offset(w * 0.5f, h * 0.5f),
+                radius = max(w, h) * 0.78f,
+            ),
         )
     }
 }

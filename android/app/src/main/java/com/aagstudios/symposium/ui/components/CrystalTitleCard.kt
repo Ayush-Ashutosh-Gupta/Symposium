@@ -74,11 +74,11 @@ fun CrystalTitleCard(
     val base = Modifier
         .shadow(GlassElevation.raised, shape, ambientColor = c.shadow.copy(alpha = 0.16f), spotColor = c.shadow.copy(alpha = 0.26f))
         .clip(shape)
-        .background(c.glassTint.copy(alpha = (c.glassTint.alpha + 0.05f).coerceAtMost(0.96f)), shape)
+        .background(c.glassTint.copy(alpha = 0.06f), shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.07f), Color.Transparent)), shape)
         .background(
             Brush.radialGradient(
-                colors = listOf(c.accentSoft.copy(alpha = 0.18f), Color.Transparent),
+                colors = listOf(c.accentSoft.copy(alpha = 0.32f), Color.Transparent),
                 center = Offset(0f, 0f),
                 radius = 420f,
             ),
@@ -99,6 +99,7 @@ fun CrystalTitleCard(
     }
 
     Box(modifier = modifier.then(base).then(clickableModifier)) {
+        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
         Canvas(modifier = Modifier.matchParentSize()) {
             val x = size.width * (streak * 1.35f - 0.18f)
             drawRect(
@@ -132,7 +133,7 @@ fun CrystalTitleCard(
                 Text(eyebrow, style = Type.label, color = c.accent, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
             }
-            Text(title, style = Type.display, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = Type.display, color = c.text, maxLines = 3, overflow = TextOverflow.Visible, softWrap = true)
             if (subtitle != null) {
                 Text(subtitle, style = Type.body, color = c.mutedText, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }

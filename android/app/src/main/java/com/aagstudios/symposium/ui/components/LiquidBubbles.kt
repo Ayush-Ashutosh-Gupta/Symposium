@@ -121,7 +121,7 @@ fun LiquidBubbles(
                 w * (0.1f + rx * 0.8f) + driftX,
                 h * (0.1f + ry * 0.8f) + driftY + parallaxY,
             )
-            val tint = c.accent.copy(alpha = if (dark) 0.16f else 0.10f)
+            val tint = c.accent.copy(alpha = if (dark) 0.28f else 0.18f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(tint, tint.copy(alpha = tint.alpha * 0.35f), Color.Transparent),
@@ -143,7 +143,7 @@ fun LiquidBubbles(
                 center = Offset(center.x - radius * 0.22f + highlightDriftX, center.y - radius * 0.28f + highlightDriftY),
             )
             drawCircle(
-                color = c.glassHighlight.copy(alpha = 0.28f),
+                color = c.glassHighlight.copy(alpha = 0.42f),
                 radius = radius,
                 center = center,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f),

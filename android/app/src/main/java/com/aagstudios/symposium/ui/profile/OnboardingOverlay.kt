@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
-import com.aagstudios.symposium.ui.components.GlassTile
+import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.LocalReduceMotion
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.SecondaryButton
@@ -68,7 +71,7 @@ fun OnboardingOverlay(
                 .background(Color.Black.copy(alpha = 0.55f)),
             contentAlignment = Alignment.Center,
         ) {
-            GlassTile(
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp),
@@ -76,8 +79,18 @@ fun OnboardingOverlay(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(c.accentSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = c.accent, modifier = Modifier.size(28.dp))
+                    }
+                    Spacer(Modifier.height(14.dp))
                     Text("Welcome to Symposium", style = Type.title, color = c.text, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(ONBOARDING_STEPS[step].title, style = Type.bodyStrong, color = c.accent, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     Text(ONBOARDING_STEPS[step].body, style = Type.body, color = c.mutedText, textAlign = TextAlign.Center)
@@ -100,7 +113,7 @@ fun OnboardingOverlay(
                                 vm.markOnboardingSeen()
                                 onFinish()
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(48.dp),
                         )
                         PrimaryButton(
                             text = if (step == ONBOARDING_STEPS.lastIndex) "Start" else "Next",
@@ -112,7 +125,7 @@ fun OnboardingOverlay(
                                     step++
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(48.dp),
                         )
                     }
                 }
