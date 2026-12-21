@@ -64,7 +64,6 @@ import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassButton
 import com.aagstudios.symposium.ui.components.GlassButtonVariant
 import com.aagstudios.symposium.ui.components.CrystalTitleCard
-import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassReveal
 import com.aagstudios.symposium.ui.components.GlassSectionHeader

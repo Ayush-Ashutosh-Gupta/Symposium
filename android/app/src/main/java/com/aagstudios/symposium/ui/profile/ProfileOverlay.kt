@@ -39,7 +39,6 @@ import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.CrystalTitleCard
-import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog

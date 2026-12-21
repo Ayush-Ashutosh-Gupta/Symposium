@@ -89,20 +89,34 @@ fun LiquidBubbles(
         label = "liquidBubblesPhase",
     )
 
+    val bubbleSpecs = remember(resolvedCount) {
+        List(resolvedCount) { i ->
+            val seed = (i + 1) * 127
+            floatArrayOf(
+                pseudo(seed),
+                pseudo(seed + 31),
+                0.55f + pseudo(seed + 71) * 0.95f,
+                0.65f + pseudo(seed + 101) * 0.85f,
+                0.7f + pseudo(seed + 131) * 0.6f,
+            )
+        }
+    }
+
     Canvas(modifier = modifier.fillMaxSize()) {
+        if (!active || reduceMotion) return@Canvas
         val w = size.width
         val h = size.height
         val baseRadius = min(w, h) * 0.11f
-        for (i in 0 until resolvedCount) {
-            val seed = (i + 1) * 127
-            val rx = pseudo(seed)
-            val ry = pseudo(seed + 31)
-            val rScale = 0.55f + pseudo(seed + 71) * 0.95f
+        bubbleSpecs.forEachIndexed { i, spec ->
+            val rx = spec[0]
+            val ry = spec[1]
+            val rScale = spec[2]
+            val speed = spec[3]
+            val parallaxFactor = spec[4]
             val radius = baseRadius * rScale
-            val speed = 0.65f + pseudo(seed + 101) * 0.85f
-            val driftX = if (reduceMotion) 0f else sin(phase * 2f * Math.PI.toFloat() * speed + i * 1.7f) * (radius * 0.42f)
-            val driftY = if (reduceMotion) 0f else cos(phase * 2f * Math.PI.toFloat() * speed * 0.73f + i * 2.1f) * (radius * 0.34f)
-            val parallaxY = scrollOffset * 0.06f * (0.7f + pseudo(seed + 131) * 0.6f)
+            val driftX = sin(phase * 2f * Math.PI.toFloat() * speed + i * 1.7f) * (radius * 0.42f)
+            val driftY = cos(phase * 2f * Math.PI.toFloat() * speed * 0.73f + i * 2.1f) * (radius * 0.34f)
+            val parallaxY = scrollOffset * 0.06f * parallaxFactor
             val center = Offset(
                 w * (0.1f + rx * 0.8f) + driftX,
                 h * (0.1f + ry * 0.8f) + driftY + parallaxY,

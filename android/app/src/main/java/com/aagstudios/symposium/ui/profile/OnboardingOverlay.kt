@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
-import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.PrimaryButton
 import com.aagstudios.symposium.ui.components.SecondaryButton
