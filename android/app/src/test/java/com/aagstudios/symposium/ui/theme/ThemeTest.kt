@@ -16,14 +16,14 @@ class ThemeTest {
 
     @Test
     fun defaultThemeIsGraphiteDark() {
-        assertEquals("graphite-dark", ThemePresets.DEFAULT_THEME)
-        assertEquals("graphite-dark", ThemePresets.byId(null).id)
-        assertEquals("graphite-dark", ThemePresets.byId("missing").id)
-        assertEquals("graphite-dark", ThemePresets.byId(ThemePresets.DEFAULT_THEME).id)
-        assertTrue(ThemePresets.isValid("graphite-dark"))
+        assertEquals("cobalt-dusk", ThemePresets.DEFAULT_THEME)
+        assertEquals("cobalt-dusk", ThemePresets.byId(null).id)
+        assertEquals("cobalt-dusk", ThemePresets.byId("missing").id)
+        assertEquals("cobalt-dusk", ThemePresets.byId(ThemePresets.DEFAULT_THEME).id)
+        assertTrue(ThemePresets.isValid("cobalt-dusk"))
         assertFalse(ThemePresets.isValid("missing"))
         assertFalse(ThemePresets.isValid(null))
-        assertTrue(ThemePresets.byId("graphite-dark").isDark)
+        assertTrue(ThemePresets.byId("cobalt-dusk").isDark)
     }
 
     @Test

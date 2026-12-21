@@ -1,10 +1,12 @@
 package com.aagstudios.symposium.ui.profile
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +66,11 @@ fun OnboardingOverlay(
     var shown by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { if (!reduceMotion) shown = true }
 
+    BackHandler(onBack = {
+        vm.markOnboardingSeen()
+        onFinish()
+    })
+
     AnimatedVisibility(
         visible = shown,
         enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(240)),
@@ -73,20 +83,35 @@ fun OnboardingOverlay(
         ) {
             GlassCard(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+                    .wrapContentHeight()
                     .padding(horizontal = 24.dp),
                 strong = true,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(c.accentSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = c.accent, modifier = Modifier.size(28.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(c.accentSoft)
+                                .border(1.dp, c.borderStrong, RoundedCornerShape(14.dp)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(c.accent.copy(alpha = 0.28f))
+                                .border(1.dp, c.borderStrong, CircleShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(c.glassHighlight.copy(alpha = 0.22f))
+                                .border(1.dp, c.borderStrong, RoundedCornerShape(14.dp)),
+                        )
                     }
                     Spacer(Modifier.height(14.dp))
                     Text("Welcome to Symposium", style = Type.title, color = c.text, textAlign = TextAlign.Center)

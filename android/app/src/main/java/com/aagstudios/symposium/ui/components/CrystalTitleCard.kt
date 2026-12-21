@@ -85,7 +85,7 @@ fun CrystalTitleCard(
             shape,
         )
         .background(Brush.verticalGradient(0f to c.glassHighlight.copy(alpha = 0.9f), 0.55f to Color.Transparent, 1f to Color.Transparent), shape)
-        .border(1.5.dp, c.borderStrong.copy(alpha = (c.borderStrong.alpha + 0.12f).coerceAtMost(1f)), shape)
+        .border(1.5.dp, c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.32f).coerceAtMost(1f)), shape)
 
     val clickableModifier = if (onClick != null) {
         Modifier.clickable(
@@ -124,7 +124,7 @@ fun CrystalTitleCard(
                 .height(1.5.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, c.glassHighlight, c.glassHighlight.copy(alpha = 0.6f), Color.Transparent),
+                        listOf(Color.Transparent, c.glassHighlight, c.glassHighlight.copy(alpha = 0.9f), Color.Transparent),
                     ),
                 ),
         )

@@ -41,7 +41,7 @@ data class ThemePreset(
 )
 
 object ThemePresets {
-    const val DEFAULT_THEME = "graphite-dark"
+    const val DEFAULT_THEME = "cobalt-dusk"
     const val STORAGE_KEY = "symposium:theme:v1"
 
     val all: List<ThemePreset> = listOf(
@@ -411,18 +411,18 @@ object ThemePresets {
             description = "Deep cobalt dark, cool and quiet.",
             isDark = true,
             tokens = ThemeTokens(
-                background = "oklch(0.095 0.03 25)",
-                surface = "oklch(0.14 0.03 25)",
-                surfaceRaised = "oklch(0.17 0.03 25)",
-                glassTint = "oklch(0.12 0.03 25 / 86%)",
-                glassHighlight = "oklch(1 0 0 / 12%)",
+                background = "oklch(0.10 0.04 250)",
+                surface = "oklch(0.15 0.04 250)",
+                surfaceRaised = "oklch(0.18 0.04 250)",
+                glassTint = "oklch(0.13 0.04 250 / 86%)",
+                glassHighlight = "oklch(0.86 0.10 250 / 70%)",
                 border = "oklch(1 0 0 / 9%)",
                 borderStrong = "oklch(1 0 0 / 16%)",
-                text = "oklch(0.96 0.01 25)",
-                mutedText = "oklch(0.74 0.015 25)",
-                accent = "oklch(0.76 0.14 25)",
-                accentSoft = "oklch(0.76 0.14 25 / 16%)",
-                accentTrack = "oklch(1 0 0 / 12%)",
+                text = "oklch(0.96 0.01 250)",
+                mutedText = "oklch(0.74 0.02 250)",
+                accent = "oklch(0.72 0.18 255)",
+                accentSoft = "oklch(0.72 0.18 255 / 20%)",
+                accentTrack = "oklch(0.72 0.18 255 / 12%)",
                 shadow = "oklch(0 0 0 / 58%)",
                 entityObservation = "oklch(0.96 0.01 250)",
                 entitySelfObservation = "oklch(0.84 0.012 250)",

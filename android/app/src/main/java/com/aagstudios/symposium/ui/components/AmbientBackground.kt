@@ -130,35 +130,31 @@ private fun PhoneGlow(
         val w = size.width
         val h = size.height
         drawRect(c.background)
-        val glow = if (dark) c.accent.copy(alpha = 0.22f) else c.accent.copy(alpha = 0.12f)
-        val bigR = max(w, h) * 0.55f
-        val top = Offset(w * (0.15f + 0.045f * sin(period)), h * (0.05f + 0.02f * cos(period)))
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(glow, glow.copy(alpha = 0.04f), Color.Transparent),
-                center = top,
-                radius = bigR,
-            ),
-            radius = bigR,
-            center = top,
+
+        val blobAlpha = if (dark) 0.34f else 0.20f
+        val blobs = listOf(
+            Triple(c.accent.copy(alpha = blobAlpha), Offset(w * (0.18f + 0.05f * sin(period)), h * (0.12f + 0.03f * cos(period))), max(w, h) * 0.62f),
+            Triple(c.entityConnection.copy(alpha = blobAlpha * 0.85f), Offset(w * (0.82f + 0.04f * sin(period + 1.7f)), h * (0.78f + 0.03f * cos(period * 0.9f))), max(w, h) * 0.58f),
+            Triple(c.entitySelfObservation.copy(alpha = blobAlpha * 0.75f), Offset(w * (0.52f + 0.06f * cos(period + 0.9f)), h * (0.46f + 0.04f * sin(period * 1.1f))), max(w, h) * 0.52f),
         )
-        val r2 = max(w, h) * 0.5f
-        val bottom = Offset(w * (0.9f + 0.035f * sin(period + 2f)), h * (0.75f + 0.025f * cos(period * 0.8f)))
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(glow.copy(alpha = glow.alpha * 0.7f), Color.Transparent),
-                center = bottom,
-                radius = r2,
-            ),
-            radius = r2,
-            center = bottom,
-        )
+        blobs.forEach { (color, center, radius) ->
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color, color.copy(alpha = color.alpha * 0.25f), Color.Transparent),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+        }
+
         // Soft vignette for depth.
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, c.background.copy(alpha = 0.42f)),
+                colors = listOf(Color.Transparent, c.background.copy(alpha = 0.38f)),
                 center = Offset(w * 0.5f, h * 0.5f),
-                radius = max(w, h) * 0.78f,
+                radius = max(w, h) * 0.82f,
             ),
         )
     }

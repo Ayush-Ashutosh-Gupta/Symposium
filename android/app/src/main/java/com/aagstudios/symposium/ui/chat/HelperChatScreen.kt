@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -172,7 +173,7 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
     val c = SymposiumTheme.colors
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Column(modifier = Modifier.fillMaxHeight().widthIn(max = 860.dp).fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxHeight().widthIn(max = 860.dp).fillMaxWidth().imePadding()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

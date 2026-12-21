@@ -252,7 +252,7 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel) {
                         )
                     }
                 }
-                Spacer(Modifier.height(84.dp))
+                Spacer(Modifier.height(160.dp))
             }
         }
 

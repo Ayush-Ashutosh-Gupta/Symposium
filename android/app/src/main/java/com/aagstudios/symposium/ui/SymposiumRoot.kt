@@ -150,7 +150,7 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                             is RootScreen.Detail -> DetailScreen(vm = vm, entityId = screen.entityId)
                         }
                     }
-                    val showBar = state.current is RootScreen.Workspace || state.current is RootScreen.Playground || state.current is RootScreen.Guide || state.current is RootScreen.Helper
+                    val showBar = state.current is RootScreen.Workspace || state.current is RootScreen.Playground
                     if (showBar) {
                         val selected = when (state.current) {
                             is RootScreen.Workspace -> 0

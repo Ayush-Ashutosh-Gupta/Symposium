@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +77,7 @@ private fun monoStyle(size: Int, color: Color) = Type.small.copy(
 )
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun CanvasSection(
     model: CanvasModel,
     graph: GraphData,
@@ -123,18 +125,13 @@ fun CanvasSection(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassTabBar(
                 items = listOf("Playground", "List"),
                 selectedIndex = tab,
                 onSelect = { tab = it },
                 modifier = Modifier.widthIn(max = 280.dp),
             )
-            Spacer(Modifier.weight(1f))
             Text(
                 if (model.cards.isEmpty()) "No entries yet" else linkCountLabel(model.links.size),
                 style = Type.label,
@@ -143,9 +140,11 @@ fun CanvasSection(
         }
 
         if (tab == 0) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = 2,
             ) {
                 GhostButton(
                     text = if (webMode) "Web view" else "Normal view",

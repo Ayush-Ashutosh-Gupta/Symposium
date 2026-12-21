@@ -88,7 +88,7 @@ fun GlassTile(
         .scale(scale)
         .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, ambientColor = c.shadow.copy(alpha = 0.16f), spotColor = c.shadow.copy(alpha = 0.26f)) else Modifier)
         .clip(shape)
-        .background(c.glassTint, shape)
+        .background(c.glassTint.copy(alpha = 0.18f), shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.05f), Color.Transparent)), shape)
         .background(
             Brush.radialGradient(
