@@ -773,6 +773,14 @@ fun GlassTabBar(
             Box(
                 modifier = Modifier
                     .scale(scale)
+                    .then(
+                        if (selected) Modifier.shadow(
+                            elevation = GlassElevation.card,
+                            shape = shape,
+                            ambientColor = c.accent.copy(alpha = 0.22f),
+                            spotColor = c.accent.copy(alpha = 0.32f),
+                        ) else Modifier,
+                    )
                     .heightIn(min = 40.dp)
                     .clip(shape)
                     .background(background, shape)
@@ -1016,6 +1024,37 @@ fun GlassProgressBar(
                     .background(Brush.horizontalGradient(listOf(c.accent.copy(alpha = 0.65f), c.accent))),
             )
         }
+    }
+}
+
+@Composable
+fun GlassDivider(
+    modifier: Modifier = Modifier,
+    vertical: Boolean = false,
+) {
+    val c = SymposiumTheme.colors
+    if (vertical) {
+        Box(
+            modifier = modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, c.border.copy(alpha = 0.45f), Color.Transparent),
+                    ),
+                ),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, c.border.copy(alpha = 0.45f), Color.Transparent),
+                    ),
+                ),
+        )
     }
 }
 

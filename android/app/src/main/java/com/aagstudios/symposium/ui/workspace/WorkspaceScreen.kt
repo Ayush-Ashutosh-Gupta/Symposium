@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,6 +67,7 @@ import com.aagstudios.symposium.ui.components.GlassButton
 import com.aagstudios.symposium.ui.components.GlassButtonVariant
 import com.aagstudios.symposium.ui.components.CrystalTitleCard
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassDivider
 import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
@@ -215,6 +217,8 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     workspaceName = workspaceName,
                     accountLabel = if (guest) GuestMode.EMAIL_LABEL else session?.user?.email.orEmpty(),
                     count = entities.size,
+                    lastUpdated = entities.maxByOrNull { it.updatedAt }?.updatedAt?.let { Dates.fullLabel(it) }.orEmpty(),
+                    aiDrafts = entities.count { it.hasStage2 },
                     onPlayground = { vm.navigate(RootScreen.Playground) },
                     onTheme = { themeOpen = true },
                     onProfile = { profileOpen = true },
@@ -449,6 +453,8 @@ private fun WorkspaceHeader(
     workspaceName: String,
     accountLabel: String,
     count: Int,
+    lastUpdated: String,
+    aiDrafts: Int,
     onPlayground: () -> Unit,
     onTheme: () -> Unit,
     onProfile: () -> Unit,
@@ -475,6 +481,29 @@ private fun WorkspaceHeader(
                 filled = false,
             )
         }
+        Spacer(Modifier.height(10.dp))
+        GlassDivider()
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatTile(
+                label = "Entries",
+                value = count.toString(),
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                label = "Last update",
+                value = lastUpdated.ifBlank { "None" },
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                label = "AI drafts",
+                value = aiDrafts.toString(),
+                modifier = Modifier.weight(1f),
+            )
+        }
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
@@ -497,6 +526,32 @@ private fun WorkspaceHeader(
                 )
             }
         }
+    }
+
+@Composable
+private fun StatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val c = SymposiumTheme.colors
+    GlassTile(
+        modifier = modifier,
+        quiet = true,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        elevated = false,
+        edgeLine = false,
+    ) {
+        Text(label.uppercase(), style = Type.label, color = c.mutedText, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            value,
+            style = Type.body,
+            color = c.text,
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
@@ -579,16 +634,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
                 quiet = true,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
             ) {
-                GlassEmptyState(
-                    title = if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
-                    body = if (query.isNotEmpty()) {
-                        "Try a shorter word, or press New observation to add a new one."
-                    } else {
-                        "${EntityTypes.description(activeType)} Use New observation to add the first one."
-                    },
-                    actionLabel = if (query.isEmpty()) "New observation" else null,
-                    onAction = if (query.isEmpty()) onNew else null,
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (query.isEmpty()) {
+                        GlassShapeCluster()
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    GlassEmptyState(
+                        title = if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
+                        body = if (query.isNotEmpty()) {
+                            "Try a shorter word, or press New observation to add a new one."
+                        } else {
+                            "${EntityTypes.description(activeType)} Use New observation to add the first one."
+                        },
+                        actionLabel = if (query.isEmpty()) "New observation" else null,
+                        onAction = if (query.isEmpty()) onNew else null,
+                    )
+                }
             }
         }
     }
@@ -786,5 +850,40 @@ private fun JobCard(job: ObservationJob, onRetry: () -> Unit, onDismiss: () -> U
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+
+@Composable
+private fun GlassShapeCluster() {
+    val c = SymposiumTheme.colors
+    Box(Modifier.size(84.dp)) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .align(Alignment.Center)
+                .offset((-16).dp, 6.dp)
+                .clip(CircleShape)
+                .background(c.glassTint, CircleShape)
+                .border(1.dp, c.borderStrong, CircleShape),
+        )
+        Box(
+            Modifier
+                .size(30.dp)
+                .align(Alignment.Center)
+                .offset(18.dp, (-12).dp)
+                .clip(CircleShape)
+                .background(c.accentSoft, CircleShape)
+                .border(1.dp, c.border, CircleShape),
+        )
+        Box(
+            Modifier
+                .size(22.dp)
+                .align(Alignment.Center)
+                .offset(6.dp, 20.dp)
+                .clip(CircleShape)
+                .background(c.glassHighlight, CircleShape)
+                .border(1.dp, c.border, CircleShape),
+        )
     }
 }

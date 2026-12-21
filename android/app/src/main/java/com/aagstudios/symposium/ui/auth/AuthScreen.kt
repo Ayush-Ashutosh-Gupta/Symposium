@@ -192,6 +192,14 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                     title = "Think clearly.\nKeep what you notice.",
                     subtitle = "A calm workspace for observations, questions and the ideas that connect them.",
                     modifier = Modifier.fillMaxWidth(),
+                    content = {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "Private by default. AI is optional.",
+                            style = Type.bodyStrong,
+                            color = c.text,
+                        )
+                    },
                 )
             }
             Spacer(Modifier.height(22.dp))
