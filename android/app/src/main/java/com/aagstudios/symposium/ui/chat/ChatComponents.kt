@@ -37,6 +37,7 @@ import com.aagstudios.symposium.domain.ChatMessage
 import com.aagstudios.symposium.domain.ChatRole
 import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassReveal
 import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
@@ -53,6 +54,7 @@ fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
     val c = SymposiumTheme.colors
     val isUser = message.role == ChatRole.USER
     val clipboard = LocalClipboardManager.current
+    GlassReveal(modifier = modifier, offsetDp = 10.dp) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
@@ -97,6 +99,7 @@ fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
     }
 }
 
