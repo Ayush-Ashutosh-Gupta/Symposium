@@ -476,7 +476,7 @@ private fun WorkspaceHeader(
 ) {
     val c = SymposiumTheme.colors
     CrystalTitleCard(
-        eyebrow = "WORKSPACE · PERSONAL THINKING",
+        eyebrow = "WORKSPACE · PERSONAL THINKING AND KNOWLEDGE",
         title = workspaceName.ifBlank { "Your workspace" },
         subtitle = if (accountLabel.isNotBlank()) accountLabel else null,
         modifier = modifier.fillMaxWidth(),
@@ -485,12 +485,12 @@ private fun WorkspaceHeader(
         Spacer(Modifier.height(2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassPill(
-                text = "$count ${if (count == 1) "entry" else "entries"}",
+                text = "$count ${if (count == 1) "ENTRY" else "ENTRIES"}".uppercase(),
                 color = c.mutedText,
                 filled = false,
             )
             GlassPill(
-                text = if (guest) "This device" else "1 member",
+                text = if (guest) "● Guest · this browser" else "● 1 member",
                 color = c.mutedText,
                 filled = false,
             )

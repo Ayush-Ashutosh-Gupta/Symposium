@@ -230,8 +230,8 @@ fun AuthScreen(vm: SymposiumRootViewModel, initialMode: AuthMode = AuthMode.WELC
                             modifier = Modifier.weight(1f),
                         )
                         GlassButton(
-                            text = "Create account",
-                            onClick = { setMode(AuthMode.SIGN_UP) },
+                            text = "Set up Supabase",
+                            onClick = { vm.navigate(RootScreen.Setup) },
                             variant = GlassButtonVariant.SECONDARY,
                             compact = true,
                             modifier = Modifier.weight(1f),

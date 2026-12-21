@@ -5,7 +5,7 @@ object GuestMode {
     const val USER_ID = "guest-local"
     const val WORKSPACE_ID = "guest-workspace"
     const val WORKSPACE_NAME = "Personal workspace"
-    const val EMAIL_LABEL = "Guest · this device only"
+    const val EMAIL_LABEL = "Guest · this browser only"
     const val DISPLAY_NAME = "Guest"
 
     const val AUTH_NOTE =
