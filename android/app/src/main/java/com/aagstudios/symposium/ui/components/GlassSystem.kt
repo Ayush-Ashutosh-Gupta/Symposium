@@ -166,14 +166,6 @@ private fun Modifier.glassSurface(
         .background(tint, shape)
         .background(Brush.linearGradient(listOf(wash, Color.Transparent)), shape)
         .background(
-            Brush.radialGradient(
-                colors = listOf(c.accentSoft.copy(alpha = 0.08f), Color.Transparent),
-                center = Offset(0f, 0f),
-                radius = 520f,
-            ),
-            shape,
-        )
-        .background(
             Brush.verticalGradient(0f to top.copy(alpha = top.alpha * 0.45f), 0.32f to Color.Transparent, 1f to Color.Transparent),
             shape,
         )

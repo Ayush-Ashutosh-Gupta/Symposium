@@ -64,31 +64,12 @@ fun CrystalTitleCard(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = SymposiumTheme.colors
-    val transition = rememberInfiniteTransition(label = "crystalStreak")
-    val streak by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "crystalStreakPhase",
-    )
-
     val base = Modifier
         .shadow(GlassElevation.raised, shape, ambientColor = c.shadow.copy(alpha = 0.16f), spotColor = c.shadow.copy(alpha = 0.26f))
         .clip(shape)
         .background(c.glassTint.copy(alpha = 0.06f), shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.07f), Color.Transparent)), shape)
-        .background(
-            Brush.radialGradient(
-                colors = listOf(c.accentSoft.copy(alpha = 0.32f), Color.Transparent),
-                center = Offset(0f, 0f),
-                radius = 420f,
-            ),
-            shape,
-        )
-        .background(Brush.verticalGradient(0f to c.glassHighlight.copy(alpha = 0.9f), 0.55f to Color.Transparent, 1f to Color.Transparent), shape)
+        .background(Brush.verticalGradient(0f to c.glassHighlight.copy(alpha = 0.25f), 0.45f to Color.Transparent, 1f to Color.Transparent), shape)
         .border(1.5.dp, c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.32f).coerceAtMost(1f)), shape)
 
     val clickableModifier = if (onClick != null) {
@@ -127,22 +108,6 @@ fun CrystalTitleCard(
             content?.invoke(this)
         }
         GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 24.dp)
-        Canvas(modifier = Modifier.matchParentSize().zIndex(-1f)) {
-            val x = size.width * (streak * 1.35f - 0.18f)
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        c.glassHighlight.copy(alpha = 0.04f),
-                        c.glassHighlight.copy(alpha = 0.18f),
-                        c.glassHighlight.copy(alpha = 0.05f),
-                        Color.Transparent,
-                    ),
-                    start = Offset(x, 0f),
-                    end = Offset(x + size.width * 0.34f, size.height),
-                ),
-            )
-        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)

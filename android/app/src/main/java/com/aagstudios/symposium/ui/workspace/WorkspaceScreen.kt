@@ -257,11 +257,12 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                             Box(
                                 modifier = Modifier
                                     .clip(GlassRadii.pill)
-                                    .background(if (selected) c.glassHighlight else Color.Transparent, GlassRadii.pill)
+                                    .background(if (selected) c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.18f).coerceAtMost(1f)) else c.glassTint.copy(alpha = 0.4f), GlassRadii.pill)
+                                    .border(1.dp, if (selected) c.borderStrong else c.border, GlassRadii.pill)
                                     .clickable { topActions[index]() }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                             ) {
-                                Text(label, style = Type.small, color = if (selected) c.text else c.mutedText)
+                                Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
                             }
                         }
                     }
@@ -534,18 +535,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
         }
     }
 
-    item(key = "search") {
-        GlassTextField(
-            label = "SEARCH THIS LIST",
-            value = search,
-            onValueChange = onSearch,
-            placeholder = "Title, note or tag…",
-            leadingIcon = Icons.Rounded.Search,
-            singleLine = true,
-            minHeight = 56.dp,
-        )
-    }
-
     item(key = "observations-header") {
         Text(
             "OBSERVATIONS",
@@ -562,6 +551,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassTabBar(items = tabs, selectedIndex = tab, onSelect = onTab)
         }
+    }
+
+    item(key = "search") {
+        GlassTextField(
+            label = "SEARCH THIS LIST",
+            value = search,
+            onValueChange = onSearch,
+            placeholder = "Title, note or tag…",
+            leadingIcon = Icons.Rounded.Search,
+            singleLine = true,
+            minHeight = 56.dp,
+        )
     }
 
     if (error != null) {
@@ -596,10 +597,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (query.isEmpty()) {
-                        GlassShapeCluster()
-                        Spacer(Modifier.height(10.dp))
-                    }
                     GlassEmptyState(
                         title = if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
                         body = if (query.isNotEmpty()) {
