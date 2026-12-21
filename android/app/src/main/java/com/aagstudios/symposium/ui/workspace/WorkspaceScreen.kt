@@ -103,7 +103,7 @@ import kotlinx.coroutines.launch
 private val TAB_LABELS = listOf("Observations", "Self", "Connections", "Strings")
 
 @Composable
-fun WorkspaceScreen(vm: SymposiumRootViewModel) {
+fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySummary> = emptyList()) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
@@ -112,11 +112,12 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     val session = state.session
     val userId = if (guest) GuestMode.USER_ID else session?.user?.id
     if (userId.isNullOrBlank()) return
-    var entities by remember { mutableStateOf<List<EntitySummary>>(emptyList()) }
+    val seeded = seededEntities.isNotEmpty()
+    var entities by remember { mutableStateOf<List<EntitySummary>>(seededEntities) }
     var workspaceName by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
     var profileLoaded by remember(userId) { mutableStateOf(false) }
-    var loaded by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(seeded) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -132,6 +133,11 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     var refreshing by remember { mutableStateOf(false) }
 
     suspend fun load() {
+        if (seeded) {
+            loading = false
+            refreshing = false
+            return
+        }
         loading = true
         error = null
         val client = vm.workspace()
@@ -214,8 +220,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = metrics.padding),
             ) {
-                StaggeredReveal(index = 0) {
-                    WorkspaceHeader(
+                WorkspaceHeader(
                         modifier = Modifier.padding(top = 14.dp),
                     guest = guest,
                     workspaceName = workspaceName,
@@ -227,7 +232,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     onTheme = { themeOpen = true },
                     onProfile = { profileOpen = true },
                 )
-                }
+
 
                 if (guest) {
                     MessageBanner(
@@ -375,6 +380,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     .fillMaxWidth(),
             )
         }
+
     }
 
     if (pendingDelete != null) {

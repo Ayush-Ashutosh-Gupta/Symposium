@@ -1,0 +1,80 @@
+package com.aagstudios.symposium.screenshots
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import com.android.resources.Density
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.aagstudios.symposium.data.EntitySummary
+import com.aagstudios.symposium.ui.RootScreen
+import com.aagstudios.symposium.ui.RootUiState
+import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.components.LocalReduceMotion
+import com.aagstudios.symposium.ui.workspace.WorkspaceScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestName
+import java.io.File
+
+class WorkspaceScreenshotTest {
+    private val runStart = System.currentTimeMillis()
+    @get:Rule val testName = TestName()
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig(screenWidth = 720, screenHeight = 1600, density = Density.XHIGH))
+
+    private fun vm(): SymposiumRootViewModel {
+        val app = TestApplication()
+        app.attach(paparazzi.context)
+        val vm = SymposiumRootViewModel(app)
+        val field = SymposiumRootViewModel::class.java.getDeclaredField("_state")
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val flow = field.get(vm) as MutableStateFlow<RootUiState>
+        flow.value = flow.value.copy(guest = true, themeId = "cobalt-dusk", stack = listOf(RootScreen.Workspace))
+        vm.screenshotOnboardingSeen = true
+        return vm
+    }
+
+    private fun seed(): List<EntitySummary> = listOf(
+        EntitySummary("1", "observation", "First entry", "A short summary", "2026-01-01", "2026-01-01", null, false),
+        EntitySummary("2", "observation", "Second entry", "Another summary", "2026-01-02", "2026-01-02", null, false),
+        EntitySummary("3", "observation", "Third entry", "Yet another summary", "2026-01-03", "2026-01-03", null, false),
+    )
+
+    @Test
+    fun workspace_empty() {
+        val vm = vm()
+        paparazzi.snapshot(name = "workspace_empty") {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                WorkspaceScreen(vm = vm)
+            }
+        }
+    }
+
+    @Test
+    fun workspace_seeded() {
+        val vm = vm()
+        paparazzi.snapshot(name = "workspace_seeded") {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                WorkspaceScreen(vm = vm, seededEntities = seed())
+            }
+        }
+    }
+
+    @After
+    fun assertFreshRenders() {
+        val dir = File("src/test/snapshots/images")
+        val method = testName.methodName
+        val files = dir.listFiles()?.filter { it.name.startsWith("com.aagstudios.symposium.screenshots_WorkspaceScreenshotTest") && it.name.contains(method) } ?: emptyList()
+        org.junit.Assert.assertTrue("No screenshot files found for $method", files.isNotEmpty())
+        val isRecord = System.getProperty("paparazzi.record") == "true"
+        if (isRecord) {
+            val stale = files.filter { it.lastModified() < runStart }
+            org.junit.Assert.assertTrue("Stale screenshot files: ${stale.map { it.name }}", stale.isEmpty())
+        }
+    }
+}

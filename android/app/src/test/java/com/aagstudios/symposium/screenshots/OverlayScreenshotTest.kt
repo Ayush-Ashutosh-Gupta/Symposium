@@ -89,6 +89,11 @@ class OverlayScreenshotTest {
     }
 
     @Test
+    fun welcomePhoneDark() = run("welcome_phone_dark", true) { vm ->
+        AuthScreen(vm, initialMode = AuthMode.WELCOME)
+    }
+
+    @Test
     fun forgotPasswordPhoneDark() = run("forgot_password_phone_dark", true) { vm ->
         AuthScreen(vm, initialMode = AuthMode.FORGOT)
     }

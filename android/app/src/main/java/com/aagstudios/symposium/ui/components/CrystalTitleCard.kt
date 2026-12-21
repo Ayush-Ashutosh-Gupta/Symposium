@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -99,24 +101,9 @@ fun CrystalTitleCard(
         Modifier
     }
 
-    Box(modifier = modifier.wrapContentHeight().then(base).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.fillMaxWidth(), blurRadius = 24.dp)
-        Canvas(modifier = Modifier.fillMaxWidth()) {
-            val x = size.width * (streak * 1.35f - 0.18f)
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        c.glassHighlight.copy(alpha = 0.04f),
-                        c.glassHighlight.copy(alpha = 0.18f),
-                        c.glassHighlight.copy(alpha = 0.05f),
-                        Color.Transparent,
-                    ),
-                    start = Offset(x, 0f),
-                    end = Offset(x + size.width * 0.34f, size.height),
-                ),
-            )
-        }
+    Box(modifier = modifier.height(IntrinsicSize.Min).then(base).then(clickableModifier)) {
+        // blur and canvas removed for layout stability
+
         // Bright rim highlight.
         Box(
             modifier = Modifier

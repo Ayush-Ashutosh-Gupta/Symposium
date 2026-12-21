@@ -28,6 +28,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -228,20 +230,7 @@ fun GlassCard(
     } else {
         Modifier
     }
-    Box(modifier = modifier.wrapContentHeight().then(surface).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(c.glassTint.copy(alpha = 0.16f), shape),
-        )
-        if (highlighted) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(c.accentSoft, shape),
-            )
-        }
+    Box(modifier = modifier.height(IntrinsicSize.Min).then(surface).then(clickableModifier)) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
         if (edgeLine && !quiet) {
             Box(
@@ -366,22 +355,24 @@ fun GlassButton(
             .then(background),
         contentAlignment = Alignment.Center,
     ) {
-        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 14.dp)
+        GlassBackdropBlur(Modifier.fillMaxWidth().height(minHeight), blurRadius = 14.dp)
         if (variant == GlassButtonVariant.PRIMARY && active) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
+                    .fillMaxWidth()
+                    .height(minHeight)
                     .background(c.accentSoft, shape),
             )
         }
         Box(
             modifier = Modifier
-                .matchParentSize()
+                .fillMaxWidth()
+                .height(minHeight)
                 .background(c.glassTint.copy(alpha = 0.12f), shape),
         )
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .clickable(
                     interactionSource = interaction,
                     indication = ripple(color = rippleColor),
@@ -1288,16 +1279,18 @@ fun StaggeredReveal(
             shown = true
         }
     }
-    val alpha by animateFloatAsState(
+    val animatedAlpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
         animationSpec = tween(GlassMotion.slowMillis, easing = GlassMotion.EaseOut),
         label = "staggerAlpha",
     )
-    val offsetY by animateDpAsState(
+    val animatedOffset by animateDpAsState(
         targetValue = if (shown) 0.dp else 14.dp,
         animationSpec = tween(GlassMotion.slowMillis + 40, easing = GlassMotion.EaseOut),
         label = "staggerOffset",
     )
+    val alpha = if (reduceMotion) 1f else animatedAlpha
+    val offsetY = if (reduceMotion) 0.dp else animatedOffset
     Box(modifier = Modifier.graphicsLayer { this.alpha = alpha; translationY = offsetY.toPx() }) {
         content()
     }
