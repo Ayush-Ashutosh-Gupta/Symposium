@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -102,8 +103,6 @@ fun CrystalTitleCard(
     }
 
     Box(modifier = modifier.height(IntrinsicSize.Min).then(base).then(clickableModifier)) {
-        // blur and canvas removed for layout stability
-
         // Bright rim highlight.
         Box(
             modifier = Modifier
@@ -127,5 +126,34 @@ fun CrystalTitleCard(
             }
             content?.invoke(this)
         }
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 24.dp)
+        Canvas(modifier = Modifier.matchParentSize().zIndex(-1f)) {
+            val x = size.width * (streak * 1.35f - 0.18f)
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        c.glassHighlight.copy(alpha = 0.04f),
+                        c.glassHighlight.copy(alpha = 0.18f),
+                        c.glassHighlight.copy(alpha = 0.05f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(x, 0f),
+                    end = Offset(x + size.width * 0.34f, size.height),
+                ),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(0.82f)
+                .height(1.5.dp)
+                .zIndex(-1f)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, c.glassHighlight, c.glassHighlight.copy(alpha = 0.9f), Color.Transparent),
+                    ),
+                ),
+        )
     }
 }

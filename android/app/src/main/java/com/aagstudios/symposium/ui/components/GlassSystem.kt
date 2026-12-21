@@ -70,6 +70,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
@@ -232,6 +233,21 @@ fun GlassCard(
     }
     Box(modifier = modifier.height(IntrinsicSize.Min).then(surface).then(clickableModifier)) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 24.dp)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .zIndex(-1f)
+                .background(c.glassTint.copy(alpha = 0.16f), shape),
+        )
+        if (highlighted) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .zIndex(-1f)
+                    .background(c.accentSoft, shape),
+            )
+        }
         if (edgeLine && !quiet) {
             Box(
                 modifier = Modifier
@@ -355,21 +371,6 @@ fun GlassButton(
             .then(background),
         contentAlignment = Alignment.Center,
     ) {
-        GlassBackdropBlur(Modifier.fillMaxWidth().height(minHeight), blurRadius = 14.dp)
-        if (variant == GlassButtonVariant.PRIMARY && active) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(minHeight)
-                    .background(c.accentSoft, shape),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(minHeight)
-                .background(c.glassTint.copy(alpha = 0.12f), shape),
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -393,6 +394,21 @@ fun GlassButton(
             }
             Text(text, style = Type.button, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 14.dp)
+        if (variant == GlassButtonVariant.PRIMARY && active) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .zIndex(-1f)
+                    .background(c.accentSoft, shape),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .zIndex(-1f)
+                .background(c.glassTint.copy(alpha = 0.12f), shape),
+        )
     }
 }
 
@@ -433,14 +449,14 @@ fun GlassIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 12.dp)
-        Box(Modifier.matchParentSize().background(c.glassTint.copy(alpha = 0.10f), CircleShape))
         Icon(
             icon,
             contentDescription = contentDescription,
             tint = (tint ?: c.text).let { if (enabled) it else it.copy(alpha = 0.4f) },
             modifier = Modifier.size(size * 0.44f),
         )
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 12.dp)
+        Box(Modifier.matchParentSize().zIndex(-1f).background(c.glassTint.copy(alpha = 0.10f), CircleShape))
     }
 }
 
