@@ -1,5 +1,7 @@
 package com.aagstudios.symposium.ui.components
 
+import android.os.Build
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -57,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,11 +67,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -79,6 +88,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.ui.theme.GlassElevation
 import com.aagstudios.symposium.ui.theme.GlassMotion
@@ -217,7 +227,31 @@ fun GlassCard(
     } else {
         Modifier
     }
+    val backdropLayer = LocalBackdropLayer.current
+    val backdropSize = LocalBackdropSize.current
+    var cardPosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     Box(modifier = modifier.then(surface).then(clickableModifier)) {
+        if (backdropLayer != null) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .onGloballyPositioned { cardPosition = it.localToRoot(androidx.compose.ui.geometry.Offset.Zero) }
+                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(16.dp) else Modifier),
+            ) {
+                if (cardPosition != androidx.compose.ui.geometry.Offset.Zero && backdropSize != IntSize.Zero) {
+                    val canvas = drawContext.canvas
+                    canvas.save()
+                    canvas.translate(-cardPosition.x, -cardPosition.y)
+                    drawLayer(backdropLayer)
+                    canvas.restore()
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(c.glassTint.copy(alpha = 0.55f), shape),
+        )
         if (highlighted) {
             Box(
                 modifier = Modifier
@@ -1191,3 +1225,6 @@ internal fun LoadingIndicator(color: Color, size: Dp) {
             .border(2.dp, color.copy(alpha = alpha), CircleShape),
     )
 }
+
+val LocalBackdropLayer = staticCompositionLocalOf<GraphicsLayer?> { null }
+val LocalBackdropSize = staticCompositionLocalOf { IntSize.Zero }

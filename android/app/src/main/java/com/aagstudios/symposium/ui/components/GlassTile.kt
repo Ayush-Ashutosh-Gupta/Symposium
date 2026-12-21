@@ -23,22 +23,32 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import android.os.Build
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.ui.theme.GlassElevation
 import com.aagstudios.symposium.ui.theme.GlassMotion
 import com.aagstudios.symposium.ui.theme.GlassRadii
+import com.aagstudios.symposium.ui.components.LocalBackdropLayer
+import com.aagstudios.symposium.ui.components.LocalBackdropSize
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -103,7 +113,26 @@ fun GlassTile(
         Modifier
     }
 
+    val backdropLayer = LocalBackdropLayer.current
+    val backdropSize = LocalBackdropSize.current
+    var tilePosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     Box(modifier = modifier.then(base).then(clickableModifier)) {
+        if (backdropLayer != null) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { tilePosition = it.localToRoot(androidx.compose.ui.geometry.Offset.Zero) }
+                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(16.dp) else Modifier),
+            ) {
+                if (tilePosition != androidx.compose.ui.geometry.Offset.Zero && backdropSize != IntSize.Zero) {
+                    val canvas = drawContext.canvas
+                    canvas.save()
+                    canvas.translate(-tilePosition.x, -tilePosition.y)
+                    drawLayer(backdropLayer)
+                    canvas.restore()
+                }
+            }
+        }
         if (noise) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val dot = c.mutedText.copy(alpha = 0.05f)

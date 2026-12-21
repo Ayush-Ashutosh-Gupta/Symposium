@@ -20,11 +20,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import android.os.Build
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,7 +43,10 @@ import com.aagstudios.symposium.ui.auth.AuthScreen
 import com.aagstudios.symposium.ui.chat.GuideChatScreen
 import com.aagstudios.symposium.ui.chat.HelperChatScreen
 import com.aagstudios.symposium.ui.components.AmbientBackground
+import com.aagstudios.symposium.ui.components.LiquidBottomBar
 import com.aagstudios.symposium.ui.components.LiquidBubbles
+import com.aagstudios.symposium.ui.components.LocalBackdropLayer
+import com.aagstudios.symposium.ui.components.LocalBackdropSize
 import com.aagstudios.symposium.ui.components.LocalDeviceClass
 import com.aagstudios.symposium.ui.components.rememberDeviceClass
 import com.aagstudios.symposium.ui.detail.DetailScreen
@@ -71,7 +83,13 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
         controller.isAppearanceLightNavigationBars = !preset.isDark
     }
 
-    CompositionLocalProvider(LocalDeviceClass provides deviceClass) {
+    val backdropLayer = rememberGraphicsLayer()
+    var backdropSize by remember { mutableStateOf(IntSize.Zero) }
+    CompositionLocalProvider(
+        LocalDeviceClass provides deviceClass,
+        LocalBackdropLayer provides backdropLayer,
+        LocalBackdropSize provides backdropSize,
+    ) {
         SymposiumThemeHost(preset) {
             Box(
                 modifier = Modifier
@@ -81,7 +99,12 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(12.dp) else Modifier),
+                        .drawWithContent {
+                            backdropLayer.record { this@drawWithContent.drawContent() }
+                            this@drawWithContent.drawContent()
+                        }
+                        .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(12.dp) else Modifier)
+                        .onSizeChanged { backdropSize = it },
                 ) {
                     AmbientBackground(
                         modifier = Modifier.fillMaxSize(),
@@ -125,6 +148,28 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                             is RootScreen.Helper -> HelperChatScreen(vm = vm)
                             is RootScreen.Detail -> DetailScreen(vm = vm, entityId = screen.entityId)
                         }
+                    }
+                    val showBar = state.current is RootScreen.Workspace || state.current is RootScreen.Playground || state.current is RootScreen.Guide || state.current is RootScreen.Helper
+                    if (showBar) {
+                        val selected = when (state.current) {
+                            is RootScreen.Workspace -> 0
+                            is RootScreen.Playground -> 1
+                            is RootScreen.Guide -> 2
+                            is RootScreen.Helper -> 2
+                            else -> 0
+                        }
+                        LiquidBottomBar(
+                            selectedIndex = selected,
+                            onSelect = { index ->
+                                when (index) {
+                                    0 -> vm.navigate(RootScreen.Workspace)
+                                    1 -> vm.navigate(RootScreen.Playground)
+                                    2 -> vm.navigate(RootScreen.Guide)
+                                    3 -> vm.navigate(RootScreen.Workspace)
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
                     }
                 }
             }
