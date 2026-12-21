@@ -66,7 +66,7 @@ fun HelperChatScreen(vm: SymposiumRootViewModel) {
     val context = LocalContext.current
     val userId = state.session?.user?.id?.takeIf { it.isNotBlank() } ?: "local"
     val store = remember(userId) { HelperChatStore(context, userId) }
-    val ai = remember(vm) { vm.aiClient() }
+    val ai by lazy { vm.aiClient() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 

@@ -61,7 +61,7 @@ private val GUIDE_SUGGESTIONS = listOf(
 /** Study guide chat: the student picks a topic and gets step-by-step help. */
 @Composable
 fun GuideChatScreen(vm: SymposiumRootViewModel) {
-    val ai = remember(vm) { vm.aiClient() }
+    val ai by lazy { vm.aiClient() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }

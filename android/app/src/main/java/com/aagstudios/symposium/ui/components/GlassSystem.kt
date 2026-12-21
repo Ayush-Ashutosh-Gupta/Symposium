@@ -592,8 +592,11 @@ fun GlassReveal(
     offsetDp: Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = LocalReduceMotion.current ||
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var shown by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(Unit) { if (!reduceMotion) shown = true }
     val alpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
         animationSpec = tween(GlassMotion.slowMillis, delayMillis, easing = GlassMotion.EaseOut),
@@ -1229,6 +1232,7 @@ internal fun LoadingIndicator(color: Color, size: Dp) {
 }
 
 val LocalBackdropLayer = staticCompositionLocalOf<GraphicsLayer?> { null }
+val LocalReduceMotion = staticCompositionLocalOf { false }
 val LocalBackdropSize = staticCompositionLocalOf { IntSize.Zero }
 
 @Composable
@@ -1264,7 +1268,7 @@ fun StaggeredReveal(
     content: @Composable () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val reduceMotion = remember(context) {
+    val reduceMotion = LocalReduceMotion.current || remember(context) {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     var shown by remember { mutableStateOf(reduceMotion) }
