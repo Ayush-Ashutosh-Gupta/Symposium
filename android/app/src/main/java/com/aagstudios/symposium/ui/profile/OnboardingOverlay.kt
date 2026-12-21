@@ -90,27 +90,33 @@ fun OnboardingOverlay(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(108.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(c.accentSoft)
-                                .border(1.dp, c.borderStrong, RoundedCornerShape(14.dp)),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
+                                .size(84.dp)
                                 .clip(CircleShape)
-                                .background(c.accent.copy(alpha = 0.28f))
-                                .border(1.dp, c.borderStrong, CircleShape),
+                                .background(c.accentSoft)
+                                .border(1.5.dp, c.glassHighlight.copy(alpha = 0.7f), CircleShape),
                         )
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .align(Alignment.TopEnd)
+                                .size(46.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(c.glassHighlight.copy(alpha = 0.22f))
+                                .background(c.entityConnection.copy(alpha = 0.35f))
                                 .border(1.dp, c.borderStrong, RoundedCornerShape(14.dp)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(c.glassHighlight.copy(alpha = 0.35f))
+                                .border(1.dp, c.borderStrong, CircleShape),
                         )
                     }
                     Spacer(Modifier.height(14.dp))

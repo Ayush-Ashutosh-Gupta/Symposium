@@ -46,16 +46,17 @@ class OverlayScreenshotTest {
         val flow = stateField.get(vm) as MutableStateFlow<RootUiState>
         flow.value = flow.value.copy(
             guest = true,
-            themeId = if (dark) "graphite-dark" else "porcelain-light",
+            themeId = if (dark) "cobalt-dusk" else "frost-glass",
             stack = listOf(RootScreen.Workspace),
         )
+        vm.screenshotOnboardingSeen = true
         return vm
     }
 
     private fun run(name: String, dark: Boolean, content: @Composable (SymposiumRootViewModel) -> Unit) {
         paparazzi.unsafeUpdateConfig(DeviceConfig(screenWidth = 720, screenHeight = 1600, density = Density.XHIGH))
         val vm = viewModel(dark)
-        val preset = ThemePresets.byId(if (dark) "graphite-dark" else "porcelain-light")
+        val preset = ThemePresets.byId(if (dark) "cobalt-dusk" else "frost-glass")
         paparazzi.snapshot(name = name) {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 SymposiumThemeHost(preset) {

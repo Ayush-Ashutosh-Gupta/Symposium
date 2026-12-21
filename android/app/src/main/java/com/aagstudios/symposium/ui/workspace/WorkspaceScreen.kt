@@ -125,7 +125,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
     var profileOpen by remember { mutableStateOf(false) }
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
-    var onboardingDismissed by remember { mutableStateOf(vm.onboardingSeen()) }
+    var onboardingDismissed by remember { mutableStateOf(vm.onboardingSeen() || vm.screenshotOnboardingSeen) }
     var pendingDelete by remember { mutableStateOf<EntitySummary?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }

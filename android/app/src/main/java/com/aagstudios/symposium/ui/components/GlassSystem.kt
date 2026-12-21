@@ -228,7 +228,7 @@ fun GlassCard(
         Modifier
     }
     Box(modifier = modifier.then(surface).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 18.dp)
+        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 24.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -761,7 +761,7 @@ fun GlassTopBar(
         modifier = modifier.fillMaxWidth(),
         shape = GlassRadii.smallCard,
         strong = true,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

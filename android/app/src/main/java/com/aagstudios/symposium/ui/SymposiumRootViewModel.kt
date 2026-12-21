@@ -219,6 +219,8 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onboardingSeen(): Boolean = settings.onboardingSeen()
+    /** Test hook used by screenshot tests to keep the onboarding overlay off. */
+    var screenshotOnboardingSeen: Boolean = false
 
     fun markOnboardingSeen() {
         settings.setOnboardingSeen(true)

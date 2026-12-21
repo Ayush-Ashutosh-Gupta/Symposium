@@ -35,9 +35,10 @@ class SymposiumScreenshotTest {
         val flow = stateField.get(vm) as MutableStateFlow<RootUiState>
         flow.value = flow.value.copy(
             guest = true,
-            themeId = if (dark) "graphite-dark" else "porcelain-light",
+            themeId = if (dark) "cobalt-dusk" else "frost-glass",
             stack = listOf(screen),
         )
+        vm.screenshotOnboardingSeen = true
         return vm
     }
 

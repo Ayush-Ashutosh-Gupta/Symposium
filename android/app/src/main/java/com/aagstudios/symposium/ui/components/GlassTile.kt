@@ -114,7 +114,7 @@ fun GlassTile(
     }
 
     Box(modifier = modifier.then(base).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 16.dp)
+        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 20.dp)
         Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.14f), shape))
         if (noise) {
             Canvas(modifier = Modifier.fillMaxSize()) {
