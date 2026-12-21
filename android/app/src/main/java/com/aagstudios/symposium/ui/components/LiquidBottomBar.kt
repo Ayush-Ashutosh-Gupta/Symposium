@@ -101,7 +101,7 @@ fun LiquidBottomBar(
         modifier = modifier
             .onGloballyPositioned { barRootX = it.localToRoot(androidx.compose.ui.geometry.Offset.Zero).x }
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 16.dp)
             .navigationBarsPadding()
             .shadow(GlassElevation.raised, shape, ambientColor = c.shadow.copy(alpha = 0.2f), spotColor = c.shadow.copy(alpha = 0.3f))
             .clip(shape)
@@ -185,11 +185,16 @@ fun LiquidBottomBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (selected) 1.12f else 1f,
+                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f),
+                            label = "iconBounce",
+                        )
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.label,
                             tint = if (selected) c.background else c.mutedText,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale },
                         )
                         Text(
                             item.label,

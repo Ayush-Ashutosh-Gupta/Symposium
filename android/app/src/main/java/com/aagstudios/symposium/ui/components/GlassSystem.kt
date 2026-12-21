@@ -94,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aagstudios.symposium.ui.theme.GlassElevation
 import com.aagstudios.symposium.ui.theme.GlassMotion
 import com.aagstudios.symposium.ui.theme.GlassRadii
@@ -203,7 +204,7 @@ fun GlassCard(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null && enabled) 0.985f else 1f,
+        targetValue = if (pressed && onClick != null && enabled) 0.97f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "cardPress",
     )
@@ -233,7 +234,7 @@ fun GlassCard(
     }
     Box(modifier = modifier.height(IntrinsicSize.Min).then(surface).then(clickableModifier)) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
-        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 24.dp)
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 28.dp)
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -248,6 +249,18 @@ fun GlassCard(
                     .background(c.accentSoft, shape),
             )
         }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .zIndex(-1f)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.12f),
+                        0.18f to Color.Transparent,
+                    ),
+                    shape,
+                ),
+        )
         if (edgeLine && !quiet) {
             Box(
                 modifier = Modifier
@@ -310,8 +323,8 @@ fun GlassButton(
     val pressed by interaction.collectIsPressedAsState()
     val interactive = enabled && !loading
     val scale by animateFloatAsState(
-        targetValue = if (pressed && interactive) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+        targetValue = if (pressed && interactive) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "buttonPress",
     )
     // Loading keeps the active look, so the spinner stays readable on the button.
@@ -394,7 +407,7 @@ fun GlassButton(
             }
             Text(text, style = Type.button, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 14.dp)
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 18.dp)
         if (variant == GlassButtonVariant.PRIMARY && active) {
             Box(
                 modifier = Modifier
@@ -552,16 +565,16 @@ fun GlassTextField(
                         Spacer(Modifier.width(10.dp))
                     }
                     Box(modifier = Modifier.weight(1f)) {
+                        inner()
                         if (value.isEmpty() && placeholder.isNotEmpty()) {
                             Text(
                                 placeholder,
-                                style = Type.body,
-                                color = c.mutedText.copy(alpha = 0.68f),
+                                style = Type.body.copy(fontSize = 14.sp),
+                                color = c.mutedText,
                                 maxLines = if (singleLine) 1 else maxLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        inner()
                     }
                     if (trailingGlyph != null && trailingAction != null) {
                         Spacer(Modifier.width(4.dp))
@@ -1281,7 +1294,7 @@ fun GlassBackdropBlur(
 fun StaggeredReveal(
     index: Int = 0,
     baseDelayMillis: Int = 0,
-    stepMillis: Int = 60,
+    stepMillis: Int = 40,
     content: @Composable () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1301,8 +1314,8 @@ fun StaggeredReveal(
         label = "staggerAlpha",
     )
     val animatedOffset by animateDpAsState(
-        targetValue = if (shown) 0.dp else 14.dp,
-        animationSpec = tween(GlassMotion.slowMillis + 40, easing = GlassMotion.EaseOut),
+        targetValue = if (shown) 0.dp else 24.dp,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 320f),
         label = "staggerOffset",
     )
     val alpha = if (reduceMotion) 1f else animatedAlpha

@@ -21,6 +21,7 @@ import com.aagstudios.symposium.ui.profile.SettingsOverlay
 import com.aagstudios.symposium.ui.profile.ThemePickerOverlay
 import com.aagstudios.symposium.ui.theme.SymposiumThemeHost
 import com.aagstudios.symposium.ui.theme.ThemePresets
+import com.aagstudios.symposium.ui.components.AmbientBackground
 import com.aagstudios.symposium.ui.components.LocalReduceMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -61,6 +62,7 @@ class OverlayScreenshotTest {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 SymposiumThemeHost(preset) {
                     Box(Modifier.fillMaxSize()) {
+                        AmbientBackground(modifier = Modifier.fillMaxSize())
                         content(vm)
                     }
                 }

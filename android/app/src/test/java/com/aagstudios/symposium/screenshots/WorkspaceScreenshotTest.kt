@@ -3,12 +3,18 @@ package com.aagstudios.symposium.screenshots
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import com.android.resources.Density
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.aagstudios.symposium.data.EntitySummary
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.RootUiState
+import com.aagstudios.symposium.ui.components.AmbientBackground
+import com.aagstudios.symposium.ui.theme.SymposiumThemeHost
+import com.aagstudios.symposium.ui.theme.ThemePresets
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.components.LocalReduceMotion
 import com.aagstudios.symposium.ui.workspace.WorkspaceScreen
@@ -48,9 +54,15 @@ class WorkspaceScreenshotTest {
     @Test
     fun workspace_empty() {
         val vm = vm()
+        val preset = ThemePresets.byId("cobalt-dusk")
         paparazzi.snapshot(name = "workspace_empty") {
             CompositionLocalProvider(LocalReduceMotion provides true) {
-                WorkspaceScreen(vm = vm)
+                SymposiumThemeHost(preset) {
+                    Box(Modifier.fillMaxSize()) {
+                        AmbientBackground(modifier = Modifier.fillMaxSize())
+                        WorkspaceScreen(vm = vm)
+                    }
+                }
             }
         }
     }
@@ -58,9 +70,15 @@ class WorkspaceScreenshotTest {
     @Test
     fun workspace_seeded() {
         val vm = vm()
+        val preset = ThemePresets.byId("cobalt-dusk")
         paparazzi.snapshot(name = "workspace_seeded") {
             CompositionLocalProvider(LocalReduceMotion provides true) {
-                WorkspaceScreen(vm = vm, seededEntities = seed())
+                SymposiumThemeHost(preset) {
+                    Box(Modifier.fillMaxSize()) {
+                        AmbientBackground(modifier = Modifier.fillMaxSize())
+                        WorkspaceScreen(vm = vm, seededEntities = seed())
+                    }
+                }
             }
         }
     }

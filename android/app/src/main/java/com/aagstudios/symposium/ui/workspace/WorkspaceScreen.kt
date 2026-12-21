@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aagstudios.symposium.core.Dates
 import com.aagstudios.symposium.data.EntitySummary
 import com.aagstudios.symposium.data.EntityTypes
@@ -500,6 +501,7 @@ private fun WorkspaceHeader(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             StatTile(
                 label = "Entries",
@@ -553,19 +555,19 @@ private fun StatTile(
     GlassTile(
         modifier = modifier.wrapContentHeight(),
         quiet = true,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
         elevated = false,
         edgeLine = false,
     ) {
         Text(
             if (numeric != null) animated.toString() else value,
-            style = Type.title,
+            style = Type.title.copy(fontSize = 22.sp, lineHeight = 24.sp),
             color = c.text,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
-        Text(label.uppercase(), style = Type.label, color = c.mutedText, maxLines = 1)
+        Text(label.uppercase(), style = Type.label.copy(fontSize = 10.sp), color = c.mutedText, maxLines = 1)
     }
 }
 

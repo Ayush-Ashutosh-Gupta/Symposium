@@ -117,7 +117,7 @@ private fun LightBackdrop(
     }
 }
 
-/** Cheap drifting glow layer: two soft circles and the base fill, redrawn slowly. */
+/** Cheap drifting glow layer: four soft colour blobs on a deep navy base. */
 @Composable
 private fun PhoneGlow(
     c: SymposiumColors,
@@ -127,7 +127,7 @@ private fun PhoneGlow(
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val reduceMotion = remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     } || com.aagstudios.symposium.ui.components.LocalReduceMotion.current
     var lifecycleVisible by remember { mutableStateOf(true) }
     DisposableEffect(lifecycleOwner) {
@@ -147,21 +147,24 @@ private fun PhoneGlow(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (active) 18000 else 1000000, easing = LinearEasing),
+            animation = tween(if (active) 24000 else 1000000, easing = LinearEasing),
         ),
         label = "phoneGlowPhase",
     )
     Canvas(modifier = modifier) {
-        val period = if (active) phase * (2f * PI.toFloat()) else 0f
         val w = size.width
         val h = size.height
-        drawRect(c.background)
+        val baseTop = if (dark) Color(0xFF0B1324) else Color(0xFFF4F7FC)
+        val baseBottom = if (dark) Color(0xFF050A18) else Color(0xFFEAF0F8)
+        drawRect(Brush.verticalGradient(listOf(baseTop, baseBottom)))
 
-        val blobAlpha = if (dark) 0.34f else 0.20f
+        val period = if (active) phase * (2f * PI.toFloat()) else 0f
+        val blobAlpha = if (dark) 0.30f else 0.16f
         val blobs = listOf(
-            Triple(c.accent.copy(alpha = blobAlpha), Offset(w * (0.18f + 0.05f * sin(period)), h * (0.12f + 0.03f * cos(period))), max(w, h) * 0.62f),
-            Triple(c.entityConnection.copy(alpha = blobAlpha * 0.85f), Offset(w * (0.82f + 0.04f * sin(period + 1.7f)), h * (0.78f + 0.03f * cos(period * 0.9f))), max(w, h) * 0.58f),
-            Triple(c.entitySelfObservation.copy(alpha = blobAlpha * 0.75f), Offset(w * (0.52f + 0.06f * cos(period + 0.9f)), h * (0.46f + 0.04f * sin(period * 1.1f))), max(w, h) * 0.52f),
+            Triple(Color(0xFF2563EB).copy(alpha = blobAlpha), Offset(w * (0.18f + 0.06f * sin(period)), h * (0.14f + 0.04f * cos(period))), max(w, h) * 0.62f),
+            Triple(Color(0xFF06B6D4).copy(alpha = blobAlpha * 0.85f), Offset(w * (0.82f + 0.05f * sin(period + 1.7f)), h * (0.78f + 0.03f * cos(period * 0.9f))), max(w, h) * 0.58f),
+            Triple(Color(0xFF7C3AED).copy(alpha = blobAlpha * 0.75f), Offset(w * (0.52f + 0.07f * cos(period + 0.9f)), h * (0.46f + 0.05f * sin(period * 1.1f))), max(w, h) * 0.52f),
+            Triple(Color(0xFFF59E0B).copy(alpha = blobAlpha * 0.35f), Offset(w * (0.36f + 0.04f * sin(period + 2.4f)), h * (0.62f + 0.03f * cos(period * 0.8f))), max(w, h) * 0.40f),
         )
         blobs.forEach { (color, center, radius) ->
             drawCircle(
@@ -175,10 +178,25 @@ private fun PhoneGlow(
             )
         }
 
+        // Faint dot texture.
+        val dotColor = c.mutedText.copy(alpha = if (dark) 0.18f else 0.12f)
+        val spacing = 26.dp.toPx()
+        var x = spacing * 0.5f
+        var col = 0
+        while (x < w) {
+            var y = spacing * 0.5f
+            while (y < h) {
+                drawCircle(color = dotColor, radius = 1.dp.toPx(), center = Offset(x, y))
+                y += spacing
+            }
+            x += spacing
+            col++
+        }
+
         // Soft vignette for depth.
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, c.background.copy(alpha = 0.38f)),
+                colors = listOf(Color.Transparent, (if (dark) Color.Black else Color.White).copy(alpha = 0.30f)),
                 center = Offset(w * 0.5f, h * 0.5f),
                 radius = max(w, h) * 0.82f,
             ),

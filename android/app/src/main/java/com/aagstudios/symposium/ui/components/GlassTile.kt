@@ -1,6 +1,7 @@
 package com.aagstudios.symposium.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,12 +79,12 @@ fun GlassTile(
     val c = SymposiumTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val elevation = if (elevated) GlassElevation.card else 0.dp
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (pressed && onClick != null && enabled) 0.97f else 1f,
-        animationSpec = tween(GlassMotion.pressMillis),
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "tilePress",
     )
-    val elevation = if (elevated) GlassElevation.card else 0.dp
 
     val base = Modifier
         .scale(scale)
@@ -115,7 +116,7 @@ fun GlassTile(
     }
 
     Box(modifier = modifier.wrapContentHeight().then(base).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 20.dp)
+        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
         Box(Modifier.matchParentSize().background(c.glassTint.copy(alpha = 0.14f), shape))
         if (noise) {
             Canvas(modifier = Modifier.matchParentSize()) {
@@ -152,6 +153,17 @@ fun GlassTile(
                     Brush.horizontalGradient(
                         listOf(Color.Transparent, c.glassHighlight, Color.Transparent),
                     ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.10f),
+                        0.2f to Color.Transparent,
+                    ),
+                    shape,
                 ),
         )
         Column(modifier = Modifier.padding(contentPadding), content = content)

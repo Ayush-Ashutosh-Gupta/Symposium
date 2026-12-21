@@ -3,13 +3,19 @@ package com.aagstudios.symposium.screenshots
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import com.android.resources.Density
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.RootUiState
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
+import com.aagstudios.symposium.ui.components.AmbientBackground
 import com.aagstudios.symposium.ui.components.LocalReduceMotion
+import com.aagstudios.symposium.ui.theme.SymposiumThemeHost
+import com.aagstudios.symposium.ui.theme.ThemePresets
 import com.aagstudios.symposium.ui.playground.PlaygroundScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -33,9 +39,15 @@ class PlaygroundScrollScreenshotTest {
         val flow = field.get(vm) as MutableStateFlow<RootUiState>
         flow.value = flow.value.copy(guest = true, themeId = "cobalt-dusk", stack = listOf(RootScreen.Playground))
         vm.screenshotOnboardingSeen = true
+        val preset = ThemePresets.byId("cobalt-dusk")
         paparazzi.snapshot(name = "playground_scrolled_bottom") {
             CompositionLocalProvider(LocalReduceMotion provides true) {
-                PlaygroundScreen(vm = vm, scrollToBottom = true)
+                SymposiumThemeHost(preset) {
+                    Box(Modifier.fillMaxSize()) {
+                        AmbientBackground(modifier = Modifier.fillMaxSize())
+                        PlaygroundScreen(vm = vm, scrollToBottom = true)
+                    }
+                }
             }
         }
     }

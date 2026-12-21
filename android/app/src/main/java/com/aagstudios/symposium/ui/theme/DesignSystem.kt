@@ -12,11 +12,11 @@ import androidx.compose.ui.unit.dp
  * from drifting into one-off shapes and spacing.
  */
 object GlassRadii {
-    val card = RoundedCornerShape(24.dp)
-    val smallCard = RoundedCornerShape(16.dp)
-    val micro = RoundedCornerShape(10.dp)
-    val control = RoundedCornerShape(12.dp)
-    val field = RoundedCornerShape(12.dp)
+    val card = RoundedCornerShape(28.dp)
+    val smallCard = RoundedCornerShape(20.dp)
+    val micro = RoundedCornerShape(12.dp)
+    val control = RoundedCornerShape(16.dp)
+    val field = RoundedCornerShape(16.dp)
     val pill = RoundedCornerShape(50)
 }
 
