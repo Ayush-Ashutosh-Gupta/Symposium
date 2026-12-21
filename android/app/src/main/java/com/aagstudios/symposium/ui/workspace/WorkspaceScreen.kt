@@ -614,6 +614,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
             placeholder = "Search observations",
             leadingIcon = Icons.Rounded.Search,
             singleLine = true,
+            minHeight = 56.dp,
         )
     }
 

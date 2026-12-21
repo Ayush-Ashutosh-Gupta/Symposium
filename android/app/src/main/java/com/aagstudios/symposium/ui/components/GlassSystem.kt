@@ -527,46 +527,50 @@ fun GlassTextField(
             keyboardActions = keyboardActions,
             modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
             decorationBox = { inner ->
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = minHeight)
-                        .glassSurface(
-                            shape = shape,
-                            strong = focused,
-                            quiet = !focused,
-                            elevated = false,
-                            borderColor = borderColor,
-                        )
-                        .border(1.dp, borderColor, shape)
-                        .padding(
-                            start = 14.dp,
-                            end = if (hasTrailing) 6.dp else 14.dp,
-                            top = if (tightVertical) 5.dp else 12.dp,
-                            bottom = if (tightVertical) 5.dp else 12.dp,
-                        ),
-                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+                        .heightIn(min = minHeight),
                 ) {
-                    GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 14.dp)
-                    Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.12f), shape))
-                    if (leadingIcon != null) {
-                        Icon(leadingIcon, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        inner()
-                        if (value.isEmpty() && placeholder.isNotEmpty()) {
-                            Text(
-                                placeholder,
-                                modifier = Modifier.fillMaxWidth(),
-                                style = Type.body.copy(fontSize = 14.sp),
-                                color = c.mutedText,
-                                maxLines = if (singleLine) 1 else maxLines,
-                                overflow = TextOverflow.Ellipsis,
+                    GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 14.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = minHeight)
+                            .glassSurface(
+                                shape = shape,
+                                strong = focused,
+                                quiet = !focused,
+                                elevated = false,
+                                borderColor = borderColor,
                             )
+                            .border(1.dp, borderColor, shape)
+                            .padding(
+                                start = 14.dp,
+                                end = if (hasTrailing) 6.dp else 14.dp,
+                                top = if (tightVertical) 5.dp else 12.dp,
+                                bottom = if (tightVertical) 5.dp else 12.dp,
+                            ),
+                        verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+                    ) {
+                        if (leadingIcon != null) {
+                            Icon(leadingIcon, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(12.dp))
                         }
-                    }
-                    if (trailingGlyph != null && trailingAction != null) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                                Text(
+                                    placeholder,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    style = Type.body.copy(fontSize = 16.sp),
+                                    color = c.text.copy(alpha = 0.6f),
+                                    maxLines = if (singleLine) 1 else maxLines,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            inner()
+                        }
+                        if (trailingGlyph != null && trailingAction != null) {
                         Spacer(Modifier.width(4.dp))
                         val trailingInteraction = remember { MutableInteractionSource() }
                         Box(
@@ -591,7 +595,8 @@ fun GlassTextField(
                         }
                     }
                 }
-            },
+            }
+        },
         )
         if (error != null) {
             Spacer(Modifier.height(5.dp))

@@ -41,8 +41,8 @@ android {
         applicationId = "com.aagstudios.symposium"
         minSdk = 24
         targetSdk = 37
-        versionCode = 800
-        versionName = "0.8.0"
+        versionCode = 801
+        versionName = "0.8.1"
 
         // Public Supabase URL and anon key only. Never add a service key or an
         // AI provider key here: Symposium-AI is reached through the website route.
