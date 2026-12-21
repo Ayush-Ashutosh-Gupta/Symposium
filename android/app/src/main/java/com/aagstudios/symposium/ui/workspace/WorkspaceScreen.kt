@@ -611,7 +611,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
             label = "SEARCH THIS LIST",
             value = search,
             onValueChange = onSearch,
-            placeholder = "Search observations",
+            placeholder = "Title, note or tag…",
             leadingIcon = Icons.Rounded.Search,
             singleLine = true,
             minHeight = 56.dp,
