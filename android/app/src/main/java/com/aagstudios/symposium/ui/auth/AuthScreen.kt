@@ -326,7 +326,7 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
                 subtitle = topSubtitle,
                 onBack = { if (!busy) setMode(AuthMode.WELCOME) },
             )
-            GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassTile(modifier = Modifier.fillMaxWidth(), elevated = true) {
                 GlassSectionHeader(
                     eyebrow = if (current == AuthMode.FORGOT) "ACCOUNT EMAIL" else "ACCOUNT",
                     title = cardTitle,

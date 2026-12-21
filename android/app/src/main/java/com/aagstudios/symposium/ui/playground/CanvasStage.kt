@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.aagstudios.symposium.ui.components.RoundIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -383,7 +383,9 @@ fun CanvasStage(
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            IconButton(
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Rounded.Undo,
+                contentDescription = "Undo canvas move",
                 enabled = history.canUndo() && historyRevision >= 0,
                 onClick = {
                     history.undo()?.let {
@@ -392,10 +394,11 @@ fun CanvasStage(
                         historyRevision++
                     }
                 },
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo canvas move")
-            }
-            IconButton(
+                size = 36.dp,
+            )
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Rounded.Redo,
+                contentDescription = "Redo canvas move",
                 enabled = history.canRedo() && historyRevision >= 0,
                 onClick = {
                     history.redo()?.let {
@@ -404,9 +407,8 @@ fun CanvasStage(
                         historyRevision++
                     }
                 },
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo canvas move")
-            }
+                size = 36.dp,
+            )
         }
     }
 }

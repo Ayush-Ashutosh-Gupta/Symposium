@@ -35,6 +35,7 @@ import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassButton
 import com.aagstudios.symposium.ui.components.GlassButtonVariant
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassProgressBar
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
@@ -137,7 +138,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                 Spacer(Modifier.height(14.dp))
             }
 
-            GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+            GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
                 GlassSectionHeader(
                     eyebrow = if (guest) "LOCAL OBSERVATION" else "OBSERVATION NOTES",
                     title = "What are you noticing?",
@@ -252,7 +253,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
 @Composable
 private fun ActiveJobPanel(job: ObservationJob, onRetry: () -> Unit, onDismiss: () -> Unit) {
     val c = SymposiumTheme.colors
-    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
         GlassSectionHeader(
             eyebrow = when (job.status) {
                 JobStatus.RUNNING -> "WORKING ON IT"

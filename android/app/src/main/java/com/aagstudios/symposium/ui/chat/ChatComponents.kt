@@ -37,6 +37,7 @@ import com.aagstudios.symposium.domain.ChatMessage
 import com.aagstudios.symposium.domain.ChatRole
 import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.LoadingIndicator
@@ -80,17 +81,19 @@ fun ChatBubble(message: ChatMessage, modifier: Modifier = Modifier) {
                     }
                 }
             } else {
-                Box(
-                    modifier = Modifier
-                        .combinedClickable(
-                            onClick = {},
-                            onLongClick = { clipboard.setText(AnnotatedString(message.content)) },
-                        )
-                        .clip(GlassRadii.smallCard)
-                        .background(c.accent, GlassRadii.smallCard)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                GlassTile(
+                    modifier = Modifier.combinedClickable(
+                        onClick = {},
+                        onLongClick = { clipboard.setText(AnnotatedString(message.content)) },
+                    ),
+                    shape = GlassRadii.smallCard,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    elevated = false,
+                    edgeLine = false,
+                    borderColor = c.accent,
+                    shimmer = false,
                 ) {
-                    Text(message.content, style = Type.body, color = c.background)
+                    Text(message.content, style = Type.body, color = c.text)
                 }
             }
         }

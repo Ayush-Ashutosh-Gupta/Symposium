@@ -65,6 +65,7 @@ import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.BulletList
 import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassShapeSmall
@@ -243,7 +244,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                 val tags = remember(rec.id, rec.contentJson) { EntityContent.tagsFromContent(content) }
 
                 // Title block.
-                GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
@@ -319,7 +320,7 @@ fun DetailScreen(vm: SymposiumRootViewModel, entityId: String) {
                 }
 
                 Spacer(Modifier.height(18.dp))
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     quiet = true,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
@@ -419,7 +420,7 @@ private fun SourcesSection(sources: List<SourceDraft>, onOpenUrl: (String) -> Un
     Spacer(Modifier.height(8.dp))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (source in sources) {
-            GlassCard(
+            GlassTile(
                 modifier = Modifier.fillMaxWidth(),
                 shape = com.aagstudios.symposium.ui.theme.GlassRadii.smallCard,
                 quiet = true,
@@ -449,7 +450,7 @@ private fun SourcesSection(sources: List<SourceDraft>, onOpenUrl: (String) -> Un
 @Composable
 private fun Stage1Card(stage1: Stage1Draft, sources: List<SourceDraft>, onOpenUrl: (String) -> Unit) {
     val c = SymposiumTheme.colors
-    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
         GlassSectionHeader(eyebrow = "STAGE 1", title = "Visible notes")
         Spacer(Modifier.height(14.dp))
         TextSection("HOOK", stage1.hook)
@@ -473,7 +474,7 @@ private fun Stage2Card(
 ) {
     val c = SymposiumTheme.colors
     if (!hasStage2) {
-        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -483,7 +484,7 @@ private fun Stage2Card(
         return
     }
     if (!revealed || stage2 == null) {
-        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
             GlassSectionHeader(
                 eyebrow = "STAGE 2 · LOCKED",
                 title = "Deeper history and review",
@@ -513,7 +514,7 @@ private fun Stage2Card(
         return
     }
 
-    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
         GlassSectionHeader(eyebrow = "STAGE 2", title = "Revealed review")
         Spacer(Modifier.height(14.dp))
         if (!stage2.hasAnyContent()) {

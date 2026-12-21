@@ -38,6 +38,7 @@ import com.aagstudios.symposium.domain.BackgroundStyles
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
@@ -84,7 +85,7 @@ fun SettingsOverlay(
 
         GlassSectionHeader(eyebrow = "NOTIFICATIONS")
         Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = Modifier.fillMaxWidth(), shape = GlassRadii.smallCard, quiet = true, contentPadding = PaddingValues(12.dp), elevated = false, edgeLine = false) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), shape = GlassRadii.smallCard, quiet = true, contentPadding = PaddingValues(12.dp), elevated = false, edgeLine = false) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Notifications", style = Type.bodyStrong, color = c.text)
@@ -116,7 +117,7 @@ fun SettingsOverlay(
                 val accent = Color(Oklch.toArgb(preset.tokens.accent))
                 val text = Color(Oklch.toArgb(preset.tokens.text))
                 val surface = Color(Oklch.toArgb(preset.tokens.surfaceRaised))
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     shape = GlassRadii.smallCard,
                     strong = selected,
@@ -172,7 +173,7 @@ fun SettingsOverlay(
         Spacer(Modifier.height(16.dp))
         GlassSectionHeader(eyebrow = "ABOUT")
         Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = Modifier.fillMaxWidth(), shape = GlassRadii.smallCard, quiet = true, contentPadding = PaddingValues(12.dp), elevated = false, edgeLine = false) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), shape = GlassRadii.smallCard, quiet = true, contentPadding = PaddingValues(12.dp), elevated = false, edgeLine = false) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Symposium", style = Type.bodyStrong, color = c.text)
                 Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = Type.small, color = c.mutedText)
@@ -183,7 +184,7 @@ fun SettingsOverlay(
         Spacer(Modifier.height(16.dp))
         GlassSectionHeader(eyebrow = "LICENCE")
         Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = Modifier.fillMaxWidth(), shape = GlassRadii.smallCard, quiet = true, contentPadding = PaddingValues(12.dp), elevated = false, edgeLine = false) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), shape = GlassRadii.smallCard, quiet = true, contentPadding = PaddingValues(12.dp), elevated = false, edgeLine = false) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

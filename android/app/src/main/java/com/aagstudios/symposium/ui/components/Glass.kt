@@ -123,6 +123,7 @@ fun RoundIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     tint: Color? = null,
+    enabled: Boolean = true,
 ) {
     GlassIconButton(
         icon = icon,
@@ -131,6 +132,7 @@ fun RoundIconButton(
         modifier = modifier,
         size = size,
         tint = tint,
+        enabled = enabled,
     )
 }
 

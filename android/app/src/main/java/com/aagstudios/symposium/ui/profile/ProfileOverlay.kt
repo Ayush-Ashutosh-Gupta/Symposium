@@ -40,6 +40,7 @@ import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.CrystalTitleCard
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
@@ -244,7 +245,7 @@ fun ThemePickerOverlay(
                 val accent = Color(Oklch.toArgb(preset.tokens.accent))
                 val text = Color(Oklch.toArgb(preset.tokens.text))
                 val surface = Color(Oklch.toArgb(preset.tokens.surfaceRaised))
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     shape = GlassRadii.smallCard,
                     strong = selected,
