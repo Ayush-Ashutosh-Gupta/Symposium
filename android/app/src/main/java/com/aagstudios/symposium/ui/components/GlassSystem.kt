@@ -122,9 +122,9 @@ private fun Modifier.glassSurface(
     }
     val wash = c.text.copy(alpha = if (strong) 0.08f else if (quiet) 0.05f else 0.06f)
     val tint = when {
-        strong -> c.glassTint.copy(alpha = min(1f, (c.glassTint.alpha + 0.06f).coerceAtLeast(0.82f)))
-        quiet -> c.glassTint.copy(alpha = (c.glassTint.alpha * 0.96f).coerceAtLeast(0.72f))
-        else -> c.glassTint.copy(alpha = c.glassTint.alpha.coerceAtLeast(0.78f))
+        strong -> c.glassTint.copy(alpha = 0.18f)
+        quiet -> c.glassTint.copy(alpha = 0.12f)
+        else -> c.glassTint.copy(alpha = 0.16f)
     }
     val edge = borderColor ?: when {
         strong -> c.borderStrong.copy(alpha = min(1f, c.borderStrong.alpha + 0.08f))
@@ -227,35 +227,17 @@ fun GlassCard(
     } else {
         Modifier
     }
-    val backdropLayer = LocalBackdropLayer.current
-    val backdropSize = LocalBackdropSize.current
-    var cardPosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     Box(modifier = modifier.then(surface).then(clickableModifier)) {
-        if (backdropLayer != null) {
-            Canvas(
-                modifier = Modifier
-                    .matchParentSize()
-                    .onGloballyPositioned { cardPosition = it.localToRoot(androidx.compose.ui.geometry.Offset.Zero) }
-                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(16.dp) else Modifier),
-            ) {
-                if (cardPosition != androidx.compose.ui.geometry.Offset.Zero && backdropSize != IntSize.Zero) {
-                    val canvas = drawContext.canvas
-                    canvas.save()
-                    canvas.translate(-cardPosition.x, -cardPosition.y)
-                    drawLayer(backdropLayer)
-                    canvas.restore()
-                }
-            }
-        }
+        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 18.dp)
         Box(
             modifier = Modifier
-                .matchParentSize()
-                .background(c.glassTint.copy(alpha = 0.55f), shape),
+                .fillMaxSize()
+                .background(c.glassTint.copy(alpha = 0.16f), shape),
         )
         if (highlighted) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
+                    .fillMaxSize()
                     .background(c.accentSoft, shape),
             )
         }
@@ -375,30 +357,42 @@ fun GlassButton(
         GlassButtonVariant.PRIMARY -> c.background.copy(alpha = 0.22f)
         else -> c.accent.copy(alpha = 0.16f)
     }
-    Row(
+    Box(
         modifier = modifier
             .scale(scale)
             .heightIn(min = minHeight)
-            .then(background)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(color = rippleColor),
-                enabled = interactive,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .then(background),
+        contentAlignment = Alignment.Center,
     ) {
-        if (loading) {
-            LoadingIndicator(color = fg, size = 17.dp)
-            Spacer(Modifier.width(10.dp))
-        } else if (icon != null) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 14.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(c.glassTint.copy(alpha = 0.12f), shape),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interaction,
+                    indication = ripple(color = rippleColor),
+                    enabled = interactive,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (loading) {
+                LoadingIndicator(color = fg, size = 17.dp)
+                Spacer(Modifier.width(10.dp))
+            } else if (icon != null) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, style = Type.button, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(text, style = Type.button, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -439,6 +433,8 @@ fun GlassIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 12.dp)
+        Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.10f), CircleShape))
         Icon(
             icon,
             contentDescription = contentDescription,
@@ -533,6 +529,8 @@ fun GlassTextField(
                         ),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 ) {
+                    GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 14.dp)
+                    Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.12f), shape))
                     if (leadingIcon != null) {
                         Icon(leadingIcon, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
@@ -668,6 +666,10 @@ fun GlassChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
+        if (!selected) {
+            GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 12.dp)
+            Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.10f), shape))
+        }
         if (icon != null && !iconAtEnd) {
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
@@ -1228,3 +1230,28 @@ internal fun LoadingIndicator(color: Color, size: Dp) {
 
 val LocalBackdropLayer = staticCompositionLocalOf<GraphicsLayer?> { null }
 val LocalBackdropSize = staticCompositionLocalOf { IntSize.Zero }
+
+@Composable
+fun GlassBackdropBlur(
+    modifier: Modifier = Modifier,
+    blurRadius: Dp = 16.dp,
+) {
+    val backdropLayer = LocalBackdropLayer.current
+    val backdropSize = LocalBackdropSize.current
+    var position by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    if (backdropLayer != null) {
+        Canvas(
+            modifier = modifier
+                .onGloballyPositioned { position = it.localToRoot(androidx.compose.ui.geometry.Offset.Zero) }
+                .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(blurRadius) else Modifier),
+        ) {
+            if (position != androidx.compose.ui.geometry.Offset.Zero && backdropSize != IntSize.Zero) {
+                val canvas = drawContext.canvas
+                canvas.save()
+                canvas.translate(-position.x, -position.y)
+                drawLayer(backdropLayer)
+                canvas.restore()
+            }
+        }
+    }
+}

@@ -113,26 +113,9 @@ fun GlassTile(
         Modifier
     }
 
-    val backdropLayer = LocalBackdropLayer.current
-    val backdropSize = LocalBackdropSize.current
-    var tilePosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     Box(modifier = modifier.then(base).then(clickableModifier)) {
-        if (backdropLayer != null) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onGloballyPositioned { tilePosition = it.localToRoot(androidx.compose.ui.geometry.Offset.Zero) }
-                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(16.dp) else Modifier),
-            ) {
-                if (tilePosition != androidx.compose.ui.geometry.Offset.Zero && backdropSize != IntSize.Zero) {
-                    val canvas = drawContext.canvas
-                    canvas.save()
-                    canvas.translate(-tilePosition.x, -tilePosition.y)
-                    drawLayer(backdropLayer)
-                    canvas.restore()
-                }
-            }
-        }
+        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 16.dp)
+        Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.14f), shape))
         if (noise) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val dot = c.mutedText.copy(alpha = 0.05f)
