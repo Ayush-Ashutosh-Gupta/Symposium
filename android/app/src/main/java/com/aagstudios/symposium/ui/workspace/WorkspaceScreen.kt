@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,7 @@ import com.aagstudios.symposium.ui.profile.OnboardingOverlay
 import com.aagstudios.symposium.ui.profile.ProfileOverlay
 import com.aagstudios.symposium.ui.profile.SettingsOverlay
 import com.aagstudios.symposium.ui.profile.ThemePickerOverlay
+import com.aagstudios.symposium.ui.theme.GlassMotion
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.ui.theme.entityColorFor
@@ -535,6 +537,8 @@ private fun StatTile(
     modifier: Modifier = Modifier,
 ) {
     val c = SymposiumTheme.colors
+    val numeric = value.toIntOrNull()
+    val animated by animateIntAsState(targetValue = numeric ?: 0, animationSpec = androidx.compose.animation.core.tween(700, easing = GlassMotion.EaseOut), label = "statCount")
     GlassTile(
         modifier = modifier,
         quiet = true,
@@ -545,7 +549,7 @@ private fun StatTile(
         Text(label.uppercase(), style = Type.label, color = c.mutedText, maxLines = 1)
         Spacer(Modifier.height(4.dp))
         Text(
-            value,
+            if (numeric != null) animated.toString() else value,
             style = Type.body,
             color = c.text,
             maxLines = 2,

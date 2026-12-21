@@ -39,8 +39,8 @@ object GlassSizes {
 }
 
 object GlassElevation {
-    val card = 6.dp
-    val raised = 12.dp
+    val card = 10.dp
+    val raised = 18.dp
     val dialog = 20.dp
 }
 

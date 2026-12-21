@@ -21,8 +21,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import android.os.Build
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,12 +78,18 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                     .fillMaxSize()
                     .background(SymposiumTheme.colors.background),
             ) {
-                AmbientBackground(
-                    modifier = Modifier.fillMaxSize(),
-                    deviceClass = deviceClass,
-                    pattern = pattern,
-                )
-                LiquidBubbles(modifier = Modifier.fillMaxSize())
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(12.dp) else Modifier),
+                ) {
+                    AmbientBackground(
+                        modifier = Modifier.fillMaxSize(),
+                        deviceClass = deviceClass,
+                        pattern = pattern,
+                    )
+                    LiquidBubbles(modifier = Modifier.fillMaxSize())
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

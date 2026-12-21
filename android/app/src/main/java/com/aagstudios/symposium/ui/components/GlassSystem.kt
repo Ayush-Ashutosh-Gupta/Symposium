@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -125,6 +126,16 @@ private fun Modifier.glassSurface(
         strong -> GlassElevation.raised
         else -> GlassElevation.card
     }
+    // Thick rim: bright top-left edge, dark bottom-right edge.
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            c.glassHighlight.copy(alpha = min(1f, c.glassHighlight.alpha + 0.22f)),
+            c.glassHighlight.copy(alpha = c.glassHighlight.alpha * 0.35f),
+            c.shadow.copy(alpha = 0.28f),
+        ),
+        start = Offset(0f, 0f),
+        end = Offset(1000f, 1000f),
+    )
     var base = this
     if (elevation > 0.dp) {
         base = base.shadow(
@@ -155,7 +166,7 @@ private fun Modifier.glassSurface(
             Brush.verticalGradient(0.72f to Color.Transparent, 1f to c.shadow.copy(alpha = 0.18f)),
             shape,
         )
-        .border(if (strong) 1.5.dp else 1.dp, edge, shape)
+        .border(if (strong) 1.5.dp else 1.2.dp, rimBrush, shape)
 }
 
 @Composable
@@ -179,7 +190,7 @@ fun GlassCard(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && onClick != null && enabled) 0.985f else 1f,
-        animationSpec = tween(GlassMotion.pressMillis),
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "cardPress",
     )
     val surface = Modifier
@@ -277,8 +288,8 @@ fun GlassButton(
     val pressed by interaction.collectIsPressedAsState()
     val interactive = enabled && !loading
     val scale by animateFloatAsState(
-        targetValue = if (pressed && interactive) 0.97f else 1f,
-        animationSpec = tween(GlassMotion.pressMillis),
+        targetValue = if (pressed && interactive) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
         label = "buttonPress",
     )
     // Loading keeps the active look, so the spinner stays readable on the button.
@@ -756,8 +767,8 @@ fun GlassTabBar(
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             val scale by animateFloatAsState(
-                targetValue = if (pressed) 0.96f else 1f,
-                animationSpec = tween(GlassMotion.pressMillis),
+                targetValue = if (pressed) 0.96f else if (selected) 1.06f else 1f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f),
                 label = "tabPress",
             )
             val background by androidx.compose.animation.animateColorAsState(
