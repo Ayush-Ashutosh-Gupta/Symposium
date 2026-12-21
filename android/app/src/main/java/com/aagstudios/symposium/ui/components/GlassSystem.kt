@@ -111,9 +111,9 @@ private fun Modifier.glassSurface(
     }
     val wash = c.text.copy(alpha = if (strong) 0.08f else if (quiet) 0.05f else 0.06f)
     val tint = when {
-        strong -> c.glassTint.copy(alpha = min(1f, c.glassTint.alpha + 0.06f))
-        quiet -> c.glassTint.copy(alpha = (c.glassTint.alpha * 0.94f).coerceAtLeast(0.5f))
-        else -> c.glassTint
+        strong -> c.glassTint.copy(alpha = min(1f, (c.glassTint.alpha + 0.06f).coerceAtLeast(0.82f)))
+        quiet -> c.glassTint.copy(alpha = (c.glassTint.alpha * 0.96f).coerceAtLeast(0.72f))
+        else -> c.glassTint.copy(alpha = c.glassTint.alpha.coerceAtLeast(0.78f))
     }
     val edge = borderColor ?: when {
         strong -> c.borderStrong.copy(alpha = min(1f, c.borderStrong.alpha + 0.08f))
@@ -140,7 +140,19 @@ private fun Modifier.glassSurface(
         .background(tint, shape)
         .background(Brush.linearGradient(listOf(wash, Color.Transparent)), shape)
         .background(
+            Brush.radialGradient(
+                colors = listOf(c.accentSoft.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(0f, 0f),
+                radius = 520f,
+            ),
+            shape,
+        )
+        .background(
             Brush.verticalGradient(0f to top, 0.58f to Color.Transparent, 1f to Color.Transparent),
+            shape,
+        )
+        .background(
+            Brush.verticalGradient(0.72f to Color.Transparent, 1f to c.shadow.copy(alpha = 0.18f)),
             shape,
         )
         .border(if (strong) 1.5.dp else 1.dp, edge, shape)

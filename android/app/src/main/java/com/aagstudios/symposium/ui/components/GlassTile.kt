@@ -80,6 +80,14 @@ fun GlassTile(
         .clip(shape)
         .background(c.glassTint, shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.05f), Color.Transparent)), shape)
+        .background(
+            Brush.radialGradient(
+                colors = listOf(c.accentSoft.copy(alpha = 0.14f), Color.Transparent),
+                center = Offset(0f, 0f),
+                radius = 360f,
+            ),
+            shape,
+        )
         .background(Brush.verticalGradient(0f to c.glassHighlight, 0.45f to Color.Transparent, 1f to Color.Transparent), shape)
         .border(1.dp, c.border.copy(alpha = c.border.alpha * 0.9f), shape)
 

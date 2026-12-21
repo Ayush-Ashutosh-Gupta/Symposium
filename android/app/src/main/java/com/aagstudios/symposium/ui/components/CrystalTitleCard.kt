@@ -76,6 +76,14 @@ fun CrystalTitleCard(
         .clip(shape)
         .background(c.glassTint.copy(alpha = (c.glassTint.alpha + 0.05f).coerceAtMost(0.96f)), shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.07f), Color.Transparent)), shape)
+        .background(
+            Brush.radialGradient(
+                colors = listOf(c.accentSoft.copy(alpha = 0.18f), Color.Transparent),
+                center = Offset(0f, 0f),
+                radius = 420f,
+            ),
+            shape,
+        )
         .background(Brush.verticalGradient(0f to c.glassHighlight.copy(alpha = 0.9f), 0.55f to Color.Transparent, 1f to Color.Transparent), shape)
         .border(1.5.dp, c.borderStrong.copy(alpha = (c.borderStrong.alpha + 0.12f).coerceAtMost(1f)), shape)
 
@@ -92,12 +100,18 @@ fun CrystalTitleCard(
 
     Box(modifier = modifier.then(base).then(clickableModifier)) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val x = size.width * (streak * 1.4f - 0.2f)
+            val x = size.width * (streak * 1.35f - 0.18f)
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, c.glassHighlight.copy(alpha = 0.22f), Color.Transparent),
+                    colors = listOf(
+                        Color.Transparent,
+                        c.glassHighlight.copy(alpha = 0.04f),
+                        c.glassHighlight.copy(alpha = 0.18f),
+                        c.glassHighlight.copy(alpha = 0.05f),
+                        Color.Transparent,
+                    ),
                     start = Offset(x, 0f),
-                    end = Offset(x + size.width * 0.32f, size.height),
+                    end = Offset(x + size.width * 0.34f, size.height),
                 ),
             )
         }

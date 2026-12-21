@@ -43,6 +43,7 @@ fun LiquidBubbles(
     count: Int = -1,
     enabled: Boolean = true,
     visible: Boolean = true,
+    scrollOffset: Float = 0f,
 ) {
     val c = SymposiumTheme.colors
     val deviceClass = LocalDeviceClass.current
@@ -96,13 +97,15 @@ fun LiquidBubbles(
             val seed = (i + 1) * 127
             val rx = pseudo(seed)
             val ry = pseudo(seed + 31)
-            val rScale = 0.7f + pseudo(seed + 71) * 0.65f
+            val rScale = 0.55f + pseudo(seed + 71) * 0.95f
             val radius = baseRadius * rScale
-            val driftX = if (reduceMotion) 0f else sin(phase * 2f * Math.PI.toFloat() + i) * (radius * 0.35f)
-            val driftY = if (reduceMotion) 0f else cos(phase * 2f * Math.PI.toFloat() * 0.7f + i * 1.3f) * (radius * 0.28f)
+            val speed = 0.65f + pseudo(seed + 101) * 0.85f
+            val driftX = if (reduceMotion) 0f else sin(phase * 2f * Math.PI.toFloat() * speed + i * 1.7f) * (radius * 0.42f)
+            val driftY = if (reduceMotion) 0f else cos(phase * 2f * Math.PI.toFloat() * speed * 0.73f + i * 2.1f) * (radius * 0.34f)
+            val parallaxY = scrollOffset * 0.06f * (0.7f + pseudo(seed + 131) * 0.6f)
             val center = Offset(
-                w * (0.12f + rx * 0.76f) + driftX,
-                h * (0.12f + ry * 0.76f) + driftY,
+                w * (0.1f + rx * 0.8f) + driftX,
+                h * (0.1f + ry * 0.8f) + driftY + parallaxY,
             )
             val tint = c.accent.copy(alpha = if (dark) 0.16f else 0.10f)
             drawCircle(
@@ -114,14 +117,16 @@ fun LiquidBubbles(
                 radius = radius,
                 center = center,
             )
+            val highlightDriftX = if (reduceMotion) 0f else sin(phase * 2f * Math.PI.toFloat() * speed * 1.2f + i) * (radius * 0.12f)
+            val highlightDriftY = if (reduceMotion) 0f else cos(phase * 2f * Math.PI.toFloat() * speed * 0.9f + i * 1.4f) * (radius * 0.1f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(c.glassHighlight.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(center.x - radius * 0.25f, center.y - radius * 0.3f),
-                    radius = radius * 0.55f,
+                    colors = listOf(c.glassHighlight.copy(alpha = 0.24f), Color.Transparent),
+                    center = Offset(center.x - radius * 0.22f + highlightDriftX, center.y - radius * 0.28f + highlightDriftY),
+                    radius = radius * 0.58f,
                 ),
-                radius = radius * 0.55f,
-                center = Offset(center.x - radius * 0.25f, center.y - radius * 0.3f),
+                radius = radius * 0.58f,
+                center = Offset(center.x - radius * 0.22f + highlightDriftX, center.y - radius * 0.28f + highlightDriftY),
             )
             drawCircle(
                 color = c.glassHighlight.copy(alpha = 0.28f),
