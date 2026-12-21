@@ -31,6 +31,7 @@ import com.aagstudios.symposium.ui.auth.AuthScreen
 import com.aagstudios.symposium.ui.chat.GuideChatScreen
 import com.aagstudios.symposium.ui.chat.HelperChatScreen
 import com.aagstudios.symposium.ui.components.AmbientBackground
+import com.aagstudios.symposium.ui.components.LiquidBubbles
 import com.aagstudios.symposium.ui.components.LocalDeviceClass
 import com.aagstudios.symposium.ui.components.rememberDeviceClass
 import com.aagstudios.symposium.ui.detail.DetailScreen
@@ -79,6 +80,7 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                     deviceClass = deviceClass,
                     pattern = pattern,
                 )
+                LiquidBubbles(modifier = Modifier.fillMaxSize())
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

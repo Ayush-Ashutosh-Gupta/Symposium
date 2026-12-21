@@ -63,7 +63,9 @@ import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassButton
 import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import com.aagstudios.symposium.ui.components.CrystalTitleCard
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassReveal
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassTextField
@@ -185,37 +187,16 @@ fun AuthScreen(vm: SymposiumRootViewModel) {
             verticalArrangement = Arrangement.Center,
         ) {
             GlassReveal(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(c.accentSoft, CircleShape)
-                            .border(1.dp, c.borderStrong, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(c.accent),
-                        )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text("SYMPOSIUM · PERSONAL THINKING", style = Type.label, color = c.accent)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Think clearly.\nKeep what you notice.", style = Type.display, color = c.text)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "A calm workspace for observations, questions and the ideas that connect them.",
-                        style = Type.body,
-                        color = c.mutedText,
-                    )
-                }
+                CrystalTitleCard(
+                    eyebrow = "SYMPOSIUM · PERSONAL THINKING",
+                    title = "Think clearly.\nKeep what you notice.",
+                    subtitle = "A calm workspace for observations, questions and the ideas that connect them.",
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             Spacer(Modifier.height(22.dp))
             GlassReveal(modifier = Modifier.fillMaxWidth(), delayMillis = 70) {
-                GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                GlassTile(modifier = Modifier.fillMaxWidth(), elevated = true) {
                     Text("NO ACCOUNT NEEDED", style = Type.label, color = c.accent)
                     Spacer(Modifier.height(6.dp))
                     Text("Start in guest mode", style = Type.title, color = c.text)

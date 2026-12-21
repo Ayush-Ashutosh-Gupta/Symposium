@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -14,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,6 +72,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -149,11 +152,12 @@ fun GlassCard(
     shape: RoundedCornerShape = GlassRadii.card,
     strong: Boolean = false,
     quiet: Boolean = false,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    contentPadding: PaddingValues = PaddingValues(24.dp),
     elevated: Boolean = true,
     edgeLine: Boolean = true,
     highlighted: Boolean = false,
     borderColor: Color? = null,
+    shimmer: Boolean = false,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
@@ -214,6 +218,30 @@ fun GlassCard(
                             ),
                         ),
                     ),
+            )
+        }
+        if (shimmer) {
+            GlassShimmerOverlay(shape = shape)
+        }
+    }
+}
+
+@Composable
+private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(160)
+        progress.animateTo(1f, animationSpec = tween(900, easing = GlassMotion.EaseOut))
+    }
+    if (progress.value < 1f) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val x = size.width * (progress.value * 1.6f - 0.3f)
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.08f), Color.Transparent),
+                    start = Offset(x, 0f),
+                    end = Offset(x + size.width * 0.3f, size.height),
+                ),
             )
         }
     }

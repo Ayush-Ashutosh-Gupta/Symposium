@@ -38,6 +38,7 @@ import com.aagstudios.symposium.domain.BackgroundStyles
 import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.CrystalTitleCard
 import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
@@ -83,6 +84,14 @@ fun ProfileOverlay(
     }
 
     GlassDialog(onDismissRequest = onClose) {
+        CrystalTitleCard(
+            eyebrow = if (guest) "PROFILE · GUEST" else "PROFILE · ACCOUNT",
+            title = if (name.isNotEmpty()) name else "Your profile",
+            subtitle = if (email.isNotEmpty()) email else null,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(20.dp),
+        )
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -203,13 +212,16 @@ fun ThemePickerOverlay(
     val presets = ThemePresets.all
 
     GlassDialog(onDismissRequest = onClose, maxWidth = 480.dp) {
+        CrystalTitleCard(
+            eyebrow = "APPEARANCE",
+            title = "Theme",
+            subtitle = "Same 12 themes as the website",
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(20.dp),
+        )
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Top) {
-            GlassSectionHeader(
-                eyebrow = "APPEARANCE",
-                title = "Theme",
-                subtitle = "Same 12 themes as the website",
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             RoundIconButton(
                 icon = Icons.Rounded.Close,

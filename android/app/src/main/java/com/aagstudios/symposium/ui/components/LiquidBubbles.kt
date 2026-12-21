@@ -1,0 +1,139 @@
+package com.aagstudios.symposium.ui.components
+
+import android.provider.Settings
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.aagstudios.symposium.domain.DeviceClass
+import com.aagstudios.symposium.ui.components.LocalDeviceClass
+import com.aagstudios.symposium.ui.theme.SymposiumTheme
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Soft glass bubbles that drift behind a screen.
+ *
+ * They use a small count and cheap circle layers, so they stay light on
+ * phones. Motion pauses when the screen is not visible and stops when the
+ * system asks to reduce motion.
+ */
+@Composable
+fun LiquidBubbles(
+    modifier: Modifier = Modifier,
+    count: Int = -1,
+    enabled: Boolean = true,
+    visible: Boolean = true,
+) {
+    val c = SymposiumTheme.colors
+    val deviceClass = LocalDeviceClass.current
+    val resolvedCount = if (count > 0) count else when (deviceClass) {
+        DeviceClass.PHONE -> 4
+        DeviceClass.TABLET -> 6
+        DeviceClass.DESKTOP -> 8
+    }
+
+    val context = LocalContext.current
+    val reduceMotion = remember(context) {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleVisible by remember { androidx.compose.runtime.mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            lifecycleVisible = when (event) {
+                Lifecycle.Event.ON_CREATE,
+                Lifecycle.Event.ON_START,
+                Lifecycle.Event.ON_RESUME -> true
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP,
+                Lifecycle.Event.ON_DESTROY -> false
+                else -> lifecycleVisible
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val dark = SymposiumTheme.isDark
+    val active = enabled && visible && lifecycleVisible
+    val transition = rememberInfiniteTransition(label = "liquidBubbles")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (active && !reduceMotion) 24000 else 1000000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "liquidBubblesPhase",
+    )
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val baseRadius = min(w, h) * 0.11f
+        for (i in 0 until resolvedCount) {
+            val seed = (i + 1) * 127
+            val rx = pseudo(seed)
+            val ry = pseudo(seed + 31)
+            val rScale = 0.7f + pseudo(seed + 71) * 0.65f
+            val radius = baseRadius * rScale
+            val driftX = if (reduceMotion) 0f else sin(phase * 2f * Math.PI.toFloat() + i) * (radius * 0.35f)
+            val driftY = if (reduceMotion) 0f else cos(phase * 2f * Math.PI.toFloat() * 0.7f + i * 1.3f) * (radius * 0.28f)
+            val center = Offset(
+                w * (0.12f + rx * 0.76f) + driftX,
+                h * (0.12f + ry * 0.76f) + driftY,
+            )
+            val tint = c.accent.copy(alpha = if (dark) 0.16f else 0.10f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(tint, tint.copy(alpha = tint.alpha * 0.35f), Color.Transparent),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(c.glassHighlight.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(center.x - radius * 0.25f, center.y - radius * 0.3f),
+                    radius = radius * 0.55f,
+                ),
+                radius = radius * 0.55f,
+                center = Offset(center.x - radius * 0.25f, center.y - radius * 0.3f),
+            )
+            drawCircle(
+                color = c.glassHighlight.copy(alpha = 0.28f),
+                radius = radius,
+                center = center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f),
+            )
+        }
+    }
+}
+
+private fun pseudo(index: Int): Float {
+    val value = kotlin.math.sin(index * 12.9898f) * 43758.5453f
+    return value - kotlin.math.floor(value)
+}

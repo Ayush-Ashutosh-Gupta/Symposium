@@ -48,6 +48,7 @@ import com.aagstudios.symposium.domain.PlaygroundBoard
 import com.aagstudios.symposium.domain.PlaygroundRules
 import com.aagstudios.symposium.domain.PlaygroundStats
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassEmptyState
 import com.aagstudios.symposium.ui.components.GlassPill
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
@@ -103,7 +104,7 @@ fun PlaygroundBoardSection(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
             GlassSectionHeader(
                 eyebrow = "PLAYGROUND · LAB",
                 title = "Your private practice board",
@@ -111,7 +112,7 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassTile(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -225,7 +226,7 @@ fun PlaygroundBoardSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
             GlassSectionHeader(
                 eyebrow = "SYMPOSIUM-AI",
                 title = "AI lab - draft only",
@@ -257,7 +258,7 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassTile(modifier = Modifier.fillMaxWidth()) {
             GlassSectionHeader(
                 eyebrow = "FULL ENTRY",
                 title = "Make a whole Observation here",
@@ -271,7 +272,7 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassTile(modifier = Modifier.fillMaxWidth()) {
             GlassSectionHeader(
                 eyebrow = "FOCUS",
                 title = "Focus",
@@ -287,7 +288,7 @@ fun PlaygroundBoardSection(
             )
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
             GlassSectionHeader(eyebrow = "ACTIVITY", title = "Activity")
             Spacer(Modifier.height(8.dp))
             if (activity.isEmpty()) {
@@ -313,7 +314,7 @@ fun PlaygroundBoardSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
             if (!confirmClear) {
                 SecondaryButton(
                     text = "Clear playground board",
@@ -381,7 +382,7 @@ private fun NotesPane(
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             NOTE_IDEAS.forEach { idea ->
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     shape = GlassRadii.smallCard,
                     quiet = true,
@@ -397,7 +398,7 @@ private fun NotesPane(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.notes.forEach { note: NotebookNote ->
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     shape = GlassRadii.smallCard,
                     quiet = true,
@@ -469,7 +470,7 @@ private fun EquationsPane(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.equations.forEach { eq: NotebookEquation ->
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     shape = GlassRadii.smallCard,
                     quiet = true,
@@ -563,7 +564,7 @@ private fun ChecklistPane(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.checklist.forEach { item: ChecklistItem ->
-                GlassCard(
+                GlassTile(
                     modifier = Modifier.fillMaxWidth(),
                     shape = GlassRadii.smallCard,
                     quiet = true,

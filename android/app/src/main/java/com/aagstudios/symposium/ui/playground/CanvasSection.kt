@@ -50,6 +50,7 @@ import com.aagstudios.symposium.domain.EntityContent
 import com.aagstudios.symposium.domain.GraphData
 import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassEmptyState
 import com.aagstudios.symposium.ui.components.GlassPill
@@ -114,7 +115,7 @@ fun CanvasSection(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
             GlassSectionHeader(
                 eyebrow = "PLAYGROUND · GRAPH",
                 title = "Your observations, on one canvas",
@@ -164,7 +165,7 @@ fun CanvasSection(
             }
 
             if (model.cards.isEmpty()) {
-                GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+                GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
                     GlassEmptyState(
                         title = "Your playground is empty.",
                         body = "Create entries in the workspace, then link them. They will appear here.",
@@ -222,7 +223,7 @@ fun CanvasSection(
                     onClose = { clearSelection() },
                 )
             } else {
-                GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+                GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
                     GlassSectionHeader(
                         eyebrow = "CANVAS",
                         title = "Tap a card",
@@ -269,7 +270,7 @@ private fun SelectedCardPanel(
 ) {
     val c = SymposiumTheme.colors
     val edges = graph.edges.filter { it.sourceId == card.id || it.targetId == card.id }
-    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(card.title, style = Type.title, color = c.text, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
@@ -307,7 +308,7 @@ private fun SelectedCardPanel(
                     val shared = edge.shared.trim().ifEmpty {
                         "No reason saved yet. Open the entry and link it again by hand."
                     }
-                    GlassCard(
+                    GlassTile(
                         modifier = Modifier.fillMaxWidth(),
                         shape = GlassRadii.smallCard,
                         quiet = true,
@@ -354,7 +355,7 @@ private fun SelectedLinkPanel(
     onClose: () -> Unit,
 ) {
     val c = SymposiumTheme.colors
-    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label.ifBlank { "Link" },
@@ -381,7 +382,7 @@ private fun SelectedLinkPanel(
 @Composable
 private fun GraphSideBox(graph: GraphData, onSelectNode: (String) -> Unit) {
     val c = SymposiumTheme.colors
-    GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
         GlassSectionHeader(eyebrow = "ORPHANS · NOT LINKED")
         Spacer(Modifier.height(8.dp))
         if (graph.orphans.isEmpty()) {
@@ -389,7 +390,7 @@ private fun GraphSideBox(graph: GraphData, onSelectNode: (String) -> Unit) {
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 graph.orphans.forEach { node ->
-                    GlassCard(
+                    GlassTile(
                         modifier = Modifier.fillMaxWidth(),
                         shape = GlassRadii.smallCard,
                         quiet = true,
@@ -426,7 +427,7 @@ private fun GraphSideBox(graph: GraphData, onSelectNode: (String) -> Unit) {
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 graph.hubs.forEach { hub ->
-                    GlassCard(
+                    GlassTile(
                         modifier = Modifier.fillMaxWidth(),
                         shape = GlassRadii.smallCard,
                         quiet = true,
@@ -458,7 +459,7 @@ private fun ListView(
 ) {
     val c = SymposiumTheme.colors
     val selectedCard = model.cards.firstOrNull { it.id == selectedId }
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
         GlassSectionHeader(eyebrow = "ALL ENTRIES", title = "Entries")
         Spacer(Modifier.height(10.dp))
         if (model.cards.isEmpty()) {
@@ -475,7 +476,7 @@ private fun ListView(
                     } else {
                         EntityTypes.label(card.entityType)
                     }
-                    GlassCard(
+                    GlassTile(
                         modifier = Modifier.fillMaxWidth(),
                         shape = GlassRadii.smallCard,
                         quiet = !selected,
@@ -517,7 +518,7 @@ private fun ListView(
         }
     }
     if (selectedCard != null) {
-        GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+        GlassTile(modifier = Modifier.fillMaxWidth(), strong = true) {
             Text(selectedCard.title, style = Type.title, color = c.text)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -575,7 +576,7 @@ fun ObservationsOverlay(
                     }
                     val hook = stage1?.hook?.trim().orEmpty()
                     val text = hook.ifEmpty { rec.summary?.trim().orEmpty() }
-                    GlassCard(
+                    GlassTile(
                         modifier = Modifier.fillMaxWidth(),
                         shape = GlassRadii.smallCard,
                         quiet = true,

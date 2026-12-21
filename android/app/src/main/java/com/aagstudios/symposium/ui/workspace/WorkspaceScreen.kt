@@ -64,7 +64,9 @@ import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GhostButton
 import com.aagstudios.symposium.ui.components.GlassButton
 import com.aagstudios.symposium.ui.components.GlassButtonVariant
+import com.aagstudios.symposium.ui.components.CrystalTitleCard
 import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassEmptyState
@@ -453,54 +455,30 @@ private fun WorkspaceHeader(
     modifier: Modifier = Modifier,
 ) {
     val c = SymposiumTheme.colors
-    GlassCard(
+    CrystalTitleCard(
+        eyebrow = "WORKSPACE · PERSONAL THINKING",
+        title = workspaceName.ifBlank { "Your workspace" },
+        subtitle = if (accountLabel.isNotBlank()) accountLabel else null,
         modifier = modifier.fillMaxWidth(),
-        strong = true,
         contentPadding = PaddingValues(20.dp),
     ) {
+        Spacer(Modifier.height(2.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassPill(
+                text = "$count ${if (count == 1) "entry" else "entries"}",
+                color = c.mutedText,
+                filled = false,
+            )
+            GlassPill(
+                text = if (guest) "This device" else "1 member",
+                color = c.mutedText,
+                filled = false,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "WORKSPACE · PERSONAL THINKING",
-                    style = Type.label,
-                    color = c.accent,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    workspaceName.ifBlank { "Your workspace" },
-                    style = Type.display,
-                    color = c.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (accountLabel.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        accountLabel,
-                        style = Type.small,
-                        color = c.mutedText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                GlassPill(
-                    text = "$count ${if (count == 1) "entry" else "entries"}",
-                    color = c.mutedText,
-                    filled = false,
-                )
-                Spacer(Modifier.height(8.dp))
-                GlassPill(
-                    text = if (guest) "This device" else "1 member",
-                    color = c.mutedText,
-                    filled = false,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundIconButton(
+            Spacer(Modifier.weight(1f))
+            RoundIconButton(
                     icon = Icons.Rounded.Hub,
                     contentDescription = "Playground",
                     onClick = onPlayground,
@@ -519,7 +497,6 @@ private fun WorkspaceHeader(
                 )
             }
         }
-    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
@@ -628,7 +605,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
 
 @Composable
 private fun AssistCard(onGuide: () -> Unit, onHelper: () -> Unit) {
-    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth(), elevated = true) {
         GlassSectionHeader(
             eyebrow = "SYMPOSIUM-AI",
             title = "Study and help",
@@ -653,7 +630,7 @@ private fun AssistCard(onGuide: () -> Unit, onHelper: () -> Unit) {
 
 @Composable
 private fun WorkspaceNoteCard(count: Int) {
-    GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
         GlassSectionHeader(
             eyebrow = "ACTIVITY",
             subtitle = if (count == 0) {
@@ -674,7 +651,7 @@ private fun EntityCard(
 ) {
     val c = SymposiumTheme.colors
     val typeColor = entityColorFor(c, entity.entityType)
-    GlassCard(
+    GlassTile(
         modifier = modifier.fillMaxWidth(),
         shape = GlassShape,
         contentPadding = PaddingValues(18.dp),
