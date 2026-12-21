@@ -45,9 +45,11 @@ object GlassElevation {
 }
 
 object GlassMotion {
-    const val pressMillis = 90
-    const val fastMillis = 140
-    const val mediumMillis = 220
-    const val slowMillis = 360
+    // One shared physical curve for presses, transitions and reveals.
+    const val pressMillis = 110
+    const val fastMillis = 180
+    const val mediumMillis = 280
+    const val slowMillis = 420
+    const val entranceMillis = 360
     val EaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 }

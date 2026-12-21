@@ -131,8 +131,8 @@ private fun Modifier.glassSurface(
             elevation = elevation,
             shape = shape,
             clip = false,
-            ambientColor = c.shadow,
-            spotColor = c.shadow,
+            ambientColor = c.shadow.copy(alpha = 0.16f),
+            spotColor = c.shadow.copy(alpha = 0.26f),
         )
     }
     return base
@@ -241,8 +241,9 @@ fun GlassCard(
 @Composable
 private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
     val progress = remember { Animatable(0f) }
+    val c = SymposiumTheme.colors
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(160)
+        kotlinx.coroutines.delay(GlassMotion.fastMillis.toLong())
         progress.animateTo(1f, animationSpec = tween(900, easing = GlassMotion.EaseOut))
     }
     if (progress.value < 1f) {
@@ -250,7 +251,7 @@ private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
             val x = size.width * (progress.value * 1.6f - 0.3f)
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.08f), Color.Transparent),
+                    colors = listOf(Color.Transparent, c.glassHighlight.copy(alpha = 0.10f), Color.Transparent),
                     start = Offset(x, 0f),
                     end = Offset(x + size.width * 0.3f, size.height),
                 ),
@@ -552,12 +553,12 @@ fun GlassReveal(
     LaunchedEffect(Unit) { shown = true }
     val alpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(420, delayMillis, easing = GlassMotion.EaseOut),
+        animationSpec = tween(GlassMotion.slowMillis, delayMillis, easing = GlassMotion.EaseOut),
         label = "revealAlpha",
     )
     val offset by animateDpAsState(
         targetValue = if (shown) 0.dp else offsetDp,
-        animationSpec = tween(460, delayMillis, easing = GlassMotion.EaseOut),
+        animationSpec = tween(GlassMotion.slowMillis + 40, delayMillis, easing = GlassMotion.EaseOut),
         label = "revealOffset",
     )
     Box(

@@ -76,7 +76,7 @@ fun GlassTile(
 
     val base = Modifier
         .scale(scale)
-        .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, ambientColor = c.shadow, spotColor = c.shadow) else Modifier)
+        .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, ambientColor = c.shadow.copy(alpha = 0.16f), spotColor = c.shadow.copy(alpha = 0.26f)) else Modifier)
         .clip(shape)
         .background(c.glassTint, shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.05f), Color.Transparent)), shape)
@@ -150,9 +150,10 @@ fun GlassTile(
 
 @Composable
 private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
+    val c = SymposiumTheme.colors
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(120)
+        delay(GlassMotion.fastMillis.toLong())
         progress.animateTo(1f, animationSpec = tween(850, easing = GlassMotion.EaseOut))
     }
     if (progress.value < 1f) {
@@ -160,7 +161,7 @@ private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
             val x = size.width * (progress.value * 1.6f - 0.3f)
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
+                    colors = listOf(Color.Transparent, c.glassHighlight.copy(alpha = 0.10f), Color.Transparent),
                     start = Offset(x, 0f),
                     end = Offset(x + size.width * 0.28f, size.height),
                 ),

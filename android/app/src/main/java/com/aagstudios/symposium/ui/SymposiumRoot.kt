@@ -97,7 +97,7 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                                         initialOffsetX = { width -> width / 18 },
                                     )
                                 ) togetherWith (
-                                fadeOut(tween(140)) +
+                                fadeOut(tween(GlassMotion.fastMillis, easing = GlassMotion.EaseOut)) +
                                     slideOutHorizontally(
                                         animationSpec = tween(180, easing = GlassMotion.EaseOut),
                                         targetOffsetX = { width -> -width / 26 },

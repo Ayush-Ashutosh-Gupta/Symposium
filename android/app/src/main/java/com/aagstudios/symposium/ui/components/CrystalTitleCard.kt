@@ -72,7 +72,7 @@ fun CrystalTitleCard(
     )
 
     val base = Modifier
-        .shadow(GlassElevation.raised, shape, ambientColor = c.shadow, spotColor = c.shadow)
+        .shadow(GlassElevation.raised, shape, ambientColor = c.shadow.copy(alpha = 0.16f), spotColor = c.shadow.copy(alpha = 0.26f))
         .clip(shape)
         .background(c.glassTint.copy(alpha = (c.glassTint.alpha + 0.05f).coerceAtMost(0.96f)), shape)
         .background(Brush.linearGradient(listOf(c.text.copy(alpha = 0.07f), Color.Transparent)), shape)
