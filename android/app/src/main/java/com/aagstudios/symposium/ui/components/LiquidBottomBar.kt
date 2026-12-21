@@ -1,5 +1,6 @@
 package com.aagstudios.symposium.ui.components
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -82,6 +84,18 @@ fun LiquidBottomBar(
     val x by animateFloatAsState(targetX, spring(dampingRatio = 0.6f, stiffness = 420f), label = "bubbleX")
     val w by animateFloatAsState(targetW, spring(dampingRatio = 0.65f, stiffness = 380f), label = "bubbleW")
     val stretch = (abs(targetX - x) * 0.004f).coerceIn(0f, 0.22f)
+    val squash = (stretch * 0.45f).coerceIn(0f, 0.12f)
+
+    val highlightTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "bubbleHighlight")
+    val highlightOffset by highlightTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "bubbleHighlightOffset",
+    )
 
     Box(
         modifier = modifier
@@ -110,17 +124,32 @@ fun LiquidBottomBar(
                     .padding(6.dp)
                     .graphicsLayer {
                         scaleX = 1f + stretch
+                        scaleY = 1f - squash
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
                     }
                     .clip(CircleShape)
                     .background(c.accent, CircleShape)
                     .background(
                         androidx.compose.ui.graphics.Brush.radialGradient(
-                            colors = listOf(c.glassHighlight.copy(alpha = 0.35f), Color.Transparent),
+                            colors = listOf(c.glassHighlight.copy(alpha = 0.45f), Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(w * (0.2f + 0.6f * highlightOffset), w * 0.35f),
+                            radius = w * 0.7f,
                         ),
                         CircleShape,
                     ),
-            )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.radialGradient(
+                                colors = listOf(c.glassHighlight.copy(alpha = 0.25f), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(w * (0.3f + 0.4f * highlightOffset), w * 0.25f),
+                                radius = w * 0.45f,
+                            ),
+                        ),
+                )
+            }
         }
 
         Row(

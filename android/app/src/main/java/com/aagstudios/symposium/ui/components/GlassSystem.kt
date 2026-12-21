@@ -1255,3 +1255,36 @@ fun GlassBackdropBlur(
         }
     }
 }
+
+@Composable
+fun StaggeredReveal(
+    index: Int = 0,
+    baseDelayMillis: Int = 0,
+    stepMillis: Int = 60,
+    content: @Composable () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = remember(context) {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    var shown by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(Unit) {
+        if (!reduceMotion) {
+            kotlinx.coroutines.delay((baseDelayMillis + index * stepMillis).toLong())
+            shown = true
+        }
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(GlassMotion.slowMillis, easing = GlassMotion.EaseOut),
+        label = "staggerAlpha",
+    )
+    val offsetY by animateDpAsState(
+        targetValue = if (shown) 0.dp else 14.dp,
+        animationSpec = tween(GlassMotion.slowMillis + 40, easing = GlassMotion.EaseOut),
+        label = "staggerOffset",
+    )
+    Box(modifier = Modifier.graphicsLayer { this.alpha = alpha; translationY = offsetY.toPx() }) {
+        content()
+    }
+}

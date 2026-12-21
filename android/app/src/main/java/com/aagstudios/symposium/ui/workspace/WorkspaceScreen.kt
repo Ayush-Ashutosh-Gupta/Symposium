@@ -77,6 +77,7 @@ import com.aagstudios.symposium.ui.components.GlassPill
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassShape
 import com.aagstudios.symposium.ui.components.GlassSkeletonCard
+import com.aagstudios.symposium.ui.components.StaggeredReveal
 import com.aagstudios.symposium.ui.components.GlassTabBar
 import com.aagstudios.symposium.ui.components.GlassTextField
 import com.aagstudios.symposium.ui.components.MessageBanner
@@ -213,8 +214,9 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = metrics.padding),
             ) {
-                WorkspaceHeader(
-                    modifier = Modifier.padding(top = 14.dp),
+                StaggeredReveal(index = 0) {
+                    WorkspaceHeader(
+                        modifier = Modifier.padding(top = 14.dp),
                     guest = guest,
                     workspaceName = workspaceName,
                     accountLabel = if (guest) GuestMode.EMAIL_LABEL else session?.user?.email.orEmpty(),
@@ -225,6 +227,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel) {
                     onTheme = { themeOpen = true },
                     onProfile = { profileOpen = true },
                 )
+                }
 
                 if (guest) {
                     MessageBanner(

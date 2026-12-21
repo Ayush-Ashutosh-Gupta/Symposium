@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -123,15 +124,15 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                         targetState = state.current,
                         transitionSpec = {
                             (
-                                fadeIn(tween(220, easing = GlassMotion.EaseOut)) +
+                                fadeIn(spring(dampingRatio = 0.8f, stiffness = 320f)) +
                                     slideInHorizontally(
-                                        animationSpec = tween(260, easing = GlassMotion.EaseOut),
+                                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f),
                                         initialOffsetX = { width -> width / 18 },
                                     )
                                 ) togetherWith (
-                                fadeOut(tween(GlassMotion.fastMillis, easing = GlassMotion.EaseOut)) +
+                                fadeOut(spring(dampingRatio = 0.8f, stiffness = 400f)) +
                                     slideOutHorizontally(
-                                        animationSpec = tween(180, easing = GlassMotion.EaseOut),
+                                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
                                         targetOffsetX = { width -> -width / 26 },
                                     )
                                 ) using SizeTransform(clip = false)
