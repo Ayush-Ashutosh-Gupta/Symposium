@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.aagstudios.symposium.ui.theme.GlassElevation
 import com.aagstudios.symposium.ui.theme.GlassMotion
 import com.aagstudios.symposium.ui.theme.GlassRadii
@@ -105,7 +106,7 @@ fun LiquidBottomBar(
             .navigationBarsPadding()
             .shadow(GlassElevation.raised, shape, ambientColor = c.shadow.copy(alpha = 0.2f), spotColor = c.shadow.copy(alpha = 0.3f))
             .clip(shape)
-            .background(c.glassTint, shape)
+            .background(c.glassTint.copy(alpha = 0.35f), shape)
             .background(
                 androidx.compose.ui.graphics.Brush.linearGradient(
                     listOf(c.glassHighlight.copy(alpha = 0.18f), Color.Transparent),
@@ -114,6 +115,7 @@ fun LiquidBottomBar(
             )
             .background(c.accentSoft.copy(alpha = 0.10f), shape),
     ) {
+        GlassBackdropBlur(Modifier.matchParentSize().zIndex(-1f), blurRadius = 20.dp)
         // Liquid bubble indicator.
         if (ready && w > 0f) {
             Box(

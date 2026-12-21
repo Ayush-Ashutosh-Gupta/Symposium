@@ -249,18 +249,7 @@ fun GlassCard(
                     .background(c.accentSoft, shape),
             )
         }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .zIndex(-1f)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.12f),
-                        0.18f to Color.Transparent,
-                    ),
-                    shape,
-                ),
-        )
+        // Thin bright rim line at the top edge only (no large white wash).
         if (edgeLine && !quiet) {
             Box(
                 modifier = Modifier
@@ -271,7 +260,7 @@ fun GlassCard(
                         Brush.horizontalGradient(
                             listOf(
                                 Color.Transparent,
-                                c.glassHighlight.copy(alpha = min(1f, c.glassHighlight.alpha + 0.18f)),
+                                Color.White.copy(alpha = 0.12f),
                                 Color.Transparent,
                             ),
                         ),
@@ -569,6 +558,7 @@ fun GlassTextField(
                         if (value.isEmpty() && placeholder.isNotEmpty()) {
                             Text(
                                 placeholder,
+                                modifier = Modifier.fillMaxWidth(),
                                 style = Type.body.copy(fontSize = 14.sp),
                                 color = c.mutedText,
                                 maxLines = if (singleLine) 1 else maxLines,

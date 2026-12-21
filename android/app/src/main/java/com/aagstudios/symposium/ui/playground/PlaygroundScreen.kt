@@ -179,7 +179,7 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel, scrollToBottom: Boolean = false
                 .verticalScroll(rememberScrollState(initial = if (scrollToBottom) Int.MAX_VALUE else 0))
                 .imePadding()
                 .padding(horizontal = metrics.padding)
-                .padding(top = 14.dp, bottom = 110.dp),
+                .padding(top = 14.dp, bottom = 94.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.widthIn(max = if (metrics.wide) 920.dp else 720.dp).fillMaxWidth()) {

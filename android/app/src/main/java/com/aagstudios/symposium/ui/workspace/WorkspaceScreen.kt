@@ -280,7 +280,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                         ) {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 32.dp),
+                                contentPadding = PaddingValues(bottom = 94.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 workspaceListContent(
@@ -308,7 +308,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
-                                .padding(bottom = 32.dp),
+                                .padding(bottom = 94.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             AssistCard(
@@ -337,7 +337,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 112.dp),
+                            contentPadding = PaddingValues(bottom = 94.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             workspaceListContent(
@@ -553,21 +553,28 @@ private fun StatTile(
     val numeric = value.toIntOrNull()
     val animated by animateIntAsState(targetValue = numeric ?: 0, animationSpec = androidx.compose.animation.core.tween(700, easing = GlassMotion.EaseOut), label = "statCount")
     GlassTile(
-        modifier = modifier.wrapContentHeight(),
+        modifier = modifier.height(76.dp),
         quiet = true,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
         elevated = false,
         edgeLine = false,
     ) {
-        Text(
-            if (numeric != null) animated.toString() else value,
-            style = Type.title.copy(fontSize = 22.sp, lineHeight = 24.sp),
-            color = c.text,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(label.uppercase(), style = Type.label.copy(fontSize = 10.sp), color = c.mutedText, maxLines = 1)
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    if (numeric != null) animated.toString() else value,
+                    style = Type.title.copy(fontSize = 20.sp, lineHeight = 22.sp),
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(label.uppercase(), style = Type.label.copy(fontSize = 10.sp), color = c.mutedText, maxLines = 1)
+            }
+        }
     }
 }
 

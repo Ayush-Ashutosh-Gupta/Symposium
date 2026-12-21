@@ -100,7 +100,7 @@ fun GlassTile(
             ),
             shape,
         )
-        .background(Brush.verticalGradient(0f to c.glassHighlight, 0.45f to Color.Transparent, 1f to Color.Transparent), shape)
+        // No large vertical wash; body stays close to the backdrop.
         .border(1.dp, c.border.copy(alpha = c.border.alpha * 0.9f), shape)
 
     val clickableModifier = if (onClick != null) {
@@ -115,7 +115,7 @@ fun GlassTile(
         Modifier
     }
 
-    Box(modifier = modifier.wrapContentHeight().then(base).then(clickableModifier)) {
+    Box(modifier = modifier.then(base).then(clickableModifier)) {
         GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
         Box(Modifier.matchParentSize().background(c.glassTint.copy(alpha = 0.14f), shape))
         if (noise) {
@@ -151,21 +151,11 @@ fun GlassTile(
                 .height(1.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, c.glassHighlight, Color.Transparent),
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent),
                     ),
                 ),
         )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.10f),
-                        0.2f to Color.Transparent,
-                    ),
-                    shape,
-                ),
-        )
+        // Thin top rim only; no large white wash.
         Column(modifier = Modifier.padding(contentPadding), content = content)
         if (shimmer) {
             GlassShimmerOverlay(shape = shape, modifier = Modifier.matchParentSize())
