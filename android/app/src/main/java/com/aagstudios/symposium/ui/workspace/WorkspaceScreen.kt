@@ -76,6 +76,8 @@ import com.aagstudios.symposium.ui.components.GlassTile
 import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassEmptyState
+import com.aagstudios.symposium.ui.components.GlassIconButton
+import com.aagstudios.symposium.ui.components.GlassProgressBar
 import com.aagstudios.symposium.ui.components.GlassPill
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
 import com.aagstudios.symposium.ui.components.GlassShape
@@ -95,6 +97,7 @@ import com.aagstudios.symposium.ui.profile.ProfileOverlay
 import com.aagstudios.symposium.ui.profile.SettingsOverlay
 import com.aagstudios.symposium.ui.profile.ThemePickerOverlay
 import com.aagstudios.symposium.ui.theme.GlassMotion
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
 import com.aagstudios.symposium.ui.theme.Type
 import com.aagstudios.symposium.ui.theme.entityColorFor
@@ -223,6 +226,41 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                     .fillMaxWidth()
                     .padding(horizontal = metrics.padding),
             ) {
+                val topLabels = listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup")
+                val topActions = listOf<() -> Unit>(
+                    { vm.navigate(RootScreen.Auth) },
+                    { vm.navigate(RootScreen.Workspace) },
+                    { vm.navigate(RootScreen.Playground) },
+                    { profileOpen = true },
+                    { settingsOpen = true },
+                    { vm.navigate(RootScreen.Setup) },
+                )
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.smallCard,
+                    strong = true,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        topLabels.forEachIndexed { index, label ->
+                            val selected = index == 1
+                            Box(
+                                modifier = Modifier
+                                    .clip(GlassRadii.pill)
+                                    .background(if (selected) c.glassHighlight else Color.Transparent, GlassRadii.pill)
+                                    .clickable { topActions[index]() }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(label, style = Type.small, color = if (selected) c.text else c.mutedText)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 WorkspaceHeader(
                         modifier = Modifier.padding(top = 14.dp),
                     guest = guest,
@@ -237,15 +275,6 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                 )
 
 
-                if (guest) {
-                    MessageBanner(
-                        message = GuestMode.WORKSPACE_NOTE,
-                        isError = false,
-                        onRetry = { vm.openAccount() },
-                        retryLabel = "Sign in",
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
                 if (state.notice != null) {
                     MessageBanner(
                         message = state.notice,
@@ -261,86 +290,21 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                     modifier = Modifier.padding(top = 10.dp),
                 )
 
-                if (metrics.wide) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(top = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = {
+                        loaded = false
+                        refreshing = true
+                        refreshTick++
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 94.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PullToRefreshBox(
-                            isRefreshing = refreshing,
-                            onRefresh = {
-                                loaded = false
-                                refreshing = true
-                                refreshTick++
-                            },
-                            modifier = Modifier.weight(1.55f).fillMaxHeight(),
-                        ) {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 94.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                workspaceListContent(
-                                now = now,
-                                vm = vm,
-                                search = search,
-                                onSearch = { search = it },
-                                tab = tab,
-                                onTab = { tab = it },
-                                activeType = activeType,
-                                error = error,
-                                onRetry = { refreshTick++ },
-                                loaded = loaded,
-                                loading = loading,
-                                entities = entities,
-                                visible = visible,
-                                onOpen = { vm.navigate(RootScreen.Detail(it)) },
-                                onDelete = { pendingDelete = it },
-                                onNew = { vm.navigate(RootScreen.NewObservation) },
-                            )
-                        }
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 94.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            AssistCard(
-                                onGuide = { vm.navigate(RootScreen.Guide) },
-                                onHelper = { vm.navigate(RootScreen.Helper) },
-                            )
-                            PrimaryButton(
-                                text = "New observation",
-                                icon = Icons.Rounded.Add,
-                                enabled = now?.status != JobStatus.RUNNING,
-                                onClick = { vm.navigate(RootScreen.NewObservation) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            WorkspaceNoteCard(entities.size)
-                        }
-                    }
-                } else {
-                    PullToRefreshBox(
-                        isRefreshing = refreshing,
-                        onRefresh = {
-                            loaded = false
-                            refreshing = true
-                            refreshTick++
-                        },
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp),
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 94.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            workspaceListContent(
+                        workspaceListContent(
                             now = now,
                             vm = vm,
                             search = search,
@@ -358,32 +322,28 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                             onDelete = { pendingDelete = it },
                             onNew = { vm.navigate(RootScreen.NewObservation) },
                         )
-                        item(key = "assist") {
-                            AssistCard(
-                                onGuide = { vm.navigate(RootScreen.Guide) },
-                                onHelper = { vm.navigate(RootScreen.Helper) },
-                            )
-                        }
-                    }
+                        item(key = "capture") { CapturePanel(onCreate = { vm.navigate(RootScreen.NewObservation) }) }
+                        item(key = "ai-generate") { AiGenerateBlock() }
+                        item(key = "timed-study") { TimedStudyBlock() }
+                        item(key = "export") { ExportBlock(count = entities.size) }
+                        item(key = "import") { ImportBlock() }
+                        item(key = "activity") { ActivityBlock() }
+                        item(key = "footer") { FooterCredit() }
                     }
                 }
             }
         }
-
-        if (!metrics.wide) {
-            PrimaryButton(
-                text = "New observation",
-                icon = Icons.Rounded.Add,
-                enabled = now?.status != JobStatus.RUNNING,
-                onClick = { vm.navigate(RootScreen.NewObservation) },
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = metrics.padding, vertical = 18.dp)
-                    .widthIn(max = metrics.maxWidth)
-                    .fillMaxWidth(),
-            )
-        }
-
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+            ) {
+                GlassIconButton(
+                    icon = Icons.Rounded.SupportAgent,
+                    contentDescription = "Chat",
+                    onClick = { vm.navigate(RootScreen.Helper) },
+                )
+            }
     }
 
     if (pendingDelete != null) {
@@ -495,53 +455,9 @@ private fun WorkspaceHeader(
                 filled = false,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        GlassDivider()
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            StatTile(
-                label = "Entries",
-                value = count.toString(),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Last update",
-                value = lastUpdated.ifBlank { "None" },
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "AI drafts",
-                value = aiDrafts.toString(),
-                modifier = Modifier.weight(1f),
-            )
-        }
         Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
-            RoundIconButton(
-                    icon = Icons.Rounded.Hub,
-                    contentDescription = "Playground",
-                    onClick = onPlayground,
-                )
-                Spacer(Modifier.width(6.dp))
-                RoundIconButton(
-                    icon = Icons.Rounded.Palette,
-                    contentDescription = "Theme",
-                    onClick = onTheme,
-                )
-                Spacer(Modifier.width(6.dp))
-                RoundIconButton(
-                    icon = Icons.Rounded.Person,
-                    contentDescription = "Profile",
-                    onClick = onProfile,
-                )
-            }
-        }
     }
+}
 
 @Composable
 private fun StatTile(
@@ -911,5 +827,101 @@ private fun GlassShapeCluster() {
                 .background(c.glassHighlight, CircleShape)
                 .border(1.dp, c.border, CircleShape),
         )
+    }
+}
+
+@Composable
+private fun CapturePanel(onCreate: () -> Unit) {
+    val c = SymposiumTheme.colors
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "CAPTURE", title = "New entry")
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Observation", "Self-observation", "Connection", "Self-string").forEach { label ->
+                GlassChip(text = label, onClick = {})
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        GlassTextField(label = "TITLE", value = "", onValueChange = {}, placeholder = "Title")
+        Spacer(Modifier.height(8.dp))
+        GlassTextField(label = "NOTE (OPTIONAL)", value = "", onValueChange = {}, placeholder = "Note", minHeight = 80.dp)
+        Text("0/2000 · stored as plain text in your workspace", style = Type.label, color = c.mutedText)
+        Spacer(Modifier.height(8.dp))
+        GlassCard(modifier = Modifier.fillMaxWidth(), quiet = true) {
+            Text("Drag files here, or tap to pick", style = Type.small, color = c.mutedText)
+            Text("Documents, images and audio.", style = Type.label, color = c.mutedText)
+        }
+        Spacer(Modifier.height(10.dp))
+        PrimaryButton(text = "Create + generate", onClick = onCreate, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun AiGenerateBlock() {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "AI", title = "Generate the whole Observation with AI")
+        Spacer(Modifier.height(6.dp))
+        Text("One step makes Stage 1 and Stage 2, plus tags, a summary, links to related entries and a suggested Self-String. Stage 2 stays hidden until you reveal it. Turn this off to write it yourself. Everything stays editable.", style = Type.small, color = SymposiumTheme.colors.mutedText)
+    }
+}
+
+@Composable
+private fun TimedStudyBlock() {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "TIMED STUDY", title = "25 min")
+        Spacer(Modifier.height(6.dp))
+        Text("Ready", style = Type.small, color = SymposiumTheme.colors.mutedText)
+        Text("25:00", style = Type.title, color = SymposiumTheme.colors.text)
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(text = "Start focus", onClick = {}, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(6.dp))
+        Text("Hours  Minutes", style = Type.label, color = SymposiumTheme.colors.mutedText)
+    }
+}
+
+@Composable
+private fun ExportBlock(count: Int) {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "EXPORT", title = "JSON")
+        Spacer(Modifier.height(6.dp))
+        Text("Ready", style = Type.small, color = SymposiumTheme.colors.mutedText)
+        GlassProgressBar(percent = 0)
+        Text("$count entries", style = Type.small, color = SymposiumTheme.colors.mutedText)
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(text = "Export everything", onClick = {}, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun ImportBlock() {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "IMPORT", title = "JSON")
+        Spacer(Modifier.height(6.dp))
+        Text("Ready", style = Type.small, color = SymposiumTheme.colors.mutedText)
+        GlassProgressBar(percent = 0)
+        Text("No file", style = Type.small, color = SymposiumTheme.colors.mutedText)
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(text = "Import a JSON file", onClick = {}, modifier = Modifier.fillMaxWidth())
+        Text("Accepts your own Symposium export. Invalid rows are skipped.", style = Type.label, color = SymposiumTheme.colors.mutedText)
+    }
+}
+
+@Composable
+private fun ActivityBlock() {
+    GlassTile(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader(eyebrow = "ACTIVITY", title = "")
+        Spacer(Modifier.height(6.dp))
+        Text("Nothing yet. Saved and deleted entries appear here.", style = Type.small, color = SymposiumTheme.colors.mutedText)
+    }
+}
+
+@Composable
+private fun FooterCredit() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Symposium — Learning across dimensions", style = Type.small, color = SymposiumTheme.colors.mutedText)
+        Text("AAG STUDIOS - AAG AI MANIAC BUILDER", style = Type.label, color = SymposiumTheme.colors.mutedText)
     }
 }
