@@ -164,7 +164,7 @@ fun CanvasSection(
             }
 
             if (model.cards.isEmpty()) {
-                GlassTile(modifier = Modifier.fillMaxWidth(), quiet = true) {
+                GlassTile(modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp), quiet = true) {
                     GlassEmptyState(
                         title = "Your playground is empty.",
                         body = "Create entries in the workspace, then link them. They will appear here.",
