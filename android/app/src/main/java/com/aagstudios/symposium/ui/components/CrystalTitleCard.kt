@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,7 +99,7 @@ fun CrystalTitleCard(
         Modifier
     }
 
-    Box(modifier = modifier.then(base).then(clickableModifier)) {
+    Box(modifier = modifier.wrapContentHeight().then(base).then(clickableModifier)) {
         GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
         Canvas(modifier = Modifier.matchParentSize()) {
             val x = size.width * (streak * 1.35f - 0.18f)

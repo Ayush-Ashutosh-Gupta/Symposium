@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -162,14 +163,14 @@ private fun Modifier.glassSurface(
         .background(Brush.linearGradient(listOf(wash, Color.Transparent)), shape)
         .background(
             Brush.radialGradient(
-                colors = listOf(c.accentSoft.copy(alpha = 0.16f), Color.Transparent),
+                colors = listOf(c.accentSoft.copy(alpha = 0.08f), Color.Transparent),
                 center = Offset(0f, 0f),
                 radius = 520f,
             ),
             shape,
         )
         .background(
-            Brush.verticalGradient(0f to top, 0.58f to Color.Transparent, 1f to Color.Transparent),
+            Brush.verticalGradient(0f to top.copy(alpha = top.alpha * 0.45f), 0.32f to Color.Transparent, 1f to Color.Transparent),
             shape,
         )
         .background(
@@ -227,17 +228,17 @@ fun GlassCard(
     } else {
         Modifier
     }
-    Box(modifier = modifier.then(surface).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 24.dp)
+    Box(modifier = modifier.wrapContentHeight().then(surface).then(clickableModifier)) {
+        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 24.dp)
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .background(c.glassTint.copy(alpha = 0.16f), shape),
         )
         if (highlighted) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(c.accentSoft, shape),
             )
         }
@@ -260,13 +261,13 @@ fun GlassCard(
             )
         }
         if (shimmer) {
-            GlassShimmerOverlay(shape = shape)
+            GlassShimmerOverlay(shape = shape, modifier = Modifier.matchParentSize())
         }
     }
 }
 
 @Composable
-private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
+private fun GlassShimmerOverlay(shape: RoundedCornerShape, modifier: Modifier = Modifier) {
     val progress = remember { Animatable(0f) }
     val c = SymposiumTheme.colors
     LaunchedEffect(Unit) {
@@ -274,7 +275,7 @@ private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
         progress.animateTo(1f, animationSpec = tween(900, easing = GlassMotion.EaseOut))
     }
     if (progress.value < 1f) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = modifier) {
             val x = size.width * (progress.value * 1.6f - 0.3f)
             drawRect(
                 brush = Brush.linearGradient(
@@ -365,17 +366,17 @@ fun GlassButton(
             .then(background),
         contentAlignment = Alignment.Center,
     ) {
-        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 14.dp)
+        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 14.dp)
         if (variant == GlassButtonVariant.PRIMARY && active) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(c.accentSoft, shape),
             )
         }
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .background(c.glassTint.copy(alpha = 0.12f), shape),
         )
         Row(
@@ -441,8 +442,8 @@ fun GlassIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 12.dp)
-        Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.10f), CircleShape))
+        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 12.dp)
+        Box(Modifier.matchParentSize().background(c.glassTint.copy(alpha = 0.10f), CircleShape))
         Icon(
             icon,
             contentDescription = contentDescription,

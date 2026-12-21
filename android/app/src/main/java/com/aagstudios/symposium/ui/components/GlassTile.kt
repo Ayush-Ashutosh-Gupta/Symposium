@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -113,11 +114,11 @@ fun GlassTile(
         Modifier
     }
 
-    Box(modifier = modifier.then(base).then(clickableModifier)) {
-        GlassBackdropBlur(Modifier.fillMaxSize(), blurRadius = 20.dp)
-        Box(Modifier.fillMaxSize().background(c.glassTint.copy(alpha = 0.14f), shape))
+    Box(modifier = modifier.wrapContentHeight().then(base).then(clickableModifier)) {
+        GlassBackdropBlur(Modifier.matchParentSize(), blurRadius = 20.dp)
+        Box(Modifier.matchParentSize().background(c.glassTint.copy(alpha = 0.14f), shape))
         if (noise) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(modifier = Modifier.matchParentSize()) {
                 val dot = c.mutedText.copy(alpha = 0.05f)
                 var i = 0
                 while (i < 18) {
@@ -155,13 +156,13 @@ fun GlassTile(
         )
         Column(modifier = Modifier.padding(contentPadding), content = content)
         if (shimmer) {
-            GlassShimmerOverlay(shape = shape)
+            GlassShimmerOverlay(shape = shape, modifier = Modifier.matchParentSize())
         }
     }
 }
 
 @Composable
-private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
+private fun GlassShimmerOverlay(shape: RoundedCornerShape, modifier: Modifier = Modifier) {
     val c = SymposiumTheme.colors
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -169,7 +170,7 @@ private fun GlassShimmerOverlay(shape: RoundedCornerShape) {
         progress.animateTo(1f, animationSpec = tween(850, easing = GlassMotion.EaseOut))
     }
     if (progress.value < 1f) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = modifier) {
             val x = size.width * (progress.value * 1.6f - 0.3f)
             drawRect(
                 brush = Brush.linearGradient(
