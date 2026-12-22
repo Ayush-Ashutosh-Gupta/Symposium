@@ -82,6 +82,7 @@ import com.aagstudios.symposium.ui.components.GlassChip
 import com.aagstudios.symposium.ui.components.GlassDialog
 import com.aagstudios.symposium.ui.components.GlassEmptyState
 import com.aagstudios.symposium.ui.components.GlassIconButton
+import com.aagstudios.symposium.ui.components.LoadingOverlay
 import com.aagstudios.symposium.ui.components.GlassProgressBar
 import com.aagstudios.symposium.ui.components.GlassPill
 import com.aagstudios.symposium.ui.components.GlassSectionHeader
@@ -220,6 +221,9 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (loading && !loaded) {
+            LoadingOverlay(visible = true)
+        }
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,

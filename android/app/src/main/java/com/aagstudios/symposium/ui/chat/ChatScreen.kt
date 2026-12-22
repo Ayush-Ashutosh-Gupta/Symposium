@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
+import com.aagstudios.symposium.ui.components.GlassButton
+import com.aagstudios.symposium.ui.components.GlassButtonVariant
 import com.aagstudios.symposium.ui.components.GlassCard
 import com.aagstudios.symposium.ui.components.GlassIconButton
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
@@ -178,23 +180,21 @@ fun ChatScreen(vm: SymposiumRootViewModel) {
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                 )
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.accent, RoundedCornerShape(12.dp))
-                        .clickable {
-                            val t = input.trim()
-                            if (t.isNotEmpty()) {
-                                messages.add(ChatMsg(nextId++, true, t))
-                                input = ""
-                                messages.add(ChatMsg(nextId++, false, "I can help with Symposium. Try asking how to create an observation."))
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.material3.Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send", tint = c.background)
-                }
+                GlassButton(
+                    text = "",
+                    icon = Icons.AutoMirrored.Rounded.Send,
+                    onClick = {
+                        val t = input.trim()
+                        if (t.isNotEmpty()) {
+                            messages.add(ChatMsg(nextId++, true, t))
+                            input = ""
+                            messages.add(ChatMsg(nextId++, false, "I can help with Symposium. Try asking how to create an observation."))
+                        }
+                    },
+                    variant = GlassButtonVariant.PRIMARY,
+                    compact = true,
+                    modifier = Modifier.size(44.dp),
+                )
             }
             Spacer(Modifier.height(8.dp))
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
