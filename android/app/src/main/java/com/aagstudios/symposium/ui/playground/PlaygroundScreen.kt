@@ -1,6 +1,9 @@
 package com.aagstudios.symposium.ui.playground
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +44,19 @@ import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassSkeletonCard
 import com.aagstudios.symposium.ui.components.GlassSnackbar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.clip
+import com.aagstudios.symposium.ui.components.GlassCard
+import com.aagstudios.symposium.ui.components.GlassIconButton
 import com.aagstudios.symposium.ui.components.GlassTopBar
+import com.aagstudios.symposium.ui.profile.ProfileOverlay
+import com.aagstudios.symposium.ui.profile.SettingsOverlay
+import com.aagstudios.symposium.ui.profile.ThemePickerOverlay
+import com.aagstudios.symposium.ui.theme.GlassRadii
 import com.aagstudios.symposium.ui.components.MessageBanner
 import com.aagstudios.symposium.ui.components.rememberPageMetrics
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
@@ -79,6 +94,9 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel, scrollToBottom: Boolean = false
     var notice by remember { mutableStateOf<String?>(null) }
     var noticeError by remember { mutableStateOf(false) }
     var showObservations by remember { mutableStateOf(false) }
+    var profileOpen by remember { mutableStateOf(false) }
+    var themeOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val model = remember(entities) { CanvasModelRules.buildCanvasModel(entities) }
@@ -183,12 +201,52 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel, scrollToBottom: Boolean = false
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.widthIn(max = if (metrics.wide) 920.dp else 720.dp).fillMaxWidth()) {
-                GlassTopBar(
-                    eyebrow = "PLAYGROUND",
-                    title = "Playground",
-                    subtitle = "Canvas, graph and practice board",
-                    onBack = vm::back,
-                )
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = GlassRadii.smallCard,
+                    strong = true,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Symposium", style = Type.title, color = c.text)
+                        GlassIconButton(
+                            icon = Icons.Rounded.Palette,
+                            contentDescription = "Theme",
+                            onClick = { themeOpen = true },
+                        )
+                        val topLabels = listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup")
+                        val topActions = listOf<() -> Unit>(
+                            { vm.navigate(RootScreen.Auth) },
+                            { vm.navigate(RootScreen.Workspace) },
+                            { },
+                            { profileOpen = true },
+                            { settingsOpen = true },
+                            { vm.navigate(RootScreen.Setup) },
+                        )
+                        topLabels.forEachIndexed { index, label ->
+                            val selected = index == 2
+                            Box(
+                                modifier = Modifier
+                                    .clip(GlassRadii.pill)
+                                    .background(if (selected) c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.18f).coerceAtMost(1f)) else c.glassTint.copy(alpha = 0.4f), GlassRadii.pill)
+                                    .border(1.dp, if (selected) c.borderStrong else c.border, GlassRadii.pill)
+                                    .clickable { topActions[index]() }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                Text("Playground", style = Type.title, color = c.text)
+                Spacer(Modifier.height(4.dp))
+                Text("Canvas, graph and practice board", style = Type.small, color = c.mutedText)
                 Spacer(Modifier.height(12.dp))
 
                 if (loadError != null && entities.isEmpty()) {
@@ -274,6 +332,40 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel, scrollToBottom: Boolean = false
                     showObservations = false
                     vm.navigate(RootScreen.Detail(id))
                 },
+            )
+        }
+
+        if (profileOpen) {
+            val state = vm.state.value
+            val session = state.session
+            val guest = state.guest
+            val displayName = if (guest) GuestMode.DISPLAY_NAME else session?.user?.displayName.orEmpty()
+            ProfileOverlay(
+                vm = vm,
+                displayName = displayName,
+                onClose = { profileOpen = false },
+                onOpenSetup = { profileOpen = false; vm.navigate(RootScreen.Setup) },
+                onOpenAuth = { profileOpen = false; vm.openAccount() },
+                onOpenSettings = { profileOpen = false; settingsOpen = true },
+            )
+        }
+        if (themeOpen) {
+            ThemePickerOverlay(
+                currentId = vm.state.value.themeId,
+                currentPattern = vm.state.value.patternId,
+                onPick = { vm.setTheme(it) },
+                onPickPattern = { vm.setBackgroundPattern(it) },
+                onClose = { themeOpen = false },
+            )
+        }
+        if (settingsOpen) {
+            SettingsOverlay(
+                vm = vm,
+                currentThemeId = vm.state.value.themeId,
+                currentPattern = vm.state.value.patternId,
+                onPickTheme = { vm.setTheme(it) },
+                onPickPattern = { vm.setBackgroundPattern(it) },
+                onClose = { settingsOpen = false },
             )
         }
     }
