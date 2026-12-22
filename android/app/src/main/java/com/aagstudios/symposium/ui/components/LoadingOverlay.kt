@@ -78,7 +78,7 @@ fun LoadingOverlay(
             val scale = (size.width / 1000f).coerceAtMost(size.height / 460f)
             // Rings
             for (ring in 1..3) {
-                val ringProgress = ((progress * 3f) - (ring - 1)).coerceIn(0f, 1f)
+                val ringProgress = ((progress * 3f + 0.3f) - (ring - 1)).coerceIn(0f, 1f)
                 val radius = (60f + ring * 50f) * scale * ringProgress
                 val count = 6 + ring * 4
                 for (i in 0 until count) {
