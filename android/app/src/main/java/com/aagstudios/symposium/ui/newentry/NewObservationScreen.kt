@@ -42,6 +42,7 @@ import com.aagstudios.symposium.domain.EntityContent
 import com.aagstudios.symposium.domain.FlowResult
 import com.aagstudios.symposium.domain.GuestMode
 import com.aagstudios.symposium.domain.Validation
+import com.aagstudios.symposium.ui.RootScreen
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.collectAsStateSafe
 import com.aagstudios.symposium.ui.components.GlassButton
@@ -142,7 +143,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Symposium", style = Type.title, color = c.text)
-                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { })
+                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { vm.navigate(RootScreen.ThemePicker) })
                     listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup").forEachIndexed { index, label ->
                         val selected = index == 1
                         Box(

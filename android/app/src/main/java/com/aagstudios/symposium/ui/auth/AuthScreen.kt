@@ -498,7 +498,7 @@ fun AuthScreen(vm: SymposiumRootViewModel, initialMode: AuthMode = AuthMode.WELC
             modifier = Modifier.fillMaxSize(),
         ) { current ->
             when (current) {
-                AuthMode.WELCOME -> WelcomeContent()
+                AuthMode.WELCOME -> WelcomeScreen(vm)
                 else -> FormContent(current)
             }
         }

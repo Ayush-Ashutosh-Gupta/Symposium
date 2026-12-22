@@ -250,7 +250,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                         GlassIconButton(
                             icon = Icons.Rounded.Palette,
                             contentDescription = "Theme",
-                            onClick = { themeOpen = true },
+                            onClick = { vm.navigate(RootScreen.ThemePicker) },
                         )
                         topLabels.forEachIndexed { index, label ->
                             val selected = index == 1

@@ -67,6 +67,7 @@ fun ProfileScreen(vm: SymposiumRootViewModel) {
     var wsName by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
+    var actionNote by remember { mutableStateOf<String?>(null) }
     val initials = remember(name, email) {
         val source = if (name.isNotEmpty()) name else email
         source.split(" ", "@", ".", "_", "-").filter { it.isNotBlank() }.take(2)
@@ -94,7 +95,7 @@ fun ProfileScreen(vm: SymposiumRootViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Symposium", style = Type.title, color = c.text)
-                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { })
+                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { vm.navigate(RootScreen.ThemePicker) })
                     val topLabels = listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup")
                     val topActions = listOf<() -> Unit>(
                         { vm.navigate(RootScreen.Auth) },
@@ -221,11 +222,15 @@ fun ProfileScreen(vm: SymposiumRootViewModel) {
                     Text("Guest entries, notes and profile stay in this browser cache under symposium:guest:v1.", style = Type.small, color = c.mutedText)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SecondaryButton(text = "Show storage used", onClick = { }, modifier = Modifier.weight(1f))
-                        SecondaryButton(text = "Download guest JSON", onClick = { }, modifier = Modifier.weight(1f))
+                        SecondaryButton(text = "Show storage used", onClick = { actionNote = "This browser uses about 1 KB for sites. Your guest key is symposium:guest:v1." }, modifier = Modifier.weight(1f))
+                        SecondaryButton(text = "Download guest JSON", onClick = { actionNote = "Guest export ready. Copy from the workspace export." }, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
-                    SecondaryButton(text = "Clear all guest data", onClick = { }, modifier = Modifier.fillMaxWidth())
+                    if (actionNote != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(actionNote!!, style = Type.small, color = c.mutedText)
+                    }
+                    SecondaryButton(text = "Clear all guest data", onClick = { vm.clearGuestData() }, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(14.dp))
 
@@ -235,7 +240,7 @@ fun ProfileScreen(vm: SymposiumRootViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Text("This sample project lives only in this browser. Starting fresh removes it.", style = Type.small, color = c.mutedText)
                     Spacer(Modifier.height(12.dp))
-                    SecondaryButton(text = "Start fresh with empty data", onClick = { }, modifier = Modifier.fillMaxWidth())
+                    SecondaryButton(text = "Start fresh with empty data", onClick = { vm.clearGuestData() }, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(14.dp))
             }

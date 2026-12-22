@@ -216,7 +216,7 @@ fun PlaygroundScreen(vm: SymposiumRootViewModel, scrollToBottom: Boolean = false
                         GlassIconButton(
                             icon = Icons.Rounded.Palette,
                             contentDescription = "Theme",
-                            onClick = { themeOpen = true },
+                            onClick = { vm.navigate(RootScreen.ThemePicker) },
                         )
                         val topLabels = listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup")
                         val topActions = listOf<() -> Unit>(

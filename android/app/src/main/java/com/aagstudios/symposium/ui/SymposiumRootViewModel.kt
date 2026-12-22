@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface RootScreen {
     data object Setup : RootScreen
@@ -34,6 +36,7 @@ sealed interface RootScreen {
     data object Workspace : RootScreen
     data object NewObservation : RootScreen
     data object Playground : RootScreen
+    data object ThemePicker : RootScreen
     data object Profile : RootScreen
     data object Settings : RootScreen
     data object Guide : RootScreen
@@ -144,6 +147,14 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Starts or returns to the local guest workspace. No account or network is needed. */
+    /** Clears all guest entries stored in this browser. */
+    fun clearGuestData() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { guestStore.clear() }
+            _state.update { it.copy(dataVersion = it.dataVersion + 1, notice = "Guest data cleared from this browser.") }
+        }
+    }
+
     fun continueAsGuest() {
         settings.setGuestMode(true)
         _state.update {

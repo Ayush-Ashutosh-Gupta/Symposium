@@ -85,7 +85,7 @@ fun SettingsScreen(vm: SymposiumRootViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Symposium", style = Type.title, color = c.text)
-                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { })
+                    GlassIconButton(icon = Icons.Rounded.Palette, contentDescription = "Theme", onClick = { vm.navigate(RootScreen.ThemePicker) })
                     val topLabels = listOf("Home", "Workspace", "Playground", "Profile", "Settings", "Setup")
                     val topActions = listOf<() -> Unit>(
                         { vm.navigate(RootScreen.Auth) },
