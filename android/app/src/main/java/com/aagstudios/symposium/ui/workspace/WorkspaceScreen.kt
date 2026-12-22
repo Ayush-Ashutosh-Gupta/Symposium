@@ -231,8 +231,8 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                     { vm.navigate(RootScreen.Auth) },
                     { vm.navigate(RootScreen.Workspace) },
                     { vm.navigate(RootScreen.Playground) },
-                    { profileOpen = true },
-                    { settingsOpen = true },
+                    { vm.navigate(RootScreen.Profile) },
+                    { vm.navigate(RootScreen.Settings) },
                     { vm.navigate(RootScreen.Setup) },
                 )
                 GlassCard(

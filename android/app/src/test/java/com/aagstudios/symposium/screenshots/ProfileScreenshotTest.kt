@@ -14,7 +14,7 @@ import com.aagstudios.symposium.ui.RootUiState
 import com.aagstudios.symposium.ui.SymposiumRootViewModel
 import com.aagstudios.symposium.ui.components.AmbientBackground
 import com.aagstudios.symposium.ui.components.LocalReduceMotion
-import com.aagstudios.symposium.ui.profile.ProfileOverlay
+import com.aagstudios.symposium.ui.profile.ProfileScreen
 import com.aagstudios.symposium.ui.theme.SymposiumThemeHost
 import com.aagstudios.symposium.ui.theme.ThemePresets
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +47,7 @@ class ProfileScreenshotTest {
                 SymposiumThemeHost(preset) {
                     Box(Modifier.fillMaxSize()) {
                         AmbientBackground(modifier = Modifier.fillMaxSize())
-                        ProfileOverlay(vm, onClose = {}, onOpenSetup = {}, onOpenAuth = {}, onOpenSettings = {}, displayName = "Ayush")
+                        ProfileScreen(vm)
                     }
                 }
             }
@@ -63,7 +63,7 @@ class ProfileScreenshotTest {
                 SymposiumThemeHost(preset) {
                     Box(Modifier.fillMaxSize()) {
                         AmbientBackground(modifier = Modifier.fillMaxSize())
-                        ProfileOverlay(vm, onClose = {}, onOpenSetup = {}, onOpenAuth = {}, onOpenSettings = {}, displayName = "Ayush")
+                        ProfileScreen(vm)
                     }
                 }
             }

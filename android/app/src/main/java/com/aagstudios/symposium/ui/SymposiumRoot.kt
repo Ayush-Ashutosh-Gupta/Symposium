@@ -53,6 +53,8 @@ import com.aagstudios.symposium.ui.components.rememberDeviceClass
 import com.aagstudios.symposium.ui.detail.DetailScreen
 import com.aagstudios.symposium.ui.newentry.NewObservationScreen
 import com.aagstudios.symposium.ui.playground.PlaygroundScreen
+import com.aagstudios.symposium.ui.profile.ProfileScreen
+import com.aagstudios.symposium.ui.profile.SettingsScreen
 import com.aagstudios.symposium.ui.setup.SetupScreen
 import com.aagstudios.symposium.ui.theme.GlassMotion
 import com.aagstudios.symposium.ui.theme.SymposiumTheme
@@ -145,6 +147,8 @@ fun SymposiumRoot(vm: SymposiumRootViewModel = viewModel()) {
                             is RootScreen.Workspace -> WorkspaceScreen(vm = vm)
                             is RootScreen.NewObservation -> NewObservationScreen(vm = vm)
                             is RootScreen.Playground -> PlaygroundScreen(vm = vm)
+                            is RootScreen.Profile -> ProfileScreen(vm = vm)
+                            is RootScreen.Settings -> SettingsScreen(vm = vm)
                             is RootScreen.Guide -> GuideChatScreen(vm = vm)
                             is RootScreen.Helper -> HelperChatScreen(vm = vm)
                             is RootScreen.Detail -> DetailScreen(vm = vm, entityId = screen.entityId)

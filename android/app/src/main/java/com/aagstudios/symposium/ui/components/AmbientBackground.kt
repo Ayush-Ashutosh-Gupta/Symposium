@@ -154,17 +154,18 @@ private fun PhoneGlow(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val baseTop = if (dark) Color(0xFF0B1324) else Color(0xFFF4F7FC)
-        val baseBottom = if (dark) Color(0xFF050A18) else Color(0xFFEAF0F8)
+        val baseTop = if (dark) Color(0xFF1D1D1D) else Color(0xFFF4F4F4)
+        val baseBottom = if (dark) Color(0xFF0F0F0F) else Color(0xFFEAEAEA)
         drawRect(Brush.verticalGradient(listOf(baseTop, baseBottom)))
 
         val period = if (active) phase * (2f * PI.toFloat()) else 0f
         val blobAlpha = if (dark) 0.30f else 0.16f
+        val grey = Color(0xFF8A8A8A)
         val blobs = listOf(
-            Triple(Color(0xFF2563EB).copy(alpha = blobAlpha), Offset(w * (0.18f + 0.06f * sin(period)), h * (0.14f + 0.04f * cos(period))), max(w, h) * 0.62f),
-            Triple(Color(0xFF06B6D4).copy(alpha = blobAlpha * 0.85f), Offset(w * (0.82f + 0.05f * sin(period + 1.7f)), h * (0.78f + 0.03f * cos(period * 0.9f))), max(w, h) * 0.58f),
-            Triple(Color(0xFF7C3AED).copy(alpha = blobAlpha * 0.75f), Offset(w * (0.52f + 0.07f * cos(period + 0.9f)), h * (0.46f + 0.05f * sin(period * 1.1f))), max(w, h) * 0.52f),
-            Triple(Color(0xFFF59E0B).copy(alpha = blobAlpha * 0.35f), Offset(w * (0.36f + 0.04f * sin(period + 2.4f)), h * (0.62f + 0.03f * cos(period * 0.8f))), max(w, h) * 0.40f),
+            Triple(grey.copy(alpha = blobAlpha), Offset(w * (0.18f + 0.06f * sin(period)), h * (0.14f + 0.04f * cos(period))), max(w, h) * 0.62f),
+            Triple(grey.copy(alpha = blobAlpha * 0.85f), Offset(w * (0.82f + 0.05f * sin(period + 1.7f)), h * (0.78f + 0.03f * cos(period * 0.9f))), max(w, h) * 0.58f),
+            Triple(grey.copy(alpha = blobAlpha * 0.75f), Offset(w * (0.52f + 0.07f * cos(period + 0.9f)), h * (0.46f + 0.05f * sin(period * 1.1f))), max(w, h) * 0.52f),
+            Triple(grey.copy(alpha = blobAlpha * 0.35f), Offset(w * (0.36f + 0.04f * sin(period + 2.4f)), h * (0.62f + 0.03f * cos(period * 0.8f))), max(w, h) * 0.40f),
         )
         blobs.forEach { (color, center, radius) ->
             drawCircle(
