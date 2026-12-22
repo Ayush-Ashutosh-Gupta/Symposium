@@ -600,11 +600,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
                     GlassEmptyState(
                         title = if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
                         body = if (query.isNotEmpty()) {
-                            "Try a shorter word, or press New observation to add a new one."
+                            "Try a shorter word, or press Capture to add a new one."
                         } else {
-                            "${EntityTypes.description(activeType)} Use New observation to add the first one."
+                            "${EntityTypes.description(activeType)} Use Capture to add the first one."
                         },
-                        actionLabel = if (query.isEmpty()) "New observation" else null,
+                        actionLabel = if (query.isEmpty()) "Capture" else null,
                         onAction = if (query.isEmpty()) onNew else null,
                     )
                 }
