@@ -54,7 +54,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -585,27 +590,41 @@ private fun androidx.compose.foundation.lazy.LazyListScope.workspaceListContent(
 
     if (loaded && visible.isEmpty()) {
         item(key = "empty") {
+            val c = SymposiumTheme.colors
             val query = search.trim()
             val plural = EntityTypes.pluralLabel(activeType)
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                strong = false,
-                quiet = true,
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val stroke = 1.dp.toPx()
+                        val pe = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()), 0f)
+                        drawRoundRect(
+                            color = c.border,
+                            size = size,
+                            cornerRadius = CornerRadius(12.dp.toPx()),
+                            style = Stroke(width = stroke, pathEffect = pe),
+                        )
+                    }
+                    .padding(horizontal = 18.dp, vertical = 40.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    GlassEmptyState(
-                        title = if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
-                        body = if (query.isNotEmpty()) {
-                            "Try a shorter word, or press Capture to add a new one."
-                        } else {
-                            "${EntityTypes.description(activeType)} Use Capture to add the first one."
-                        },
-                        actionLabel = if (query.isEmpty()) "Capture" else null,
-                        onAction = if (query.isEmpty()) onNew else null,
+                    Text(
+                        if (query.isNotEmpty()) "Nothing matches that search." else "No ${plural.lowercase()} yet.",
+                        style = Type.bodyStrong,
+                        color = c.text.copy(alpha = 0.85f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (query.isNotEmpty()) "Try a shorter word, or press Capture to add a new one."
+                        else "${EntityTypes.description(activeType)} Use Capture to add the first one.",
+                        style = Type.small,
+                        color = c.mutedText,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
