@@ -100,7 +100,7 @@ private fun DrawScope.drawGlow(c: SymposiumColors, dark: Boolean) {
     )
 }
 
-/** Lighter background for phones and tablets. Only the glow repaints; dots stay static. */
+/** Lighter background for phones and tablets. Glow plus a sparse dot grid that pushes away from touch. */
 @Composable
 private fun LightBackdrop(
     c: SymposiumColors,
@@ -109,10 +109,23 @@ private fun LightBackdrop(
     dotAlpha: Float,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
+    var touch by remember { mutableStateOf<Offset?>(null) }
+    Box(
+        modifier = modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull()
+                    if (change != null) {
+                        touch = if (change.pressed) change.position else null
+                    }
+                }
+            }
+        },
+    ) {
         PhoneGlow(c, dark, Modifier.fillMaxSize())
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawStaticDots(c, dark, spacingDp, dotAlpha)
+            drawPushDots(c, dark, spacingDp, dotAlpha, touch)
         }
     }
 }
@@ -230,6 +243,49 @@ private fun DrawScope.drawStaticDots(
 }
 
 private fun dotIndex(y: Float, spacing: Float): Int = (y / spacing).toInt()
+
+private fun DrawScope.drawPushDots(
+    c: SymposiumColors,
+    dark: Boolean,
+    spacingDp: Int,
+    dotAlpha: Float,
+    touch: Offset?,
+) {
+    val spacing = spacingDp.dp.toPx()
+    val baseRadius = 1.1.dp.toPx()
+    val influence = 120.dp.toPx()
+    val dotColor = c.mutedText.copy(alpha = (if (dark) 0.22f else 0.14f) * dotAlpha * 6f)
+    val accent = c.accent.copy(alpha = dotColor.alpha)
+    var row = 0
+    var y = spacing * 0.5f
+    while (y < size.height + spacing) {
+        var col = 0
+        var x = spacing * 0.5f
+        while (x < size.width + spacing) {
+            var px = x
+            var py = y
+            var radius = baseRadius
+            if (touch != null) {
+                val dx = x - touch.x
+                val dy = y - touch.y
+                val d = hypot(dx, dy)
+                if (d < influence && d > 0.001f) {
+                    val progress = 1f - d / influence
+                    radius = baseRadius * (1f + progress * 1.8f)
+                    val push = progress * 10.dp.toPx()
+                    px = x + (dx / d) * push
+                    py = y + (dy / d) * push
+                }
+            }
+            val color = if ((row * 31 + col) % 5 == 0) accent else dotColor
+            drawCircle(color = color, radius = radius, center = Offset(px, py))
+            x += spacing
+            col++
+        }
+        y += spacing
+        row++
+    }
+}
 
 /** Desktop background: the website's grid, dots and strings patterns. */
 @Composable

@@ -30,12 +30,22 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -120,6 +130,9 @@ fun ThemePickerScreen(vm: SymposiumRootViewModel) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
                 items(ThemePresets.all) { preset ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f), label = "tilePress")
                     val active = preset.id == currentId
                     val bg = Color(Oklch.toArgb(preset.tokens.background))
                     val surface = Color(Oklch.toArgb(preset.tokens.surface))
@@ -131,13 +144,18 @@ fun ThemePickerScreen(vm: SymposiumRootViewModel) {
                     val borderStrong = Color(Oklch.toArgb(preset.tokens.borderStrong))
                     Box(
                         modifier = Modifier
+                            .scale(scale)
                             .clip(GlassRadii.card)
                             .background(if (active) c.glassHighlight.copy(alpha = 0.3f) else c.glassTint.copy(alpha = 0.3f), GlassRadii.card)
                             .border(1.dp, if (active) c.borderStrong else c.border, GlassRadii.card)
-                            .clickable {
-                                vm.setTheme(preset.id)
-                                vm.back()
-                            }
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = ripple(color = c.accent.copy(alpha = 0.16f)),
+                                onClick = {
+                                    vm.setTheme(preset.id)
+                                    vm.back()
+                                },
+                            )
                             .padding(10.dp),
                     ) {
                         Column {

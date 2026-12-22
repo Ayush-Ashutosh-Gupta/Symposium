@@ -154,7 +154,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                                 .clickable { }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
-                            Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
+                            Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -178,7 +178,10 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
             Spacer(Modifier.height(14.dp))
 
             // Type chips
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf("observation" to "Observation", "self_observation" to "Self-observation", "connection" to "Connection", "self_string" to "Self-string").forEach { (key, label) ->
                     val selected = type == key
                     Box(
@@ -189,7 +192,7 @@ fun NewObservationScreen(vm: SymposiumRootViewModel) {
                             .clickable { type = key }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
+                        Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f), maxLines = 1, softWrap = false)
                     }
                 }
             }
