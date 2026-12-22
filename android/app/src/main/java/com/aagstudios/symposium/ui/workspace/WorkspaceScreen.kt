@@ -348,7 +348,7 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                 GlassIconButton(
                     icon = Icons.Rounded.SupportAgent,
                     contentDescription = "Chat",
-                    onClick = { vm.navigate(RootScreen.Helper) },
+                    onClick = { vm.navigate(RootScreen.Chat) },
                 )
             }
     }

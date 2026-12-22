@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +58,11 @@ fun ThemePickerScreen(vm: SymposiumRootViewModel) {
     val c = SymposiumTheme.colors
     val metrics = rememberPageMetrics()
     val currentId = state.themeId
+    val gridState = rememberLazyGridState()
+    val selectedIndex = ThemePresets.all.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+    androidx.compose.runtime.LaunchedEffect(selectedIndex) {
+        gridState.animateScrollToItem(selectedIndex)
+    }
 
     Column(
         modifier = Modifier
@@ -106,6 +113,7 @@ fun ThemePickerScreen(vm: SymposiumRootViewModel) {
             Spacer(Modifier.height(12.dp))
 
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(2),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

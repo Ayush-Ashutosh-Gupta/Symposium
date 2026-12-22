@@ -29,8 +29,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +61,7 @@ import com.aagstudios.symposium.ui.theme.ThemePresets
 fun ProfileScreen(vm: SymposiumRootViewModel) {
     val state by vm.state.collectAsStateSafe()
     val c = SymposiumTheme.colors
+    val context = LocalContext.current
     val metrics = rememberPageMetrics()
     val guest = state.guest
     val session = state.session
@@ -222,8 +227,22 @@ fun ProfileScreen(vm: SymposiumRootViewModel) {
                     Text("Guest entries, notes and profile stay in this browser cache under symposium:guest:v1.", style = Type.small, color = c.mutedText)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SecondaryButton(text = "Show storage used", onClick = { actionNote = "This browser uses about 1 KB for sites. Your guest key is symposium:guest:v1." }, modifier = Modifier.weight(1f))
-                        SecondaryButton(text = "Download guest JSON", onClick = { actionNote = "Guest export ready. Copy from the workspace export." }, modifier = Modifier.weight(1f))
+                        SecondaryButton(text = "Show storage used", onClick = { actionNote = "Guest data uses ${vm.guestStorageBytes()} bytes on this device." }, modifier = Modifier.weight(1f))
+                        SecondaryButton(text = "Download guest JSON", onClick = {
+                            val json = vm.exportGuestJson()
+                            val values = ContentValues().apply {
+                                put(MediaStore.Downloads.DISPLAY_NAME, "symposium-guest-export.json")
+                                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                            }
+                            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            if (uri != null) {
+                                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                                actionNote = "Saved symposium-guest-export.json to Downloads."
+                            } else {
+                                actionNote = "Could not save the file."
+                            }
+                        }, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
                     if (actionNote != null) {

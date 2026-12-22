@@ -13,6 +13,7 @@ import com.aagstudios.symposium.data.AiClient
 import com.aagstudios.symposium.data.GuestMigration
 import com.aagstudios.symposium.data.GuestRepository
 import com.aagstudios.symposium.data.GuestStore
+import com.aagstudios.symposium.data.GuestStoreCodec
 import com.aagstudios.symposium.data.Session
 import com.aagstudios.symposium.data.SessionStore
 import com.aagstudios.symposium.data.SupabaseClient
@@ -41,6 +42,7 @@ sealed interface RootScreen {
     data object Settings : RootScreen
     data object Guide : RootScreen
     data object Helper : RootScreen
+    data object Chat : RootScreen
     data class Detail(val entityId: String) : RootScreen
 }
 
@@ -148,6 +150,10 @@ class SymposiumRootViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts or returns to the local guest workspace. No account or network is needed. */
     /** Clears all guest entries stored in this browser. */
+    fun exportGuestJson(): String = GuestStoreCodec.encode(guestStore.load())
+
+    fun guestStorageBytes(): Long = guestStore.load().let { GuestStoreCodec.encode(it).toByteArray().size.toLong() }
+
     fun clearGuestData() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { guestStore.clear() }
