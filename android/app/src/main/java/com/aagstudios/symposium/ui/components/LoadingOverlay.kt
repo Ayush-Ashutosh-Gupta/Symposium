@@ -35,6 +35,7 @@ fun LoadingOverlay(
     visible: Boolean,
     onDone: () -> Unit = {},
     durationMs: Long = 1600L,
+    freezeProgress: Float? = null,
 ) {
     if (!visible) return
     val c = SymposiumTheme.colors
@@ -48,15 +49,17 @@ fun LoadingOverlay(
         ),
         label = "pulse",
     )
-    var progress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(visible) {
-        val start = System.currentTimeMillis()
-        while (progress < 1f) {
-            val elapsed = System.currentTimeMillis() - start
-            progress = (elapsed / durationMs.toFloat()).coerceAtMost(1f)
-            delay(16)
+    var progress by remember { mutableFloatStateOf(freezeProgress ?: 0f) }
+    if (freezeProgress == null) {
+        LaunchedEffect(visible) {
+            val start = System.currentTimeMillis()
+            while (progress < 1f) {
+                val elapsed = System.currentTimeMillis() - start
+                progress = (elapsed / durationMs.toFloat()).coerceAtMost(1f)
+                delay(16)
+            }
+            onDone()
         }
-        onDone()
     }
     val wordAlpha by animateFloatAsState(
         targetValue = if (progress > 0.75f) 1f else 0f,

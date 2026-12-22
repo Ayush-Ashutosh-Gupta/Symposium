@@ -64,7 +64,7 @@ fun AmbientBackground(
     val dark = SymposiumTheme.isDark
     Box(modifier = modifier.fillMaxSize()) {
         when (deviceClass) {
-            DeviceClass.PHONE -> LightBackdrop(c, dark, spacingDp = 30, dotAlpha = 0.10f, modifier = Modifier.fillMaxSize())
+            DeviceClass.PHONE -> LightBackdrop(c, dark, spacingDp = 40, dotAlpha = 0.10f, modifier = Modifier.fillMaxSize())
             DeviceClass.TABLET -> LightBackdrop(c, dark, spacingDp = 36, dotAlpha = 0.16f, modifier = Modifier.fillMaxSize())
             DeviceClass.DESKTOP -> DesktopBackdrop(c, dark, pattern, modifier = Modifier.fillMaxSize())
         }
@@ -154,16 +154,8 @@ private fun PhoneGlow(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val active = lifecycleVisible && !reduceMotion
-    val transition = rememberInfiniteTransition(label = "phoneGlow")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (active) 24000 else 1000000, easing = LinearEasing),
-        ),
-        label = "phoneGlowPhase",
-    )
+    // Static on phone: no continuous animation, so no per-frame recomposition.
+    val phase = 0f
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -171,7 +163,7 @@ private fun PhoneGlow(
         val baseBottom = if (dark) Color(0xFF0F0F0F) else Color(0xFFEAEAEA)
         drawRect(Brush.verticalGradient(listOf(baseTop, baseBottom)))
 
-        val period = if (active) phase * (2f * PI.toFloat()) else 0f
+        val period = 0f
         val blobAlpha = if (dark) 0.34f else 0.20f
         val accentBlob = c.accentSoft
         val glassBlob = c.glassHighlight

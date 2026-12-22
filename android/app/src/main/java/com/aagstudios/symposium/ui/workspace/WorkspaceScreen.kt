@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,9 +43,12 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
@@ -263,12 +268,16 @@ fun WorkspaceScreen(vm: SymposiumRootViewModel, seededEntities: List<EntitySumma
                         )
                         topLabels.forEachIndexed { index, label ->
                             val selected = index == 1
+                            val chipInteraction = remember { MutableInteractionSource() }
+                            val chipPressed by chipInteraction.collectIsPressedAsState()
+                            val chipScale by animateFloatAsState(if (chipPressed) 0.94f else 1f, animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f), label = "chipPress")
                             Box(
                                 modifier = Modifier
+                                    .scale(chipScale)
                                     .clip(GlassRadii.pill)
                                     .background(if (selected) c.glassHighlight.copy(alpha = (c.glassHighlight.alpha + 0.18f).coerceAtMost(1f)) else c.glassTint.copy(alpha = 0.4f), GlassRadii.pill)
                                     .border(1.dp, if (selected) c.borderStrong else c.border, GlassRadii.pill)
-                                    .clickable { topActions[index]() }
+                                    .clickable(interactionSource = chipInteraction, indication = ripple(color = c.accent.copy(alpha = 0.16f)), onClick = { topActions[index]() })
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(label, style = Type.small, color = if (selected) c.text else c.text.copy(alpha = 0.78f))
