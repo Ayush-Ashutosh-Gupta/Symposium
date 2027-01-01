@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Symposium</string>
+    <string name="offline_message">Symposium could not load. Check your connection and pull down to try again.</string>
+    <string name="retry">Retry</string>
+</resources>
