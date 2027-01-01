@@ -27,20 +27,14 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        run: |
-          echo "ANDROID_HOME=$HOME/Android/Sdk" >> $GITHUB_ENV
-          if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
-            mkdir -p $ANDROID_HOME/cmdline-tools
-            SDK_ZIP="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-            cd $ANDROID_HOME/cmdline-tools
-            unzip -q "$SDK_ZIP"
-            mv cmdline-tools latest
-          fi
+        uses: android-actions/setup-android@v1
+        with:
+          api-level: 34
+          components: platform-tools,build-tools;34.0.0
 
-      - name: Accept SDK licenses and install platform
+      - name: Accept SDK licenses
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
