@@ -26,3 +26,4 @@ android {
 dependencies {
   // AndroidX annotations for WebView
   implementation 'androidx.annotation:annotation:1.6.0'
+}
