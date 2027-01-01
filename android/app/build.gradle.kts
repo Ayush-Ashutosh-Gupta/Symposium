@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application") version "8.3.0" apply true
     kotlin("android") version "1.9.20" apply true
+    id("com.google.devtools.kotlin") version "1.9.20" apply true
 }
 
 android {
@@ -22,6 +23,11 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    composeOptions {
+        kotlinCompiler = "KOTLIN"
+        kotlinCompilerExtensionVersion = "1.5.4"
     }
 
     buildTypes {

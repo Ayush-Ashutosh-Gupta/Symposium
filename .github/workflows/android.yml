@@ -34,18 +34,35 @@ jobs:
             curl -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
             unzip cmdline-tools.zip
             rm cmdline-tools.zip
-            yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-            $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           fi
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
+      - name: Run unit tests
+        working-directory: android
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify launcher activity exists in APK
+        working-directory: android
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          echo "Checking launcher activity in $APK"
+          aapt2 dump xmltree "$APK" AndroidManifest.xml | grep -E 'android:name|android:exported' || true
+          # Check that the launcher activity class exists in the dex
+          if ! apkanalyzer listpaths "$APK" | grep -q "com/aagstudios/symposium/ui/SymposiumRoot"; then
+            echo "ERROR: Launcher activity class not found in APK"
+            exit 1
+          fi
+          echo "Launcher activity verified"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
