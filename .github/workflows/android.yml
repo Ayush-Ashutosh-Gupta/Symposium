@@ -26,39 +26,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Find and use sdkmanager
-        run: |
-          # Find sdkmanager - try common locations
-          if [ -x "$(which sdkmanager 2>/dev/null)" ]; then
-            echo "sdkmanager found on PATH"
-          else
-            # Try common Android SDK locations
-            for path in \
-              "$HOME/Android/Sdk/cmdline-tools/latest/bin/sdkmanager" \
-              "$HOME/Android/cmdline-tools/latest/bin/sdkmanager" \
-              "/tmp/cmdline-tools/latest/bin/sdkmanager"; do
-              if [ -x "$path" ]; then
-                echo "sdkmanager found at $path"
-                export ANDROID_SDK_ROOT="${path%/cmdline-tools/latest/bin/sdkmanager}"
-                export PATH="$PATH:${path%/cmdline-tools/latest/bin}"
-                break
-              fi
-            done
-          fi
+      - name: Set up Android SDK
+        uses: actions/setup-android@v3
+        with:
+          api-level: 34
+          components: platform-tools
 
-      - name: Accept SDK licenses and install platform
+      - name: Accept SDK licenses and install build tools
         run: |
-          if [ -z "$ANDROID_SDK_ROOT" ]; then
-            echo "ANDROID_SDK_ROOT not set, trying default..."
-            ANDROID_SDK_ROOT="$HOME/Android/Sdk"
-          fi
-          if [ -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-            $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          else
-            echo "sdkmanager not found at expected location, available sdkmanager paths:"
-            find "$ANDROID_SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -5
-          fi
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
