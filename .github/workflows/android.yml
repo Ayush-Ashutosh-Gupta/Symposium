@@ -44,6 +44,8 @@ jobs:
         run: echo 'lint.skip=true' >> ~/.gradle/gradle.properties
       - name: Assemble Debug APK
         working-directory: android
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk
         run: gradle assembleDebug --no-lint
 
       - name: Upload APK artifact
