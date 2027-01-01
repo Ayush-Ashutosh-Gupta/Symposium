@@ -29,8 +29,20 @@ jobs:
           components: build-tools;34.0.0,platforms;android-34
 
       - name: Accept Android SDK licenses
-        run: |\n          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest/bin\n          echo 'y' | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses\n        env:\n          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk\n      - name: Set up lint skipping
-        run: echo 'lint.skip=true' >> ~/.gradle/gradle.properties\n      - name: Assemble Debug APK
+        run: |
+          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest/bin
+          cd $ANDROID_SDK_ROOT/cmdline-tools/latest/bin
+          echo 'y' | ./sdkmanager --licenses
+      - name: Install Android cmdline-tools
+        run: |
+          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest
+          cd $ANDROID_SDK_ROOT/cmdline-tools/latest
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "cmdline-tools;latest"
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk
+      - name: Set up lint skipping
+        run: echo 'lint.skip=true' >> ~/.gradle/gradle.properties
+      - name: Assemble Debug APK
         working-directory: android
         run: gradle assembleDebug --no-lint
 
