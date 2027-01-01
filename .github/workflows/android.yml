@@ -22,6 +22,11 @@ jobs:
         with:
           gradle-version: '8.4'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          components: build-tools;33.0.0,platforms;android-33
+
       - name: Assemble Debug APK
         working-directory: android
         run: gradle assembleDebug
