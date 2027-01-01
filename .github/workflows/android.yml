@@ -26,6 +26,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v2
+        with:
+          api-level: 34
+          build-tools: 34.0.0
+
       - name: Install Android CMDL tools
         run: |
           if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
@@ -37,6 +43,9 @@ jobs:
           fi
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Verify tools are in PATH
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && echo "PATH=$PATH" && which aapt2 && which dexdump
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
