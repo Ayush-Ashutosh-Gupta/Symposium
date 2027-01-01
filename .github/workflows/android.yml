@@ -28,8 +28,7 @@ jobs:
           gradle-version: 8.4
 
       - name: Assemble Debug APK
-        workingDirectory: android/
-        run: gradle assembleDebug
+        run: cd android && gradle assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
