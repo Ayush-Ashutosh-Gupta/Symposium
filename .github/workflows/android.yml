@@ -17,10 +17,16 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Verify Java
+        run: java -version
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.4'
+
+      - name: Verify Gradle
+        run: gradle --version
 
       - name: Assemble Debug APK
         working-directory: android
