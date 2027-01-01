@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     ".wrangler/**",
     ".netlify/**",
     "scripts/patch-opennext.mjs",
+    "android/**",
   ]),
 ]);
 
