@@ -13,6 +13,7 @@ jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,15 +26,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set ANDROID_HOME
+        run: echo "ANDROID_HOME=$HOME/Android/Sdk" >> $GITHUB_ENV
+
       - name: Accept SDK licenses and install platform
         run: |
-          ANDROID_ROOT=${{ env.ANDROID_HOME || $HOME }}/cmdline-tools
-          mkdir -p $ANDROID_ROOT/latest
-          if [ -d "$ANDROID_ROOT/latest" ]; then SDKMGR="$ANDROID_ROOT/latest/bin/sdkmanager"
-          elif ls $ANDROID_ROOT/*/bin/sdkmanager 2>/dev/null | read -r path; then SDKMGR="$path"
-          else SDKMGR=sdkmanager; fi
-          yes | $SDKMGR --licenses > /dev/null 2>&1 || true
-          $SDKMGR "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
