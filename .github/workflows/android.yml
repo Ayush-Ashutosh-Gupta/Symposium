@@ -25,8 +25,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 33
-          components: build-tools;33.0.0,platforms;android-33
+          api-level: 34
+          components: build-tools;34.0.0,platforms;android-33
 
       - name: Accept Android SDK licenses
         run: |\n          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest/bin\n          echo 'y' | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses\n        env:\n          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk\n      - name: Set up lint skipping
