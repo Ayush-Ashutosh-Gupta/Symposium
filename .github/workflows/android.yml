@@ -26,8 +26,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set ANDROID_HOME
-        run: echo "ANDROID_HOME=$HOME/Android/Sdk" >> $GITHUB_ENV
+      - name: Set up Android SDK
+        run: |
+          echo "ANDROID_HOME=$HOME/Android/Sdk" >> $GITHUB_ENV
+          if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
+            mkdir -p $ANDROID_HOME/cmdline-tools
+            SDK_ZIP="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            cd $ANDROID_HOME/cmdline-tools
+            unzip -q "$SDK_ZIP"
+            mv cmdline-tools latest
+          fi
 
       - name: Accept SDK licenses and install platform
         run: |
