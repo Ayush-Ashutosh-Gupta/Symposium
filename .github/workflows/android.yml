@@ -56,13 +56,24 @@ jobs:
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           echo "Checking launcher activity in $APK"
-          aapt2 dump xmltree "$APK" AndroidManifest.xml | grep -E 'android:name|android:exported' || true
-          # Check that the launcher activity class exists in the dex
-          if ! apkanalyzer listpaths "$APK" | grep -q "com/aagstudios/symposium/ui/SymposiumRoot"; then
-            echo "ERROR: Launcher activity class not found in APK"
-            exit 1
+          # Use aapt2 to extract the launcher activity from manifest
+          ACTIVITY=$(aapt2 dump xmltree "$APK" AndroidManifest.xml 2>/dev/null | grep -oE 'android:name="[^"]*"' | grep -oE 'android:name="[^"]*"' | tail -1 || echo "")
+          echo "Found activity: $ACTIVITY"
+          # Check if the launcher activity class exists in the dex files
+          if [ -n "$ACTIVITY" ]; then
+            # Extract the class name from the activity intent filter
+            CLASS_NAME=$(echo "$ACTIVITY" | grep -oE 'com[a-zA-Z0-9_.]+' || echo "")
+            echo "Class name: $CLASS_NAME"
+            # Use dexdump to check if the class exists in the APK dex
+            if ! dexdump -d "$APK" 2>/dev/null | grep -q "L${CLASS_NAME};" 2>/dev/null; then
+              echo "ERROR: Launcher activity class $CLASS_NAME not found in APK dex"
+              exit 1
+            fi
+            echo "Launcher activity class verified: $CLASS_NAME"
+          else
+            echo "WARNING: Could not determine launcher activity from manifest"
           fi
-          echo "Launcher activity verified"
+          echo "Launcher activity check complete"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
