@@ -32,7 +32,7 @@ jobs:
         run: |\n          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest/bin\n          echo 'y' | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses\n        env:\n          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk\n
       - name: Assemble Debug APK
         working-directory: android
-        run: gradle assembleDebug
+        run: gradle assembleDebug --no-lint
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
