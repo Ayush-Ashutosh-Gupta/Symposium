@@ -119,7 +119,7 @@ class WebViewActivity : AppCompatActivity() {
 
                 // Determine which hosts should stay in WebView (same site + supabase)
                 val isSameHost = urlHost.endsWith(liveSiteHost) || urlHost == liveSiteHost
-                val isSupabase = parsedUrl.host.contains("supabase.co") || url.contains("supabase")
+                val isSupabase = url.contains("supabase") || urlHost.contains("supabase.co")
 
                 // If same host OR supabase URL, let WebView handle it (stay in app)
                 if (isSameHost || isSupabase) {
