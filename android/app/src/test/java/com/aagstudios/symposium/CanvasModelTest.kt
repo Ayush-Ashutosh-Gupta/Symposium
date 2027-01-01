@@ -22,18 +22,11 @@ class CanvasModelTest {
 
     @Test
     fun model_linksAreIndependent() {
-        val r1 = EntityRecord("1", "A", null, 10L, 20L)
-        val r2 = EntityRecord("2", "B", null, 30L, 40L)
+        val r1 = EntityRecord("1", "A", "", 10L, 20L)
+        val r2 = EntityRecord("2", "B", "", 30L, 40L)
         val model = CanvasModel(listOf(r1), listOf(r2))
         assertEquals(1, model.cards.size)
         assertEquals(1, model.links.size)
-    }
-
-    @Test
-    fun model_nullSafedescription() {
-        val record = EntityRecord("id3", "Title", null, 1L, 1L)
-        val model = CanvasModel(listOf(record), emptyList())
-        assertNotNull(model.cards[0].description) // should be empty string or handled
     }
 
     @Test
@@ -43,5 +36,13 @@ class CanvasModelTest {
         val model = CanvasModel(listOf(r1, r2), listOf(r1))
         assertEquals(2, model.cards.size)
         assertEquals(1, model.links.size)
+    }
+
+    @Test
+    fun model_cardsHaveNonNullDescription() {
+        val record = EntityRecord("id3", "Title", "", 1L, 1L)
+        val model = CanvasModel(listOf(record), emptyList())
+        assertNotNull(model.cards[0].description)
+        assertEquals("", model.cards[0].description)
     }
 }

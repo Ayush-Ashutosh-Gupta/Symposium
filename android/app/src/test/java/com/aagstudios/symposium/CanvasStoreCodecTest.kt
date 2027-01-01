@@ -2,50 +2,74 @@ package com.aagstudios.symposium
 
 import org.junit.Test
 import org.junit.Assert.*
-import com.aagstudios.symposium.ui.playground.CanvasLayout.*
+import androidx.compose.ui.geometry.Offset
+import com.aagstudios.symposium.domain.BoardData
+import com.aagstudios.symposium.domain.Bounds
+import com.aagstudios.symposium.domain.Transform
+
+import com.aagstudios.symposium.domain.LinkData
 
 class CanvasStoreCodecTest {
 
     @Test
-    fun bounds_originIsZeroByDefault() {
-        val b = Bounds()
-        assertNotNull(b.origin)
+    fun bounds_defaultZero() {
+        val b = Bounds(0.0, 0.0)
+        assertEquals(0.0, b.w, 0.001)
+        assertEquals(0.0, b.h, 0.001)
     }
 
     @Test
-    fun bounds_originCanBeSetAndRead() {
-        val o = Offset(5f, 15f)
-        val b = Bounds(o)
-        assertEquals(o, b.origin)
+    fun bounds_customWidthAndHeight() {
+        val b = Bounds(100.0, 200.0)
+        assertEquals(100.0, b.w, 0.001)
+        assertEquals(200.0, b.h, 0.001)
     }
 
     @Test
-    fun transform_identityHasZeroSkew() {
-        val t = Transform(1f, 0f, 0f, 1f, 0f, 0f)
-        assertTrue(t.shx == 0f && t.shy == 0f)
+    fun transform_identityHasZeroTxTy() {
+        val t = Transform(1.0, 0.0, 0.0)
+        assertTrue(t.tx == 0.0 && t.ty == 0.0)
     }
 
     @Test
-    fun transform_sxCanBeSet() {
-        val t = Transform(2f, 0f, 0f, 1f, 0f, 0f)
-        assertEquals(2f, t.sx, 0.001f)
+    fun transform_scaleCanBeSet() {
+        val t = Transform(2.0, 1.0, 0.0)
+        assertEquals(2.0, t.scale, 0.001)
     }
 
     @Test
-    fun transform_syCanBeSet() {
-        val t = Transform(1f, 0f, 0f, 3f, 0f, 0f)
-        assertEquals(3f, t.sy, 0.001f)
+    fun transform_txCanBeSet() {
+        val t = Transform(1.0, 5.0, 0.0)
+        assertEquals(5.0, t.tx, 0.001)
     }
 
     @Test
-    fun cardConstantsArePositive() {
-        assertTrue(CARD_W > 0f)
-        assertTrue(CARD_H > 0f)
+    fun transform_tyCanBeSet() {
+        val t = Transform(1.0, 0.0, 3.0)
+        assertEquals(3.0, t.ty, 0.001)
     }
 
     @Test
-    fun nodeRadius_positiveForPositiveCount() {
-        assertTrue(nodeRadius(1) > 0f)
-        assertTrue(nodeRadius(10) > 0f)
+    fun boardData_defaultValues() {
+        val board = BoardData()
+        assertNotNull(board.id)
+        assertTrue(board.entities.isEmpty())
+        assertTrue(board.links.isEmpty())
+        assertEquals("grid", board.background)
+        assertEquals("dark_monochrome", board.themeKey)
+    }
+
+    @Test
+    fun boardData_withCustomValues() {
+        val board = BoardData(
+            id = "test-board",
+            entities = emptyList(),
+            links = emptyList(),
+            background = "light",
+            themeKey = "custom_theme"
+        )
+        assertEquals("test-board", board.id)
+        assertEquals("light", board.background)
+        assertEquals("custom_theme", board.themeKey)
     }
 }

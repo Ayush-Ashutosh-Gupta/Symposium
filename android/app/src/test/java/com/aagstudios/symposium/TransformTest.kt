@@ -2,7 +2,7 @@ package com.aagstudios.symposium
 
 import org.junit.Test
 import org.junit.Assert.*
-import com.aagstudios.symposium.ui.playground.CanvasLayout.Transform
+import com.aagstudios.symposium.ui.playground.Transform
 
 class TransformTest {
 

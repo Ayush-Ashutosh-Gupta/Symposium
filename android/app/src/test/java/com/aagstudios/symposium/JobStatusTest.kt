@@ -2,32 +2,36 @@ package com.aagstudios.symposium
 
 import org.junit.Test
 import org.junit.Assert.*
-import com.aagstudios.symposium.work.JobStatus
 
 class JobStatusTest {
 
     @Test
-    fun running_isNotSucceeded() {
-        val running = JobStatus.RUNNING
-        assertNotEqual(running, JobStatus.SUCCEEDED)
+    fun runningNotSucceeded() {
+        val running = com.aagstudios.symposium.work.JobStatus.RUNNING
+        val notSucceeded = running != com.aagstudios.symposium.work.JobStatus.SUCCEEDED
+        assertTrue(notSucceeded)
     }
 
     @Test
-    fun succeeded_is terminal() {
-        val s = JobStatus.SUCCEEDED
-        assertNotEqual(s, JobStatus.RUNNING)
+    fun succeededNotRunning() {
+        val s = com.aagstudios.symposium.work.JobStatus.SUCCEEDED
+        val notRunning = s != com.aagstudios.symposium.work.JobStatus.RUNNING
+        assertTrue(notRunning)
     }
 
     @Test
-    fun failed_isNotRunning() {
-        val f = JobStatus.FAILED
-        assertNotEqual(f, JobStatus.RUNNING)
+    fun failedNotRunning() {
+        val f = com.aagstudios.symposium.work.JobStatus.FAILED
+        val notRunning = f != com.aagstudios.symposium.work.JobStatus.RUNNING
+        assertTrue(notRunning)
     }
 
     @Test
-    fun valuesAreDistinct() {
-        val values = enumValues(JobStatus::class.java)
-        assertTrue(values.size >= 3)
-        assertTrue(values[0] != values[1])
+    fun allValuesAreValid() {
+        val values = com.aagstudios.symposium.work.JobStatus.values()
+        assertTrue(values.isNotEmpty())
+        assertTrue(values.contains(com.aagstudios.symposium.work.JobStatus.RUNNING))
+        assertTrue(values.contains(com.aagstudios.symposium.work.JobStatus.SUCCEEDED))
+        assertTrue(values.contains(com.aagstudios.symposium.work.JobStatus.FAILED))
     }
 }

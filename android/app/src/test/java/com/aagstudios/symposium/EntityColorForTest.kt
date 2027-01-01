@@ -3,6 +3,7 @@ package com.aagstudios.symposium
 import org.junit.Test
 import org.junit.Assert.*
 import com.aagstudios.symposium.ui.theme.entityColorFor
+import androidx.compose.ui.graphics.Color
 
 class EntityColorForTest {
 
@@ -13,16 +14,17 @@ class EntityColorForTest {
     }
 
     @Test
-    fun colorForEntity_returnsColor() {
+    fun colorForEntity_hasAlphaComponent() {
         val c = entityColorFor("test entity")
-        assertTrue(c >= 0f && c <= 0xffffffff.toFloat())
+        val a = c.alpha
+        assertTrue(a > 0)
     }
 
     @Test
     fun colorForEntity_differentInputsGiveDifferentColors() {
         val c1 = entityColorFor("alpha")
         val c2 = entityColorFor("beta")
-        assertNotEqual(c1, c2)
+        assertNotEquals(c1, c2)
     }
 
     @Test
