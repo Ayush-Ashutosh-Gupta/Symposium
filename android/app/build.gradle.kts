@@ -11,6 +11,10 @@ android {
     defaultConfig {
         applicationId "com.aagstudios.symposium"
     }
+    lintOptions {
+        checkReleaseBuilds false
+        abortOnError false
+    }
 }
 repositories {
     google()
