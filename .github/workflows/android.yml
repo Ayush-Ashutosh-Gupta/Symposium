@@ -26,23 +26,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Find and use sdkmanager
         run: |
-          echo "ANDROID_SDK_ROOT=$HOME/Android/Sdk" >> $GITHUB_ENV
-          if [ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]; then
-            mkdir -p $ANDROID_SDK_ROOT/cmdline-tools
-            cd $ANDROID_SDK_ROOT/cmdline-tools
-            SDK_ZIP="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-            wget -q "$SDK_ZIP" -O cmdline-tools.zip
-            unzip -q cmdline-tools.zip
-            mv cmdline-tools latest
+          # Find sdkmanager - try common locations
+          if [ -x "$(which sdkmanager 2>/dev/null)" ]; then
+            echo "sdkmanager found on PATH"
+          else
+            # Try common Android SDK locations
+            for path in \
+              "$HOME/Android/Sdk/cmdline-tools/latest/bin/sdkmanager" \
+              "$HOME/Android/cmdline-tools/latest/bin/sdkmanager" \
+              "/tmp/cmdline-tools/latest/bin/sdkmanager"; do
+              if [ -x "$path" ]; then
+                echo "sdkmanager found at $path"
+                export ANDROID_SDK_ROOT="${path%/cmdline-tools/latest/bin/sdkmanager}"
+                export PATH="$PATH:${path%/cmdline-tools/latest/bin}"
+                break
+              fi
+            done
           fi
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
 
       - name: Accept SDK licenses and install platform
         run: |
-          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          if [ -z "$ANDROID_SDK_ROOT" ]; then
+            echo "ANDROID_SDK_ROOT not set, trying default..."
+            ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+          fi
+          if [ -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+            $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          else
+            echo "sdkmanager not found at expected location, available sdkmanager paths:"
+            find "$ANDROID_SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -5
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
