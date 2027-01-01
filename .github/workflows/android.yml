@@ -1,1 +1,41 @@
-name: Android CI\non:\n  push:\n    branches: [app]\n  pull_request:\n    branches: [main]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        fetch-depth: 1\n    - uses: actions/setup-java@v4\n      with:\n        distribution: temurin\n        java-version: 17\n    - uses: android-actions/setup-android@v3\n    - uses: gradle/actions/setup-gradle@v4\n      with:\n        gradle-version: 8.4\n    - run: cd android && ./gradlew assembleDebug\n    - uses: actions/upload-artifact@v4\n      with:\n        name: app-debug\n        path: android/app/build/outputs/debug/app-debug.apk\n    - uses: softprops/action-gh-release@v2\n      with:\n        tag: debug-build\n        name: Debug Build\n        files: android/app/build/outputs/debug/app-debug.apk\n        draft: false\n        prerelease: false
+name: Android CI
+
+on:
+  push:
+    branches: [app]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
+      - name: Assemble Debug APK
+        working-directory: android
+        run: gradle assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: debug-build
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Symposium Debug Build
+          generate_release_notes: false
