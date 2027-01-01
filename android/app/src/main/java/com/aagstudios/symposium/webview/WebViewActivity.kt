@@ -86,7 +86,7 @@ public class WebViewActivity extends AppCompatActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data)
+        super.onActivityResult(requestCode, int resultCode, data)
         if (requestCode == REQUEST_CODE_UPLOAD && uploadMessage != null) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 uploadMessage.onReceiveValue(data.getData())
