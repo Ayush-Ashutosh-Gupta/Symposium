@@ -29,6 +29,8 @@ jobs:
           components: build-tools;33.0.0,platforms;android-33
           accept-licenses: true
 
+      - name: Accept Android SDK licenses
+        run: |\n          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses\n        env:\n          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk\n
       - name: Assemble Debug APK
         working-directory: android
         run: gradle assembleDebug
