@@ -26,11 +26,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: actions/setup-android@v3
-        with:
-          api-level: 34
-          components: platform-tools,build-tools;34.0.0,android-34
+      - name: Install Android CMDL tools
+        run: |
+          if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
+            mkdir -p $ANDROID_HOME/cmdline-tools/latest
+            cd $ANDROID_HOME/cmdline-tools/latest
+            curl -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip cmdline-tools.zip
+            rm cmdline-tools.zip
+          fi
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -39,38 +45,35 @@ jobs:
 
       - name: Run unit tests
         working-directory: android
-        run: gradle testDebugUnitTest --no-daemon --stacktrace 2>&1 | tail -30
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tail -30
+        run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Verify launcher activity in APK
+      - name: Verify launcher activity exists in APK
         working-directory: android
         run: |
-          set -e
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          echo "=== Checking APK: $APK ==="
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK not found at $APK"
-            exit 1
-          fi
-          ACTIVITY=$(aapt2 dump xmltree "$APK" AndroidManifest.xml 2>/dev/null | grep -m1 'android:name' | sed 's/.*android:name="//' | sed 's/"//' || echo "")
-          echo "Launcher activity from manifest: $ACTIVITY"
+          echo "Checking launcher activity in $APK"
+          # Use aapt2 to extract the launcher activity from manifest
+          ACTIVITY=$(aapt2 dump xmltree "$APK" AndroidManifest.xml 2>/dev/null | grep -E 'android:name' | grep -m1 'android:name' | sed 's/.*android:name="//' | sed 's/"//' || echo "")
+          echo "Found activity: $ACTIVITY"
+          # Check if the launcher activity class exists in the dex files
           if [ -n "$ACTIVITY" ]; then
-            CLASS_SIGNATURE="L${ACTIVITY#*;}"
-            echo "Checking for dex class: $CLASS_SIGNATURE"
-            if ! dexdump -d "$APK" 2>/dev/null | grep -q "$CLASS_SIGNATURE" 2>/dev/null; then
-              echo "ERROR: Launcher activity class $CLASS_SIGNATURE not found in APK dex files"
-              echo "--- Available activity-related classes ---"
-              dexdump -d "$APK" 2>/dev/null | grep -E "Lcom/aag" || echo "No com/aag classes found"
+            # Extract the class name from the activity intent filter
+            CLASS_NAME=$(echo "$ACTIVITY" | grep -oE 'com[a-zA-Z0-9_.]+' || echo "")
+            echo "Class name: $CLASS_NAME"
+            # Use dexdump to check if the class exists in the APK dex
+            if ! dexdump -d "$APK" 2>/dev/null | grep -q "L${CLASS_NAME};" 2>/dev/null; then
+              echo "ERROR: Launcher activity class $CLASS_NAME not found in APK dex"
               exit 1
             fi
-            echo "SUCCESS: Launcher activity class $CLASS_SIGNATURE verified in APK"
+            echo "Launcher activity class verified: $CLASS_NAME"
           else
             echo "WARNING: Could not determine launcher activity from manifest"
           fi
-          echo "=== Launcher activity verification complete ==="
+          echo "Launcher activity check complete"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
