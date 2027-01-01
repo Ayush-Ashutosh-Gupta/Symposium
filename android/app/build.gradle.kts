@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application") version "8.3.0" apply true
     kotlin("android") version "1.9.20" apply true
-    id("com.google.devtools.kotlin") version "1.9.20" apply true
 }
 
 android {
@@ -25,8 +24,11 @@ android {
         jvmTarget = "17"
     }
 
+    buildFeatures {
+        compose = true
+    }
+
     composeOptions {
-        kotlinCompiler = "KOTLIN"
         kotlinCompilerExtensionVersion = "1.5.4"
     }
 
@@ -39,23 +41,29 @@ android {
 }
 
 dependencies {
-    implementation("androidx.activity:activity:1.6.1")
+    implementation("androidx.activity:activity-compose:1.8.2")
+    implementation("androidx.activity:activity:1.8.2")
     implementation("androidx.core:core-ktx:1.11.1")
-    implementation("androidx.lifecycle:lifecycle-runtime:2.1.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.1.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.1.0")
-    implementation("androidx.work:work-runtime-ktx:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("com.google.android.material:material:1.7.0")
+    implementation("com.google.android.material:material:1.11.0")
 
-    // Compose BOM for version alignment
     implementation(platform("androidx.compose:compose-bom:2024.01.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
+
+    debugImplementation("androidx.compose.ui:ui-tooling")
 }
