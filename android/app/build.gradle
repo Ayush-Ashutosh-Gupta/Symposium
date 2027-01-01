@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.application'
+}
+
+android {
+  namespace 'com.aagstudios.symposium'
+  compileSdk 34
+  minSdk 24
+  targetSdk 34
+
+  defaultConfig {
+    applicationId "com.aagstudios.symposium"
+    versionCode 1
+    versionName "1.0.0"
+    manifestPlaceholders = [
+      // Launch screen background color (royal blue)
+      'launchBackgroundColor': '#0A0E2B',
+    ]
+  }
+
+  buildFeatures {
+    compose false
+  }
+}
+
+dependencies {
+  // AndroidX annotations for WebView
+  implementation 'androidx.annotation:annotation:1.6.0'
