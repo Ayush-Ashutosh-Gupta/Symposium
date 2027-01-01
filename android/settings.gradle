@@ -1,0 +1,2 @@
+rootProject.name = "Symposium"
+include ":app"
