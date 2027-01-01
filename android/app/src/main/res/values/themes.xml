@@ -1,9 +1,30 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Symposium" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/splash_background</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <!-- Base dark theme -->
+    <style name="Theme.Symposium.Dark" parent="Theme.Material.DayNoActionBar">
+        <!-- Customize your theme here -->
+        <item name="colorPrimary">#0A0E2B</item>  <!-- Royal blue -->
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:windowBackground">@color/black</item>
+        <!-- Enable edge-to-edge -->
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:fitsSystemWindows">false</item>
     </style>
+
+    <!-- NoActionBar theme -->
+    <style name="Theme.Symposium.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
+    <!-- Status bar dark styling -->
+    <style name="Theme.Symposium.Dark.StatusBar">
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:navigationBarColor">@color/black</item>
+    </style>
+
+    <!-- Color definitions -->
+    <color name="royal_blue">#0A0E2B</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="off_gray">#666666</color>
 </resources>
