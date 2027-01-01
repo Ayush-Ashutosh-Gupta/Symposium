@@ -28,20 +28,25 @@ jobs:
           api-level: 34
           components: build-tools;34.0.0,platforms;android-34
 
-      - name: Accept Android SDK licenses
-        run: |
-          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest/bin
-          cd $ANDROID_SDK_ROOT/cmdline-tools/latest/bin
-          echo 'y' | ./sdkmanager --licenses
-      - name: Install Android cmdline-tools
+      - name: Install cmdline-tools
         run: |
           mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest
           cd $ANDROID_SDK_ROOT/cmdline-tools/latest
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "cmdline-tools;latest"
         env:
           ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk
-      - name: Set up lint skipping
+
+      - name: Accept SDK licenses
+        run: |
+          mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/latest/bin
+          cd $ANDROID_SDK_ROOT/cmdline-tools/latest/bin
+          echo 'y' | ./sdkmanager --licenses
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android/sdk
+
+      - name: Setup lint skipping
         run: echo 'lint.skip=true' >> ~/.gradle/gradle.properties
+
       - name: Assemble Debug APK
         working-directory: android
         env:
@@ -53,11 +58,3 @@ jobs:
         with:
           name: app-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Release APK
-        uses: softprops/action-gh-release@v2
-        with:
-          tag: debug-build
-          files: android/app/build/outputs/apk/debug/app-debug.apk
-          name: Symposium Debug Build
-          generate_release_notes: false
