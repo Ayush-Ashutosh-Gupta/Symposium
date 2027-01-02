@@ -66,4 +66,5 @@ dependencies {
     testImplementation("org.json:json:20231013")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.navigation:navigation-compose:2.7.1")
 }

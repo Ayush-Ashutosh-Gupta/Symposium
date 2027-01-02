@@ -41,7 +41,7 @@ data class ThemePreset(
 )
 
 object ThemePresets {
-    const val DEFAULT_THEME = "cobalt-dusk"
+    const val DEFAULT_THEME = "graphite-dark"
     const val STORAGE_KEY = "symposium:theme:v1"
 
     val all: List<ThemePreset> = listOf(

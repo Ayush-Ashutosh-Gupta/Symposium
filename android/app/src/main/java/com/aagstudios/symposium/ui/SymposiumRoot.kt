@@ -36,22 +36,7 @@ class SymposiumRoot : ComponentActivity() {
             val themePreset = remember { ThemePresets.byId(ThemePresets.STORAGE_KEY) }
             MaterialTheme {
                 CanvasStage(
-                    board = board,
-                    onCardTap = { entity ->
-                        // Handle card tap - open detail view
-                    },
-                    onCardAdd = {
-                        board = board.addEntity(EntityRecord(
-                            title = "New Entity",
-                            description = ""
-                        ))
-                    },
-                    onCardEdit = { entity ->
-                        // Edit card - open editor
-                    },
-                    onCardDelete = { id ->
-                        board = board.removeEntity(id)
-                    }
+                    board = board
                 )
             }
         }
